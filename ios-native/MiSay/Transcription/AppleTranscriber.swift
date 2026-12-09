@@ -105,11 +105,17 @@ enum AppleTranscriber {
                 return
             }
             DiagnosticLog.shared.record("Apple 語音模型開始下載")
-            try await request.downloadAndInstall()
+            // 按停止時邊錄邊轉那一輪會被取消、而且有人在等它收工：下載要跟著停，不能讓停止鍵卡住。
+            try await withTaskCancellationHandler {
+                try await request.downloadAndInstall()
+            } onCancel: {
+                request.progress.cancel()
+            }
             DiagnosticLog.shared.record("Apple 語音模型裝好了")
-        } catch is CancellationError {
-            throw CancellationError()
         } catch {
+            if Task.isCancelled || error is CancellationError {
+                throw CancellationError()
+            }
             DiagnosticLog.shared.record("Apple 語音模型裝不了：\(kind(of: error))")
             throw Failure.modelNotInstalled
         }

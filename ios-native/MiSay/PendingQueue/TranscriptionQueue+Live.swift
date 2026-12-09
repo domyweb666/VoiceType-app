@@ -14,23 +14,31 @@ extension TranscriptionQueue {
             return
         }
         let finalURL = pendingDirectory.appending(path: liveURL.lastPathComponent)
-        let job = RecordingTranscriptionJob(
-            transcriber: transcriber,
-            vocabulary: settings.vocabulary,
-            engine: settings.transcriptionEngine
-        )
         DiagnosticLog.shared.record("邊錄邊轉開始")
         liveRun = Task { [weak self] in
             // 錄音檔搬走或不見了（停止、被撿回）就收工。
             while !Task.isCancelled, FileManager.default.fileExists(atPath: liveURL.path) {
                 try? await Task.sleep(for: .seconds(Self.liveCheckIntervalSeconds))
-                guard !Task.isCancelled, self?.canTranscribeWhileRecording() == true else {
+                guard !Task.isCancelled, let job = self?.liveJobIfAllowed() else {
                     continue
                 }
                 await job.transcribeFinishedSegments(ofLive: liveURL, progressAt: finalURL)
                 await self?.polishFinishedChunks(job: job, progressAt: finalURL)
             }
         }
+    }
+
+    /// 現在可以邊錄邊轉的話，照當下的設定開一個；不行是 nil。
+    /// 每一輪重讀（2026-12-09）：錄到一半把轉錄換成 Apple 本機，下一輪起聲音就不再送 OpenAI。
+    private func liveJobIfAllowed() -> RecordingTranscriptionJob? {
+        guard canTranscribeWhileRecording() else {
+            return nil
+        }
+        return RecordingTranscriptionJob(
+            transcriber: transcriber,
+            vocabulary: settings.vocabulary,
+            engine: settings.transcriptionEngine
+        )
     }
 
     /// 按停止、錄音檔搬進待轉錄之前叫。手上那段直接取消，不讓使用者等它；停止後整理流水會補送那一段。

@@ -58,7 +58,10 @@ struct RecordingTranscriptionJob {
             var text = try await send(request)
             // S2-2：字數少得不像那段講的話量，重送一次；還是少就記下來，文字稿標「可能漏字」。
             if Self.looksShort(text, audio: request.audio) {
-                text = try await send(request)
+                // Apple 本機再跑一次是同一個模型聽同一段聲音，白花時間；只有 OpenAI 重送。
+                if engine == .openAI {
+                    text = try await send(request)
+                }
                 if Self.looksShort(text, audio: request.audio) {
                     progress.suspectSegments.insert(index)
                 }
