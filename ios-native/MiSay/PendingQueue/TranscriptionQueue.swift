@@ -163,8 +163,11 @@ final class TranscriptionQueue {
                     totalSegments: total
                 )
             }
+            // U3b：轉錄的結果記給設定頁，看得出金鑰能不能用。
+            APIKeyHealth().recordTranscribed()
             return .success(text)
         } catch let failure as OpenAIClient.Failure {
+            APIKeyHealth().record(failure)
             return .failure(StoppedOutcome(value: .transcriptionFailed(failure)))
         } catch is CancellationError {
             return .failure(StoppedOutcome(value: nil))

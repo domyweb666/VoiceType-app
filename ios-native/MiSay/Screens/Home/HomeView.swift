@@ -198,7 +198,7 @@ private extension HomeView {
         .background { RecordHalo() }
     }
 
-    /// 06-首次體驗：金鑰橫幅在大標下面。整張可點，去設定頁。
+    /// 06-首次體驗：金鑰橫幅在大標下面。整張可點，直接到設定的金鑰頁（改版第 3 項）。
     var noKeyCard: some View {
         Button(action: onOpenSettings) {
             HStack(spacing: Token.Space.m) {

@@ -7,17 +7,20 @@ import VeggieKit
 /// 家族那幾區用 VeggieKit 的列（圖示＋名稱），米說自己的列還是系統的。改了馬上存（M7）。
 /// 2026-11-14 照 domy-design：統計卡淡金底、潤飾方式改淡金膠囊。
 struct SettingsView: View {
+    /// 用值推的子頁。U3a：錄音分頁的「去設定金鑰」要一步到金鑰頁，`RootTabView` 直接把它放進 path。
+    enum Route: Hashable {
+        case apiKey
+    }
+
     @Bindable private var settings = AppSettings.shared
-    @State private var hasAPIKey = false
+    @State private var keyStatus = APIKeyHealth.Status.notSet
     @State private var stats: DictationStats?
 
     var body: some View {
         Form {
             Section {
-                NavigationLink {
-                    APIKeySettingsView()
-                } label: {
-                    detailRow("OpenAI 金鑰", value: hasAPIKey ? "已設定" : "未設定")
+                NavigationLink(value: Route.apiKey) {
+                    keyRow
                 }
             }
             .listRowBackground(Token.Colors.rowBackground)
@@ -50,6 +53,9 @@ struct SettingsView: View {
         .contentMargins(.horizontal, Token.Space.screen, for: .scrollContent)
         .background(Token.Colors.groupedBackground)
         .navigationTitle("設定")
+        .navigationDestination(for: Route.self) { _ in
+            APIKeySettingsView()
+        }
         // 切到這個分頁、從子頁返回都會跑：剛存好金鑰、剛錄完一篇，回來就看得到。
         .onAppear { reload() }
     }
@@ -86,6 +92,23 @@ struct SettingsView: View {
         .listRowBackground(Token.Colors.rowBackground)
     }
 
+    /// U3b：右邊寫金鑰現在能不能用；「不能用」「額度用完」前面多一個紅色驚嘆號。
+    private var keyRow: some View {
+        LabeledContent {
+            HStack(spacing: Token.Space.xs) {
+                if keyStatus.needsAttention {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(Token.Colors.danger)
+                        .accessibilityHidden(true)
+                }
+                Text(keyStatus.title)
+                    .foregroundStyle(Token.Colors.textSecondary)
+            }
+        } label: {
+            Text("OpenAI 金鑰")
+        }
+    }
+
     /// 推入列右邊帶現況，讓人不用點進去就知道裡面有沒有東西。
     private func detailRow(_ title: String, value: String) -> some View {
         LabeledContent {
@@ -99,7 +122,8 @@ struct SettingsView: View {
     /// 讀不到 Keychain 就當沒設定；子頁會講讀取失敗。讀不到文字稿就不顯示統計。
     private func reload() {
         let key = (try? APIKeyStore().read()) ?? ""
-        hasAPIKey = !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasAPIKey = !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        keyStatus = APIKeyHealth().status(hasKey: hasAPIKey)
         let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []
         stats = transcripts.isEmpty ? nil : DictationStats(transcripts: transcripts)
     }

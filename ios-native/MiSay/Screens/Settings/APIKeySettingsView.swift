@@ -2,33 +2,40 @@ import SwiftUI
 
 /// 設定 →「OpenAI 金鑰」子頁（片 B3）。2026-11-08 設定頁簡化時從第一層搬進來。
 /// 金鑰只在這一頁看得到，而且預設遮住（安全標準一）。存進 M6、驗證走 M11，這頁不碰網路也不碰 Keychain 細節。
+/// 2026-12-09 改版第 3 項（U3c）：沒金鑰時第一列是「去 OpenAI 拿金鑰」；存過時頂上先講能不能用，
+/// 「刪除金鑰」搬到卡外自己一張、按了先問一次。
 struct APIKeySettingsView: View {
-    /// 首次體驗檔第一節：金鑰欄旁要有「去申請」。網址是 OpenAI 的金鑰頁。
-    private static let applyURL = URL(string: "https://platform.openai.com/api-keys")
-
     private let keyStore = APIKeyStore()
+    private let keyHealth = APIKeyHealth()
     @State private var keyText = ""
     @State private var isRevealed = false
     @State private var isVerifying = false
     @State private var status: SettingsView.KeyStatus?
+    /// Keychain 裡存著的那把；沒存過、刪掉了是 nil。決定頂上那列寫什麼、刪除卡在不在。
+    @State private var savedKey: String?
+    /// 下面三個給 `+Sections` 畫頂上那列與刪除卡。
+    @State var health = APIKeyHealth.Status.notSet
+    @State var lastSucceededAt: Date?
+    @State var isConfirmingDelete = false
 
     var body: some View {
         Form {
+            if savedKey == nil {
+                applySection
+            } else {
+                healthSection
+            }
             Section {
                 keyField
                 verifyButton
                 if let status {
                     statusRow(status)
                 }
-                deleteButton
-            } footer: {
-                if let url = Self.applyURL {
-                    Link("去申請金鑰", destination: url)
-                        .font(Token.Fonts.footnote)
-                        .tint(Token.Colors.link)
-                }
             }
             .listRowBackground(Token.Colors.rowBackground)
+            if savedKey != nil {
+                deleteSection
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Token.Colors.groupedBackground)
@@ -81,14 +88,6 @@ struct APIKeySettingsView: View {
         .disabled(isVerifying)
     }
 
-    private var deleteButton: some View {
-        Button("刪除金鑰", role: .destructive) {
-            deleteKey()
-        }
-        .font(Token.Fonts.body)
-        .tint(Token.Colors.danger)
-    }
-
     /// 圖示＋文字一起出現，顏色不單獨承載意義（使用規則第 4 條）。
     private func statusRow(_ status: SettingsView.KeyStatus) -> some View {
         let symbol = status.isGood ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
@@ -106,13 +105,24 @@ struct APIKeySettingsView: View {
     @MainActor
     private func loadKey() {
         do {
-            keyText = try keyStore.read() ?? ""
+            let stored = try keyStore.read() ?? ""
+            keyText = stored
+            let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+            savedKey = trimmed.isEmpty ? nil : trimmed
         } catch {
             status = .loadFailed
         }
+        reloadHealth()
+    }
+
+    @MainActor
+    private func reloadHealth() {
+        health = keyHealth.status(hasKey: savedKey != nil)
+        lastSucceededAt = keyHealth.lastSucceededAt
     }
 
     /// 先存再驗：沒網路也不白貼（PRD「沒網路也能錄」）。存失敗就不驗，不讓人以為存好了。
+    /// U3b：換了一把新的就先清掉舊的紀錄，再照這次驗的結果記。
     @MainActor
     private func saveAndVerify() async {
         // 按鈕變灰之前的那一瞬間再點一下也不送第二次。
@@ -134,24 +144,36 @@ struct APIKeySettingsView: View {
             return
         }
         keyText = trimmedKey
+        if trimmedKey != savedKey {
+            keyHealth.reset()
+        }
+        savedKey = trimmedKey
+        // 頂上那列馬上換成這把的狀態，不留著「沒金鑰」那時的值。
+        reloadHealth()
 
         do {
             try await OpenAIClient().verifyAPIKey()
+            keyHealth.recordVerified()
             status = .usable
         } catch let failure as OpenAIClient.Failure {
+            keyHealth.record(failure)
             status = SettingsView.KeyStatus(verifyFailure: failure)
         } catch {
             // 剛存好卻讀不回來（APIKeyStore.Failure）：當讀取失敗講，不假裝驗過。
             status = .loadFailed
         }
+        reloadHealth()
     }
 
     @MainActor
-    private func deleteKey() {
+    func deleteKey() {
         do {
             try keyStore.delete()
             keyText = ""
+            savedKey = nil
             status = nil
+            keyHealth.reset()
+            reloadHealth()
         } catch {
             status = .deleteFailed
         }

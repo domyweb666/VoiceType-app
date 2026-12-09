@@ -14,6 +14,10 @@ struct RootTabView: View {
     @State private var page = Page.home
     /// 錄音面板「打開這篇」要推的那一篇。換一篇就重建清單頁（`.id`），讓它照 `opening` 推進去。
     @State private var openingTranscript: Transcript?
+    /// 設定分頁推到哪。U3a：「去設定金鑰」那幾顆直接放金鑰頁進來，返回就是設定第一層。
+    @State private var settingsPath: [SettingsView.Route] = []
+    /// 換一個就整個設定分頁重建：原本停在進階、詞彙這些子頁的也清掉，才不會疊在金鑰頁上面。
+    @State private var settingsStackID = UUID()
     @Environment(TranscriptionQueue.self) private var queue
     @Environment(\.scenePhase) private var scenePhase
     @Environment(Recorder.self) private var recorder
@@ -33,16 +37,17 @@ struct RootTabView: View {
                 HomeView(
                     isCurrentPage: page == .home,
                     onOpenTranscript: open,
-                    onOpenSettings: { page = .settings },
+                    onOpenSettings: openKeySettings,
                     onShowHome: { page = .home }
                 )
             }
             .tabItem { Label("錄音", systemImage: "mic") }
             .tag(Page.home)
 
-            NavigationStack {
+            NavigationStack(path: $settingsPath) {
                 SettingsView()
             }
+            .id(settingsStackID)
             .tabItem { Label("設定", systemImage: "gearshape") }
             .tag(Page.settings)
         }
@@ -123,6 +128,13 @@ struct RootTabView: View {
             return
         }
         open(transcript)
+    }
+
+    /// 錄音分頁的金鑰卡、沒金鑰結局的「去設定金鑰」、金鑰錯誤結局的「去設定」都走這裡（改版第 3 項）。
+    private func openKeySettings() {
+        settingsStackID = UUID()
+        settingsPath = [.apiKey]
+        page = .settings
     }
 
     private func open(_ transcript: Transcript) {
