@@ -79,7 +79,8 @@ extension TranscriptionQueue {
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)
-            case .noAPIKey, .transcriptionFailed, .storageFailed, .recordingNotDeleted:
+            case .noAPIKey, .transcriptionFailed, .onDeviceTranscriptionFailed, .storageFailed,
+                 .recordingNotDeleted:
                 return
             }
         }

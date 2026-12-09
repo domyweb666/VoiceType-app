@@ -69,6 +69,23 @@ final class APIKeyHealthTests: XCTestCase {
         XCTAssertEqual(health.lastSucceededAt, succeededAt)
     }
 
+    func test金鑰狀態Apple本機轉成功不算金鑰的紀錄() throws {
+        let health = try makeHealth()
+        health.record(.quotaExhausted)
+        health.recordTranscribed(by: .appleOnDevice, at: Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertEqual(health.status(hasKey: true), .quotaExhausted)
+        XCTAssertNil(health.lastSucceededAt)
+
+        let succeededAt = Date(timeIntervalSince1970: 1_800_000_100)
+        health.recordTranscribed(by: .openAI, at: succeededAt)
+        XCTAssertEqual(health.status(hasKey: true), .usable)
+        XCTAssertEqual(health.lastSucceededAt, succeededAt)
+    }
+
+    func test金鑰狀態失敗記下來並原樣交回() {
+        XCTAssertEqual(APIKeyHealth.noted(.rateLimited), .rateLimited)
+    }
+
     func test金鑰狀態換金鑰或刪金鑰清掉舊紀錄() throws {
         let health = try makeHealth()
         health.recordTranscribed(at: Date(timeIntervalSince1970: 1_800_000_000))

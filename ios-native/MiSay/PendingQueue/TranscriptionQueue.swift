@@ -20,6 +20,8 @@ final class TranscriptionQueue {
     enum Outcome: Equatable {
         case noAPIKey
         case transcriptionFailed(OpenAIClient.Failure)
+        /// 設定選了 Apple 本機，手機上沒轉出來：錄音還在待轉錄，沒送出去、沒扣款。
+        case onDeviceTranscriptionFailed(AppleTranscriber.Failure)
         case polishFailed(Transcript, OpenAIClient.Failure)
         case finished(Transcript)
         /// 口語稿存不進歷史：錄音檔還在待轉錄（沒動）。
@@ -115,7 +117,8 @@ final class TranscriptionQueue {
 
         let job = RecordingTranscriptionJob(
             transcriber: transcriber,
-            vocabulary: settings.vocabulary
+            vocabulary: settings.vocabulary,
+            engine: settings.transcriptionEngine
         )
         let rawText: String
         switch await transcribe(url, with: job) {
@@ -154,21 +157,21 @@ final class TranscriptionQueue {
         _ url: URL,
         with job: RecordingTranscriptionJob
     ) async -> Result<String, StoppedOutcome> {
-        let name = url.lastPathComponent
         do {
             let text = try await job.transcribe(recordingAt: url) { [weak self] segment, total in
                 self?.activity = .transcribing(
-                    recording: name,
+                    recording: url.lastPathComponent,
                     segment: segment,
                     totalSegments: total
                 )
             }
-            // U3b：轉錄的結果記給設定頁，看得出金鑰能不能用。
-            APIKeyHealth().recordTranscribed()
+            // U3b：轉錄的結果記給設定頁，看得出金鑰能不能用。Apple 本機轉的不算這把金鑰的。
+            APIKeyHealth().recordTranscribed(by: job.engine)
             return .success(text)
-        } catch let failure as OpenAIClient.Failure {
-            APIKeyHealth().record(failure)
-            return .failure(StoppedOutcome(value: .transcriptionFailed(failure)))
+        } catch let error as OpenAIClient.Failure {
+            return .failure(StoppedOutcome(value: .transcriptionFailed(APIKeyHealth.noted(error))))
+        } catch let failure as AppleTranscriber.Failure {
+            return .failure(StoppedOutcome(value: .onDeviceTranscriptionFailed(failure)))
         } catch is CancellationError {
             return .failure(StoppedOutcome(value: nil))
         } catch is WAVSegmenter.Failure, Transcriber.Failure.cannotReadFile {

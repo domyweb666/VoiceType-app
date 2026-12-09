@@ -82,6 +82,20 @@ struct APIKeyHealth {
         }
     }
 
+    /// 轉錄成功時叫。只有 OpenAI 轉的才算：Apple 本機轉成功不代表這把金鑰能用，也沒花到它。
+    func recordTranscribed(by engine: TranscriptionEngine, at date: Date = .now) {
+        guard engine == .openAI else {
+            return
+        }
+        recordTranscribed(at: date)
+    }
+
+    /// 記下這次失敗、原樣交回，讓呼叫的地方一行寫完。
+    static func noted(_ failure: OpenAIClient.Failure) -> OpenAIClient.Failure {
+        APIKeyHealth().record(failure)
+        return failure
+    }
+
     /// 換了一把新的、或刪掉了：舊金鑰的結果與時間不算這把的。
     func reset() {
         defaults.removeObject(forKey: Key.status)

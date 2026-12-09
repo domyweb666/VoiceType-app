@@ -147,8 +147,8 @@ extension TranscriptDetailView {
             polishFailed = true
         case nil:
             break
-        case .noAPIKey, .transcriptionFailed, .storageFailed, .recordingUnreadable,
-             .progressUnreadable, .recordingNotDeleted:
+        case .noAPIKey, .transcriptionFailed, .onDeviceTranscriptionFailed, .storageFailed,
+             .recordingUnreadable, .progressUnreadable, .recordingNotDeleted:
             polishFailed = true
         }
     }

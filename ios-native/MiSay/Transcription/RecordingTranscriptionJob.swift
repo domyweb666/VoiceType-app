@@ -14,16 +14,20 @@ struct RecordingTranscriptionJob {
 
     let transcriber: Transcriber
     let vocabulary: [String]
+    /// 這一筆用哪一個轉（2026-12-09）。每筆開始時才從設定讀，改了設定下一筆就照新的走。
+    let engine: TranscriptionEngine
     private let keyStore: TranscriptEncryptionKeyStore
     private let fileManager = FileManager.default
 
     init(
         transcriber: Transcriber = Transcriber(),
         vocabulary: [String] = [],
+        engine: TranscriptionEngine = .openAI,
         keyStore: TranscriptEncryptionKeyStore = TranscriptEncryptionKeyStore()
     ) {
         self.transcriber = transcriber
         self.vocabulary = vocabulary
+        self.engine = engine
         self.keyStore = keyStore
     }
 
@@ -54,7 +58,10 @@ struct RecordingTranscriptionJob {
             var text = try await send(request)
             // S2-2：字數少得不像那段講的話量，重送一次；還是少就記下來，文字稿標「可能漏字」。
             if Self.looksShort(text, audio: request.audio) {
-                text = try await send(request)
+                // Apple 本機再跑一次是同一個模型聽同一段聲音，白花時間；只有 OpenAI 重送。
+                if engine == .openAI {
+                    text = try await send(request)
+                }
                 if Self.looksShort(text, audio: request.audio) {
                     progress.suspectSegments.insert(index)
                 }
@@ -114,17 +121,7 @@ struct RecordingTranscriptionJob {
         let startedAt = Date()
         let text: String
         do {
-            // S4-2：壓成 m4a 再送；壓不了照送 WAV。漏字判斷照舊看原本的 WAV。
-            let compressed = AudioCompressor.m4a(fromWAV: request.audio)
-            let filename = compressed == nil
-                ? request.filename
-                : (request.filename as NSString).deletingPathExtension + ".m4a"
-            text = try await transcriber.transcribe(
-                audio: compressed ?? request.audio,
-                filename: filename,
-                prompt: request.prompt,
-                keywords: TranscriptionKeywords.usable(from: vocabulary)
-            )
+            text = try await transcribedText(for: request)
         } catch {
             let waited = Int(Date().timeIntervalSince(startedAt))
             DiagnosticLog.shared.record("\(request.label)失敗，等了 \(waited) 秒：\(error)")
@@ -133,6 +130,24 @@ struct RecordingTranscriptionJob {
         let waited = Int(Date().timeIntervalSince(startedAt))
         DiagnosticLog.shared.record("\(request.label)，等了 \(waited) 秒，\(text.count) 字")
         return text
+    }
+
+    /// 選了 Apple 本機就整段留在手機上轉，不壓縮、不帶提示詞與詞彙（那條路不收），也絕不改送 OpenAI。
+    private func transcribedText(for request: SegmentRequest) async throws -> String {
+        if engine == .appleOnDevice {
+            return try await AppleTranscriber.transcribe(wav: request.audio)
+        }
+        // S4-2：壓成 m4a 再送；壓不了照送 WAV。漏字判斷照舊看原本的 WAV。
+        let compressed = AudioCompressor.m4a(fromWAV: request.audio)
+        let filename = compressed == nil
+            ? request.filename
+            : (request.filename as NSString).deletingPathExtension + ".m4a"
+        return try await transcriber.transcribe(
+            audio: compressed ?? request.audio,
+            filename: filename,
+            prompt: request.prompt,
+            keywords: TranscriptionKeywords.usable(from: vocabulary)
+        )
     }
 
     /// 口語稿存進歷史之後（D5）才呼叫：把進度檔清掉。錄音檔本身由 D5 刪。

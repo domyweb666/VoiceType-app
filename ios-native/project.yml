@@ -50,6 +50,9 @@ targets:
         UILaunchScreen: {}
         # 片 C1：沒有這一句，第一次收音 iOS 會直接把 App 殺掉。文字照 .uiux/06-首次體驗.md 權限時刻表。
         NSMicrophoneUsageDescription: 芋音需要用麥克風，把你說的話變成文字。
+        # 2026-12-09 Apple 本機轉錄：Apple 文件沒寫這條路要不要語音辨識權限，查到的說法兩邊都有。
+        # 先宣告著：萬一要，少了這一句 iOS 會直接把 App 殺掉；不要的話這句永遠不會出現。
+        NSSpeechRecognitionUsageDescription: 芋音用 iPhone 自己的語音辨識把錄音變成文字，聲音不會離開手機。
         # 片 C3：鎖屏、切 App 照樣在錄（PRD「不弄丟剛講的話」）。只有 audio，沒有別的背景模式。
         UIBackgroundModes:
           - audio

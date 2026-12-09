@@ -93,11 +93,20 @@ struct RecordingResultView: View {
         }
     }
 
-    private func apply(_ outcome: TranscriptionQueue.Outcome?) {
-        // 費用說明要等真的送出去過才算看過：沒金鑰時面板一閃就換掉，不能算。
-        if let outcome, outcome != .noAPIKey, outcome != .progressUnreadable {
-            AppSettings.shared.hasSeenCostNotice = true
+    /// 費用說明要等真的送出去過才算看過：沒金鑰時面板一閃就換掉，不能算；
+    /// Apple 本機沒轉出來時什麼都沒送出去，也不算。
+    private func markCostNoticeSeen(after outcome: TranscriptionQueue.Outcome?) {
+        guard let outcome, outcome != .noAPIKey, outcome != .progressUnreadable else {
+            return
         }
+        if case .onDeviceTranscriptionFailed = outcome {
+            return
+        }
+        AppSettings.shared.hasSeenCostNotice = true
+    }
+
+    private func apply(_ outcome: TranscriptionQueue.Outcome?) {
+        markCostNoticeSeen(after: outcome)
         switch outcome {
         case nil:
             // 背景那一輪已經在整理這一筆，交給它；面板收起，好了會出現在文字稿。
@@ -106,6 +115,8 @@ struct RecordingResultView: View {
             status = .noAPIKey
         case let .transcriptionFailed(failure):
             status = Self.failedStatus(for: failure)
+        case let .onDeviceTranscriptionFailed(failure):
+            status = .transcriptionFailed(reason: Self.reason(for: failure), needsNewKey: false)
         case .storageFailed, .progressUnreadable:
             status = outcome == .progressUnreadable ? .progressUnreadable : .storageFailed
         case .recordingUnreadable:
