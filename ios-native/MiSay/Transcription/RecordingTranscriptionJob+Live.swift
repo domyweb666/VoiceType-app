@@ -36,14 +36,23 @@ extension RecordingTranscriptionJob {
                     progress.segmentTexts[index] = text
                 }
                 try saveProgress(progress, for: finalURL)
-            } catch let failure as OpenAIClient.Failure where !failure.isRetryable {
-                progress.liveSkippedSegments.insert(index)
-                try? saveProgress(progress, for: finalURL)
-                return
             } catch {
+                if Self.shouldSkipWhileLive(after: error) {
+                    progress.liveSkippedSegments.insert(index)
+                    try? saveProgress(progress, for: finalURL)
+                }
                 return
             }
         }
+    }
+
+    /// OpenAI 拒收的再送也一樣；Apple 本機沒轉出來的，重跑一段要吃好幾秒運算，每 15 秒再來一次很耗電。
+    /// 這兩種錄音中都不再試，停止後整理流水會補。其他錯（沒網路、被取消）下一輪照常再試。
+    static func shouldSkipWhileLive(after error: Error) -> Bool {
+        if let failure = error as? OpenAIClient.Failure {
+            return !failure.isRetryable
+        }
+        return error is AppleTranscriber.Failure
     }
 
     /// 上次切到的段都處理過了，而且錄到的還不夠下一刀（下一刀要等那一分鐘錄完）：這一輪不用重讀整個檔。

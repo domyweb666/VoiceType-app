@@ -106,6 +106,8 @@ struct RecordingResultView: View {
             status = .noAPIKey
         case let .transcriptionFailed(failure):
             status = Self.failedStatus(for: failure)
+        case let .onDeviceTranscriptionFailed(failure):
+            status = .transcriptionFailed(reason: Self.reason(for: failure), needsNewKey: false)
         case .storageFailed, .progressUnreadable:
             status = outcome == .progressUnreadable ? .progressUnreadable : .storageFailed
         case .recordingUnreadable:

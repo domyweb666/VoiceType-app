@@ -16,7 +16,8 @@ extension TranscriptionQueue {
         let finalURL = pendingDirectory.appending(path: liveURL.lastPathComponent)
         let job = RecordingTranscriptionJob(
             transcriber: transcriber,
-            vocabulary: settings.vocabulary
+            vocabulary: settings.vocabulary,
+            engine: settings.transcriptionEngine
         )
         DiagnosticLog.shared.record("邊錄邊轉開始")
         liveRun = Task { [weak self] in

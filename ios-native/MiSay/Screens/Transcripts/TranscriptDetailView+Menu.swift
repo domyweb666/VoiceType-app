@@ -86,6 +86,7 @@ extension TranscriptDetailView {
         SourceSheet(
             transcript: transcript,
             recordingURL: RetainedRecordings().existingURL(for: transcript.id),
+            queue: queue,
             onRetranscribe: retranscribe
         )
     }

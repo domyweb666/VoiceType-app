@@ -20,6 +20,8 @@ final class TranscriptionQueue {
     enum Outcome: Equatable {
         case noAPIKey
         case transcriptionFailed(OpenAIClient.Failure)
+        /// 設定選了 Apple 本機，手機上沒轉出來：錄音還在待轉錄，沒送出去、沒扣款。
+        case onDeviceTranscriptionFailed(AppleTranscriber.Failure)
         case polishFailed(Transcript, OpenAIClient.Failure)
         case finished(Transcript)
         /// 口語稿存不進歷史：錄音檔還在待轉錄（沒動）。
@@ -115,7 +117,8 @@ final class TranscriptionQueue {
 
         let job = RecordingTranscriptionJob(
             transcriber: transcriber,
-            vocabulary: settings.vocabulary
+            vocabulary: settings.vocabulary,
+            engine: settings.transcriptionEngine
         )
         let rawText: String
         switch await transcribe(url, with: job) {
@@ -166,6 +169,8 @@ final class TranscriptionQueue {
             return .success(text)
         } catch let failure as OpenAIClient.Failure {
             return .failure(StoppedOutcome(value: .transcriptionFailed(failure)))
+        } catch let failure as AppleTranscriber.Failure {
+            return .failure(StoppedOutcome(value: .onDeviceTranscriptionFailed(failure)))
         } catch is CancellationError {
             return .failure(StoppedOutcome(value: nil))
         } catch is WAVSegmenter.Failure, Transcriber.Failure.cannotReadFile {

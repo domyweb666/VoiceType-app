@@ -21,6 +21,7 @@ final class AppSettings {
         static let lastAutoVocabularyAt = "lastAutoVocabularyAt"
         // 2026-11-25 起不讀舊的 "learnFromEdits"、"learnedHabits"、"lastLearningReport"（不再照修改改提示詞）。
         static let usesPlainEditor = "usesPlainEditor"
+        static let transcriptionEngine = "transcriptionEngine"
     }
 
     /// 自動加入的詞最多留幾個。2026-11-25 起詞彙不佔轉錄提示詞的 200 字，從 20 放寬；
@@ -51,6 +52,8 @@ final class AppSettings {
         rejectedVocabulary = defaults.stringArray(forKey: Key.rejectedVocabulary) ?? []
         lastAutoVocabularyAt = defaults.object(forKey: Key.lastAutoVocabularyAt) as? Date
         usesPlainEditor = defaults.object(forKey: Key.usesPlainEditor) as? Bool ?? true
+        let storedEngine = defaults.string(forKey: Key.transcriptionEngine) ?? ""
+        transcriptionEngine = TranscriptionEngine(rawValue: storedEngine) ?? .openAI
     }
 
     /// 錄音面板「整理中」那句費用說明只出現第一次（06-首次體驗 錄音面板「第一次」）。
@@ -72,6 +75,12 @@ final class AppSettings {
     /// 設定裡的開關是反過來的「用舊的編輯框」。
     var usesPlainEditor: Bool {
         didSet { defaults.set(usesPlainEditor, forKey: Key.usesPlainEditor) }
+    }
+
+    /// 轉錄用哪一個（2026-12-09 米：「兩個並存，先比」）。預設 OpenAI，沒選過、存的值認不得都是它。
+    /// Apple 本機在「進階」選，語音模型裝好才會存成它。
+    var transcriptionEngine: TranscriptionEngine {
+        didSet { defaults.set(transcriptionEngine.rawValue, forKey: Key.transcriptionEngine) }
     }
 
     /// K4：錄音一直留著（預設關，照舊文字稿存好後留 7 天）。打開時，有文字稿的錄音壓成 m4a 留著。

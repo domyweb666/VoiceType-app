@@ -15,8 +15,12 @@ struct SourceSheet: View {
 
     let transcript: Transcript
     let recordingURL: URL?
+    let queue: TranscriptionQueue
     let onRetranscribe: () -> Void
     @State private var mode: Mode
+    /// 這支手機跑不跑得了 Apple 本機轉錄，要問系統才知道；問到之前那顆鈕不出現。
+    @State private var canUseApple = false
+    @State private var showsAppleComparison = false
     /// 放在這裡，聽完切回「AI 改了什麼」不用重比。
     @State private var comparison: SourceComparison?
     /// 點了「可能改了意思」的一列：切到聽原音後從這裡開始播，播了就清掉。
@@ -24,9 +28,15 @@ struct SourceSheet: View {
     @State private var isConfirmingRetranscribe = false
     @Environment(\.dismiss) private var dismiss
 
-    init(transcript: Transcript, recordingURL: URL?, onRetranscribe: @escaping () -> Void) {
+    init(
+        transcript: Transcript,
+        recordingURL: URL?,
+        queue: TranscriptionQueue,
+        onRetranscribe: @escaping () -> Void
+    ) {
         self.transcript = transcript
         self.recordingURL = recordingURL
+        self.queue = queue
         self.onRetranscribe = onRetranscribe
         let modes = Self.modes(for: transcript, hasRecording: recordingURL != nil)
         _mode = State(initialValue: modes.first ?? .raw)
@@ -53,10 +63,19 @@ struct SourceSheet: View {
         NavigationStack {
             content
                 .safeAreaInset(edge: .top) { modePicker }
-                .safeAreaInset(edge: .bottom) { retranscribeButton }
+                .safeAreaInset(edge: .bottom) {
+                    VStack(spacing: Token.Space.xs) {
+                        appleComparisonButton
+                        retranscribeButton
+                    }
+                }
                 .background(pageColor)
                 .navigationTitle("錄音與原稿")
                 .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(isPresented: $showsAppleComparison) {
+                    AppleComparisonView(transcript: transcript, queue: queue)
+                }
+                .task { canUseApple = await AppleTranscriber.isSupported() }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("完成") { dismiss() }
@@ -120,6 +139,17 @@ struct SourceSheet: View {
             .padding(.horizontal, Token.Space.l)
             .padding(.vertical, Token.Space.s)
             .background(pageColor)
+        }
+    }
+
+    /// 2026-12-09 米：「兩個並存，先比」。條件跟重新轉錄一樣（錄音還留著、沒接著錄過），再加手機要支援。
+    @ViewBuilder
+    private var appleComparisonButton: some View {
+        if canUseApple, Self.canRetranscribe(transcript, hasRecording: hasRecording) {
+            Button("跟 Apple 本機比") { showsAppleComparison = true }
+                .buttonStyle(TextButtonStyle())
+                .frame(maxWidth: .infinity)
+                .background(pageColor)
         }
     }
 

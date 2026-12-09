@@ -33,7 +33,8 @@ extension TranscriptionQueue {
         }
         let job = RecordingTranscriptionJob(
             transcriber: transcriber,
-            vocabulary: settings.vocabulary
+            vocabulary: settings.vocabulary,
+            engine: settings.transcriptionEngine
         )
         let rawText: String
         switch await transcribe(url, with: job) {
@@ -48,6 +49,31 @@ extension TranscriptionQueue {
         job.cleanUp(recordingAt: url)
         activity = .polishing(recording: name)
         return await polishAndSave(updated)
+    }
+
+    /// 「跟 Apple 本機比」（2026-12-09 米：「兩個並存，先比」）：留存的錄音用 Apple 本機再轉一次，只回字，
+    /// 不存、不動這一篇。這篇正在整理或重轉時回 nil（不同時動同一個錄音檔）；讀不到錄音丟 `cannotRead`。
+    func transcribeWithApple(_ transcript: Transcript) async throws -> String? {
+        let name = transcript.id.uuidString
+        guard !inFlight.contains(name) else {
+            return nil
+        }
+        inFlight.insert(name)
+        defer {
+            resetActivity(ifShowing: name)
+            finishInFlight(name)
+        }
+        guard let url = await recordingForRetranscription(of: transcript.id) else {
+            throw WAVSegmenter.Failure.cannotRead
+        }
+        return try await AppleTranscriber
+            .transcribe(recordingAt: url) { [weak self] segment, total in
+                self?.activity = .transcribing(
+                    recording: name,
+                    segment: segment,
+                    totalSegments: total
+                )
+            }
     }
 
     /// 轉的時候人可能改了標題、標籤，甚至打了字：從存檔裡最新的那份換，改過的文字稿會留一版。

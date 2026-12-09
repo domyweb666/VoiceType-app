@@ -33,6 +33,18 @@ extension RecordingResultView {
         }
     }
 
+    /// Apple 本機那條路沒轉出來的原因（2026-12-09）；「跟 Apple 本機比」那頁也用同一組話。
+    static func reason(for failure: AppleTranscriber.Failure) -> String {
+        switch failure {
+        case .unavailable:
+            "這支手機現在不能用 Apple 本機轉錄，到設定的進階換回 OpenAI。"
+        case .modelNotInstalled:
+            "Apple 的語音模型還沒下載好，連上網路後再試一次。"
+        case .analysisFailed:
+            "Apple 本機沒有轉出這段錄音，再試一次。"
+        }
+    }
+
     /// 「第 2／3 段」：只有這一筆在轉、而且切成兩段以上才說。
     static func segmentText(
         for activity: TranscriptionQueue.Activity,
