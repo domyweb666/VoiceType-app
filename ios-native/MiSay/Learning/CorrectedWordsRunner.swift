@@ -26,15 +26,17 @@ enum CorrectedWordsRunner {
                 continue
             }
             // 長稿比對要一點時間，不佔畫面那條線。
-            let words = await Task.detached(priority: .utility) {
-                CorrectedWords.find(from: edit.from, to: edit.to)
+            let found = await Task.detached(priority: .utility) {
+                CorrectedWords.scan(from: edit.from, to: edit.to)
             }.value
             guard settings.autoVocabulary else {
                 return
             }
-            let added = settings.addAutoVocabulary(words)
+            let added = settings.addAutoVocabulary(found.words)
             // 診斷紀錄只記數字，不記詞的內容（關於米說那頁的承諾）。
-            DiagnosticLog.shared.record("自動詞彙：認出 \(words.count) 個，加 \(added.count) 個")
+            DiagnosticLog.shared.record(
+                "自動詞彙：看到 \(found.edits) 處修改，認出 \(found.words.count) 個，加 \(added.count) 個"
+            )
             markLearned(transcript.id, edit: edit)
         }
     }

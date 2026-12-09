@@ -74,14 +74,16 @@ enum SoundAlike {
         return Set(readings.map(loosened))
     }
 
-    /// 不帶聲調的拼音，再把台灣口音常混的併成同一個：ㄓㄔㄕ與ㄗㄘㄙ、ㄋㄌㄖ、ㄣ與ㄥ。
+    /// 不帶聲調的拼音，再把台灣口音常混的併成同一個：ㄓㄔㄕ與ㄗㄘㄙ、ㄋㄌㄖ、ㄣ與ㄥ、ㄢ與ㄤ。
+    /// 2026-12-09 米：「字典感覺都沒啟動」。原本只併ㄣㄥ，豆漿改成豆鍵（ㄤ改ㄢ）這種差一點的不收；
+    /// 結尾的 ng 一律當 n（ㄨㄥ沒有對應的 on，併了不會撞到別的音）。
     private static func loosened(_ plainSyllable: String) -> String {
         var syllable = plainSyllable
         let initials = [("zh", "z"), ("ch", "c"), ("sh", "s"), ("n", "l"), ("r", "l")]
         if let initial = initials.first(where: { syllable.hasPrefix($0.0) }) {
             syllable = initial.1 + syllable.dropFirst(initial.0.count)
         }
-        if syllable.hasSuffix("ing") || syllable.hasSuffix("eng") {
+        if syllable.hasSuffix("ng") {
             syllable.removeLast()
         }
         return syllable

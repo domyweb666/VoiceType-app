@@ -229,10 +229,11 @@ struct Transcript: Codable, Identifiable, Hashable {
     }
 
     /// 有沒有還沒看過的修改：從上次看到的（沒看過就是原稿）到現在的文字稿有變。
-    /// 舊的篇沒有原稿，比不出改了哪裡，不算。改寫來的篇也不算：改的是改寫的字，不是聽錯的字。
+    /// 舊的篇沒有原稿，比不出改了哪裡，不算。
+    /// 2026-12-09 起改寫來的、拆出來的篇也算：聽錯的名字會跟著進改寫稿，在那裡改對一樣要記。
+    /// 換說法的修改由認詞那邊比讀音擋掉（`CorrectedWords`）。
     var unlearnedEdit: (from: String, to: String)? {
-        guard sourceID == nil, let draftText, let baseline = learnedDraft ?? originalDraft,
-              baseline != draftText
+        guard let draftText, let baseline = learnedDraft ?? originalDraft, baseline != draftText
         else {
             return nil
         }

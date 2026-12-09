@@ -20,6 +20,25 @@ extension TranscriptListView {
             StatusStrip(glyph: .failed, message: "沒刪掉，這篇還在。再刪一次看看。")
                 .padding(.horizontal, Token.Space.screen)
                 .padding(.bottom, Token.Space.s)
+        } else if let learnedNote {
+            StatusStrip(glyph: .done, message: learnedNote, isFloating: true)
+                .padding(.horizontal, Token.Space.screen)
+                .padding(.bottom, Token.Space.s)
+        }
+    }
+
+    /// 2026-12-09 米：「字典感覺都沒啟動」。改完字按返回，認詞是離開那頁之後才跑的，那頁的「記住了」沒人看得到，
+    /// 所以回到清單這裡講。文字稿頁還開著時它自己會講，這裡不重複。
+    func noteLearned(_ words: [String]) {
+        guard openedTranscript == nil, let message = TranscriptDetailView.learnedNote(words) else {
+            return
+        }
+        learnedNote = message
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.learnedNoteSeconds))
+            if learnedNote == message {
+                learnedNote = nil
+            }
         }
     }
 

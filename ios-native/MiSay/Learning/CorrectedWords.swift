@@ -21,13 +21,19 @@ enum CorrectedWords {
     )
 
     static func find(from old: String, to new: String) -> [String] {
+        scan(from: old, to: new).words
+    }
+
+    /// 連「看到幾處修改」一起回：診斷紀錄要分得出是沒看到修改，還是看到了但不算聽錯。
+    static func scan(from old: String, to new: String) -> (edits: Int, words: [String]) {
+        let hunks = EditDiff.hunks(from: old, to: new)
         var words: [String] = []
-        for hunk in EditDiff.hunks(from: old, to: new) {
+        for hunk in hunks {
             if let word = word(in: hunk), !words.contains(word) {
                 words.append(word)
             }
         }
-        return words
+        return (hunks.count, words)
     }
 
     static func word(in hunk: EditHunk) -> String? {

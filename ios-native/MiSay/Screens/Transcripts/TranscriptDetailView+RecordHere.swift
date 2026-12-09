@@ -90,10 +90,14 @@ extension TranscriptDetailView {
     }
 
     private func noteLearned(_ words: [String]) {
-        guard !words.isEmpty else {
-            return
+        if let message = Self.learnedNote(words) {
+            showNote(message)
         }
-        showNote("記住了「" + words.joined(separator: "、") + "」。")
+    }
+
+    /// 「記住了「全聯、豆鍵」。」；沒有新詞回 nil。清單頁也講這一句（`TranscriptListView+Deletion`）。
+    static func learnedNote(_ words: [String]) -> String? {
+        words.isEmpty ? nil : "記住了「" + words.joined(separator: "、") + "」。"
     }
 
     var isRetranscribing: Bool {

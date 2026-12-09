@@ -23,6 +23,8 @@ struct TranscriptListView: View {
 
     /// 「已刪除・復原」留多久（PRD：5 秒內可復原）。
     static let undoWindowSeconds: Double = 5
+    /// 「記住了…」停多久：詞要讀得完，比「已複製」的 2 秒長一點。
+    static let learnedNoteSeconds: Double = 4
 
     private let openingTranscript: Transcript?
     private let onOpenHome: () -> Void
@@ -53,6 +55,8 @@ struct TranscriptListView: View {
     @State var mergeFailed = false
     /// 2026-11-15：新文稿存不進去。
     @State var newDraftFailed = false
+    /// 2026-12-09：剛自動加進詞彙的詞，底下講一聲就收（`+Deletion` 的 `noteLearned`）。
+    @State var learnedNote: String?
 
     init(opening transcript: Transcript? = nil, onOpenHome: @escaping () -> Void = {}) {
         openingTranscript = transcript
@@ -119,6 +123,9 @@ struct TranscriptListView: View {
         }
         .task(id: query) { await settleSearchKeyword() }
         .onDisappear { commitDeletionNow() }
+        .onChange(of: AppSettings.shared.autoAddedVocabulary) { old, new in
+            noteLearned(new.filter { !old.contains($0) })
+        }
         .alert("新文稿沒開成，再按一次。", isPresented: $newDraftFailed) {
             Button("好") {}
         }

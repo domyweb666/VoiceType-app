@@ -43,13 +43,14 @@ final class DerivedTranscriptTests: XCTestCase {
         XCTAssertNil(Transcript.derived(from: untitled, rewrite: makeRewrite("內文")).title)
     }
 
-    func test改寫來的不算自己打的_清空了也不會被丟_改了不學() {
+    func test改寫來的不算自己打的_清空了也不會被丟_改了照樣認詞() {
         var derived = Transcript.derived(from: source, rewrite: makeRewrite("內文"))
         XCTAssertTrue(derived.isDerived)
         XCTAssertFalse(derived.isWritten)
         derived.draftText = ""
         XCTAssertFalse(derived.isBlankDraft)
-        XCTAssertNil(derived.unlearnedEdit)
+        // 2026-12-09 起改寫稿裡改對的字也認：聽錯的名字會跟著進改寫稿。
+        XCTAssertEqual(derived.unlearnedEdit?.from, "內文")
         XCTAssertFalse(source.isDerived)
     }
 

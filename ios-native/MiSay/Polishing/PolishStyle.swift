@@ -19,6 +19,17 @@ enum PolishStyle: String, CaseIterable, Identifiable {
         rawValue
     }
 
+    /// 2026-12-09 米：「一開始是選保留原聲，文本效果我覺得不好，可以按讓他再優化一次（選強效果的）」。
+    /// 比這一種改得更多的那一種；已經是改最多的回 nil，那篇就不出現「再整理一次」。
+    var stronger: PolishStyle? {
+        switch self {
+        case .keepVoice:
+            .heavy
+        case .heavy:
+            nil
+        }
+    }
+
     var title: String {
         switch self {
         case .keepVoice:

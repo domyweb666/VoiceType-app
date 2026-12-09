@@ -18,6 +18,9 @@ struct TranscriptDetailView: View {
     @State var polishTask: Task<Void, Never>?
     @State var isPolishing = false
     @State var polishFailed = false
+    /// 2026-12-09：用更強的潤飾再整理一次（`+Repolish`）：確認框開著沒、沒成功時要講的那句。
+    @State var isConfirmingRepolish = false
+    @State var repolishFailure: String?
     @State var isConfirmingDelete = false
     /// Y1：匯出那張頁。
     @State var showsExport = false
@@ -105,7 +108,7 @@ struct TranscriptDetailView: View {
     }
 
     var body: some View {
-        withSplit(withRecording(page))
+        withRepolish(withSplit(withRecording(page)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Token.Colors.rowBackground)
             .navigationTitle("")

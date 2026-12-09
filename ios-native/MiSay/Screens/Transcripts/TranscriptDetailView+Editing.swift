@@ -96,7 +96,25 @@ extension TranscriptDetailView {
         runPolish { await queue.retranscribe(source) }
     }
 
-    private func runPolish(_ work: @escaping @MainActor () async -> TranscriptionQueue.Outcome?) {
+    /// 2026-12-09 米：當初用保留原聲整理的篇，用改得更多的那一種再整理一次（`+Repolish`）。確認框按了才會叫。
+    /// 送的是存好的那份文字稿，所以先存；存不進去就不送（狀態條已經講了）。
+    func repolish() {
+        flushAutosave()
+        guard !hasUnsavedDraft else {
+            return
+        }
+        isEditing = false
+        // 這次手改對的詞先記下來：整理完「上次看到哪」會換成新的那份，沒記的之後比不到。
+        CorrectedWordsRunner.start(only: transcript.id)
+        let source = transcript
+        runPolish({ await queue.repolish(source) }, then: applyRepolish)
+    }
+
+    /// `finish` 沒給就照整理、重新轉錄的結局處理（`apply`）。
+    private func runPolish(
+        _ work: @escaping @MainActor () async -> TranscriptionQueue.Outcome?,
+        then finish: (@MainActor (TranscriptionQueue.Outcome?) -> Void)? = nil
+    ) {
         polishFailed = false
         isPolishing = true
         polishTask = Task { @MainActor in
@@ -106,7 +124,11 @@ extension TranscriptDetailView {
             guard !Task.isCancelled else {
                 return
             }
-            apply(outcome)
+            if let finish {
+                finish(outcome)
+            } else {
+                apply(outcome)
+            }
             queue.mergeWaiting(into: transcript.id)
         }
     }
