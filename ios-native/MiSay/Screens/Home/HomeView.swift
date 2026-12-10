@@ -5,6 +5,7 @@ import SwiftUI
 /// 片 C4：出現時先把上次被殺掉留下的救回檔撿進待轉錄。
 /// 片 D6：出現時、回到前景時自動續轉待轉錄。
 /// 2026-11-02 米：左右滑換頁（11/08 改成底部分頁列 `RootTabView`），首頁不再有「文字稿」「⋯」兩顆鈕；面板的「打開這篇」「去設定」交給外層換頁。
+/// 2026-12-10 底部分頁列拿掉（`RootView`），文字稿、設定回到頂上兩顆鈕。
 /// 2026-11-07 統一風格：錄音鈕改快門式（`RecordButtonLabel`）、提示改「按中間的鈕」、沒金鑰時鈕上方多一張卡。
 /// 2026-11-09 米：提示改成長錄音的講法。
 /// 2026-11-14 照 domy-design 的錄音畫面：提示第一行升一級、左右邊距 20。
@@ -13,13 +14,18 @@ import SwiftUI
 /// 待機的鈕後面加呼吸光暈（`RecordHalo`）。
 /// 2026-11-27 米選錄音畫面 B 版「上面看、下面按」：待機也照錄音中的排法，上半部大標、灰的 00:00 與平的聲波，
 /// 錄音鈕縮小收進底部托盤（`RecordingTrayLayout`）；待轉錄改成大標右邊的膠囊。系統導覽列藏起來，大標自己畫。
+/// 2026-12-10 米：「標題文字拿掉」「不需要底層選單」：大標「錄音」拿掉，底部分頁也拿掉，
+/// 頂上那行改成左「文字稿」、右「設定」兩顆鈕（待轉錄膠囊照舊在設定左邊）。
 struct HomeView: View {
-    /// 外層的三頁現在停在首頁。從設定頁滑回來時要重看金鑰在不在。
+    /// 現在停在首頁（沒推進文字稿、設定）。從設定頁返回時要重看金鑰在不在。
     let isCurrentPage: Bool
     let onOpenTranscript: (Transcript) -> Void
     let onOpenSettings: () -> Void
     /// 有人要開錄，面板要從首頁升起來，先切過來。
     let onShowHome: () -> Void
+    /// 頂上那兩顆鈕：推進文字稿清單、設定。
+    let onOpenTranscripts: () -> Void
+    let onOpenSettingsPage: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -141,7 +147,7 @@ struct HomeView: View {
     }
 }
 
-/// 首頁待機（B1）：上半部大標與待轉錄膠囊、沒金鑰的卡、灰的計時與聲波；托盤裡是錄音鈕。
+/// 首頁待機（B1）：上半部頂上那行鈕與待轉錄膠囊、沒金鑰的卡、灰的計時與聲波；托盤裡是錄音鈕。
 private extension HomeView {
     var idleContent: some View {
         RecordingTrayLayout {
@@ -166,15 +172,31 @@ private extension HomeView {
 
     var titleRow: some View {
         HStack(spacing: Token.Space.s) {
-            Text("錄音")
-                .font(Token.Fonts.largeTitle)
-                .foregroundStyle(Token.Colors.textPrimary)
-                .accessibilityAddTraits(.isHeader)
+            topButton("文字稿", systemImage: "doc.text", action: onOpenTranscripts)
+                .accessibilityIdentifier("home-transcripts")
             Spacer(minLength: Token.Space.s)
             if pendingCount > 0 {
                 pendingCapsule
             }
+            topButton("設定", systemImage: "gearshape", action: onOpenSettingsPage)
+                .accessibilityIdentifier("home-settings")
         }
+    }
+
+    /// 頂上的鈕：圖示配字，紅字，點擊範圍至少 44。
+    func topButton(
+        _ title: String,
+        systemImage: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(Token.Fonts.rowTitle)
+                .foregroundStyle(Token.Colors.link)
+                .frame(minHeight: Token.Shape.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -198,7 +220,7 @@ private extension HomeView {
         .background { RecordHalo() }
     }
 
-    /// 06-首次體驗：金鑰橫幅在大標下面。整張可點，直接到設定的金鑰頁（改版第 3 項）。
+    /// 06-首次體驗：金鑰橫幅在頂上那行下面。整張可點，直接到設定的金鑰頁（改版第 3 項）。
     var noKeyCard: some View {
         Button(action: onOpenSettings) {
             HStack(spacing: Token.Space.m) {

@@ -14,6 +14,8 @@ import SwiftUI
 /// v3.0（2026-11-14）：米說「參考 domy-design 重新設計全部 UI」。主要按鈕從玉米黃改金棕底白字，
 /// 玉米黃只留給錄音大鈕；能按的字改深金（金棕在爆米花底上只有 4.42:1）；錄音中從紅改金棕；
 /// 卡片圓角 16 → 20、正文行高照 domy；錄音鈕拿掉上亮下暗那圈，外環改淡金。分頁列照舊用系統的。
+/// v4.0（2026-12-10）：米說「改成紅黑色系」「改成紅按鈕，顯眼」。整個 App 固定深色，黑底配紅；
+/// 錄音大鈕與能按的字改紅，刪除與失敗改橘（不跟紅撞）。顏色資源淺深兩組填同一套黑紅。
 /// v2.0（2026-11-07）：統一風格，爆米花底、快門式錄音鈕。v1.1（2026-10-31）：排版。
 ///
 /// ⚠️ 會過時：@ScaledMetric、.sensoryFeedback、彈簧的 duration/bounce 寫法、
@@ -44,9 +46,9 @@ enum Token {
         static let accentTint = Color("強調-底")
         static let danger = Color("警示-文字") // domy destructive C4372C / FF6B5E，只給刪除與失敗
         static let dangerSoft = Color("警示-淡") // 刪除鈕的淡紅底
-        /// domy bright：錄音大鈕的圓盤（整個 App 只有這裡用）E9C46A
-        static let actionFill = Color("動作-底玉米")
-        static let actionInk = Color("動作-字玉米") // domy onBright 2B2006
+        /// 錄音大鈕的紅色圓盤（2026-12-10 紅黑色系：玉米黃換成紅）E5322B
+        static let actionFill = Color("動作-底紅")
+        static let actionInk = Color("動作-字紅") // 壓在紅上的白 FFFFFF
         /// 錄音大鈕待機的外環，跟 `accentSoft` 同色；裝飾，不入對比表
         static let actionRing = Color("動作-外環")
         /// 陰影的底色；透明度在 `Elevation`
@@ -55,14 +57,14 @@ enum Token {
         static let recordingFill = Color("強調-可點")
         static let recordingGlyph = Color("強調-上字")
         static let waveform = Color("強調-可點")
-        /// 待機光暈與光圈：玉米黃，透明度在 `Halo`
-        static let halo = Color("動作-底玉米")
+        /// 待機光暈與光圈：跟錄音鈕同一個紅，透明度在 `Halo`
+        static let halo = Color("動作-底紅")
         /// 0E2206，底是 9CC46A→6E9C3E 漸層（白字只有 2.00:1）
         static let pendingTileInk = Color("方塊-待轉字")
         /// 請 AI 看整篇 R-C（2026-11-28）：托盤正在講的那一處卡點，塗玉米黃配深字（設計稿 R-C5）。
         /// 錄音大鈕以外第二個用玉米黃的地方；淺深色同一組，深字壓玉米黃兩邊都讀得清楚。其他卡點用 `accentSoft`
-        static let reviewMarkCurrent = Color("動作-底玉米")
-        static let reviewMarkCurrentInk = Color("動作-字玉米")
+        static let reviewMarkCurrent = Color("動作-底紅")
+        static let reviewMarkCurrentInk = Color("動作-字紅")
     }
 
     /// 文字（domy 的字級，全部是系統文字樣式，跟著動態字級走；不寫死字級）
@@ -118,13 +120,24 @@ enum Token {
         static let stopGlyph: CGFloat = 28 // 停止鈕中間的方形
         /// 停止鈕外面那圈淡金線：脹到最大時的直徑是 80 + 12 × 2 = 104（B 版設計稿）
         static let stopRingLine: CGFloat = 2
-        /// 2026-11-27 B 版：錄音鈕從畫面正中央收進底部托盤，整顆縮小（不再照 domy 的 hero 216／180）
-        static let recordTap: CGFloat = 112 // 錄音鈕連外環
-        static let recordDisc: CGFloat = 96 // 裡面那顆玉米黃圓盤
+        /// 2026-11-27 B 版：錄音鈕從畫面正中央收進底部托盤，整顆縮小（不再照 domy 的 hero 216／180）。
+        /// 2026-12-10 米：「改成紅按鈕，顯眼」：112 → 128，圓盤改紅
+        static let recordTap: CGFloat = 128 // 錄音鈕連外環
+        static let recordDisc: CGFloat = 112 // 裡面那顆紅圓盤
         static let recordRing = DomyTokens.Size.heroRingWidth // 3：外環線寬
-        static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風
-        /// 待機光暈的直徑，比外環大一圈，光才散得開（2026-11-26 米要光；B 版跟著鈕縮成 160）
-        static let haloDiameter: CGFloat = 160
+        static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風（舊的系統圖示，錄音面板還在用）
+        /// 待機光暈的直徑，比外環大一圈，光才散得開（2026-11-26 米要光；跟著鈕放大到 180）
+        static let haloDiameter: CGFloat = 180
+        /// 2026-12-10 米：「模擬成真實麥克風」。圓盤中間畫一支直立麥克風：銀色網罩頭、U 形支架、短柄
+        static let micHeadWidth: CGFloat = 30
+        static let micHeadHeight: CGFloat = 44
+        static let micBand: CGFloat = 3 // 網罩中間那圈金屬環
+        static let micGrilleStep: CGFloat = 4 // 網孔的間距
+        static let micGrilleDot: CGFloat = 1.6 // 網孔的直徑
+        static let micYokeGap: CGFloat = 5 // 支架離網罩的空隙
+        static let micStandLine: CGFloat = 3 // 支架、柄、底座的線寬
+        static let micStemHeight: CGFloat = 8
+        static let micBaseWidth: CGFloat = 22
         /// B 版托盤左邊「標記重點」那顆淡金圓
         static let markCircle: CGFloat = 56
         /// B 版上半部的聲波：一排直條，高度是這塊的高（半頁面板矮，用 `primaryTap`）

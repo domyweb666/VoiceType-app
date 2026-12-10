@@ -1,23 +1,18 @@
 import SwiftUI
 
-/// 三個分頁：左「文字稿」、中「錄音」、右「設定」，打開停在中間。每個分頁有自己的 NavigationStack。
-/// 2026-11-02 米選左右滑＋頁面小點；2026-11-08 米改成原生底部分頁列（iOS 26 是浮在底部的玻璃列）。
-/// 左右滑的結構讓系統大標貼左緣、錄音鈕置中不準、大標上面空一塊，換成系統分頁列這三個一起沒了。
-/// 2026-11-26 改過自畫懸浮膠囊，2026-11-27 米說改回 iOS 原生分頁列。
-struct RootTabView: View {
-    enum Page: Hashable {
+/// 2026-12-10 米：「或許不需要底層選單」：底部三個分頁拿掉。錄音當首頁（`HomeView`），
+/// 文字稿和設定改成首頁頂上的兩顆鈕，按了推進去，返回就回錄音。整個 App 一個 NavigationStack。
+/// 以前（2026-11-02 左右滑、11-08 起原生底部分頁列）的經過見 git 紀錄。
+struct RootView: View {
+    /// 從首頁推進去的兩頁。
+    enum Route: Hashable {
         case transcripts
-        case home
         case settings
     }
 
-    @State private var page = Page.home
+    @State private var path = NavigationPath()
     /// 錄音面板「打開這篇」要推的那一篇。換一篇就重建清單頁（`.id`），讓它照 `opening` 推進去。
     @State private var openingTranscript: Transcript?
-    /// 設定分頁推到哪。U3a：「去設定金鑰」那幾顆直接放金鑰頁進來，返回就是設定第一層。
-    @State private var settingsPath: [SettingsView.Route] = []
-    /// 換一個就整個設定分頁重建：原本停在進階、詞彙這些子頁的也清掉，才不會疊在金鑰頁上面。
-    @State private var settingsStackID = UUID()
     @Environment(TranscriptionQueue.self) private var queue
     @Environment(\.scenePhase) private var scenePhase
     @Environment(Recorder.self) private var recorder
@@ -25,31 +20,28 @@ struct RootTabView: View {
     @State private var importMessage: String?
 
     var body: some View {
-        TabView(selection: $page) {
-            NavigationStack {
-                TranscriptListView(opening: openingTranscript, onOpenHome: { page = .home })
-                    .id(openingTranscript?.id)
+        NavigationStack(path: $path) {
+            HomeView(
+                isCurrentPage: path.isEmpty,
+                onOpenTranscript: open,
+                onOpenSettings: openKeySettings,
+                onShowHome: showHome,
+                onOpenTranscripts: openTranscripts,
+                onOpenSettingsPage: { path.append(Route.settings) }
+            )
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .transcripts:
+                    TranscriptListView(opening: openingTranscript, onOpenHome: showHome)
+                        .id(openingTranscript?.id)
+                case .settings:
+                    SettingsView()
+                }
             }
-            .tabItem { Label("文字稿", systemImage: "doc.text") }
-            .tag(Page.transcripts)
-
-            NavigationStack {
-                HomeView(
-                    isCurrentPage: page == .home,
-                    onOpenTranscript: open,
-                    onOpenSettings: openKeySettings,
-                    onShowHome: { page = .home }
-                )
+            // U3a：「去設定金鑰」一次推兩層（設定、金鑰頁），金鑰頁的目的地要登記在最外層才接得到。
+            .navigationDestination(for: SettingsView.Route.self) { _ in
+                APIKeySettingsView()
             }
-            .tabItem { Label("錄音", systemImage: "mic") }
-            .tag(Page.home)
-
-            NavigationStack(path: $settingsPath) {
-                SettingsView()
-            }
-            .id(settingsStackID)
-            .tabItem { Label("設定", systemImage: "gearshape") }
-            .tag(Page.settings)
         }
         .tint(Token.Colors.link)
         // S4-3：點了「文字稿好了」通知。冷啟動時 id 在畫面出來前就到了，onChange 看不到，要 onAppear 補。
@@ -64,9 +56,9 @@ struct RootTabView: View {
         .onChange(of: NotificationRouter.shared.openTranscriptID) { _, id in
             openFromNotification(id)
         }
-        // K7：語音備忘錄、檔案 App 用「分享 → 米說」送進來的音檔。收進待轉錄，切到錄音頁看得到那一列。
+        // K7：語音備忘錄、檔案 App 用「分享 → 米說」送進來的音檔。收進待轉錄，回到錄音頁看得到那一列。
         .onOpenURL { url in
-            page = .home
+            showHome()
             Task { importMessage = await ImportAudioButton.importAndStart(url, queue: queue) }
         }
         .alert(
@@ -95,7 +87,7 @@ struct RootTabView: View {
 
     private func showHomeIfRequested() {
         if RecordingLauncher.shared.canStart(isRecording: recorder.isRecording) {
-            page = .home
+            showHome()
         }
     }
 
@@ -122,7 +114,7 @@ struct RootTabView: View {
         guard !recorder.isRecording else {
             return
         }
-        // 那篇讀不到（剛好被刪了）就停在原本的分頁，什麼都不做。
+        // 那篇讀不到（剛好被刪了）就停在原本那頁，什麼都不做。
         let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []
         guard let transcript = transcripts.first(where: { $0.id == id }) else {
             return
@@ -130,15 +122,30 @@ struct RootTabView: View {
         open(transcript)
     }
 
-    /// 錄音分頁的金鑰卡、沒金鑰結局的「去設定金鑰」、金鑰錯誤結局的「去設定」都走這裡（改版第 3 項）。
+    /// 錄音頁的金鑰卡、沒金鑰結局的「去設定金鑰」、金鑰錯誤結局的「去設定」都走這裡（改版第 3 項）：
+    /// 回到首頁再推設定、金鑰頁兩層，返回一次就是設定第一層。
     private func openKeySettings() {
-        settingsStackID = UUID()
-        settingsPath = [.apiKey]
-        page = .settings
+        var route = NavigationPath()
+        route.append(Route.settings)
+        route.append(SettingsView.Route.apiKey)
+        path = route
+    }
+
+    /// 首頁頂上的「文字稿」：單純看清單，不帶要打開的那一篇。
+    private func openTranscripts() {
+        openingTranscript = nil
+        path.append(Route.transcripts)
     }
 
     private func open(_ transcript: Transcript) {
         openingTranscript = transcript
-        page = .transcripts
+        var route = NavigationPath()
+        route.append(Route.transcripts)
+        path = route
+    }
+
+    /// 收回到錄音首頁（推進去的文字稿、設定一起收掉）。
+    private func showHome() {
+        path = NavigationPath()
     }
 }

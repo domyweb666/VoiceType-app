@@ -110,6 +110,8 @@ struct TranscriptListView: View {
         }
         .sensoryFeedbackIfEnabled(Token.Haptics.deleted, trigger: deleteCount)
         .navigationTitle(pageTitle)
+        // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { newDraftButton }
             ToolbarItem(placement: .topBarTrailing) { ImportAudioButton() }
@@ -252,7 +254,7 @@ private extension TranscriptListView {
                     CornIllustration()
                 }
             } description: {
-                Text("到「錄音」分頁按中間的鈕，說一段話。說完的字會排在這裡，最新的在最上面。")
+                Text("回錄音頁按下面的紅色鈕，說一段話。說完的字會排在這裡，最新的在最上面。")
             } actions: {
                 Button("去錄音") {
                     onOpenHome()

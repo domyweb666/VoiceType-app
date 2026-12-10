@@ -92,7 +92,7 @@ struct APIKeyStore {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: provider.rawValue,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: Self.account,
         ]
     }
 }

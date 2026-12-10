@@ -7,7 +7,7 @@ import VeggieKit
 /// 家族那幾區用 VeggieKit 的列（圖示＋名稱），米說自己的列還是系統的。改了馬上存（M7）。
 /// 2026-11-14 照 domy-design：統計卡淡金底、潤飾方式改淡金膠囊。
 struct SettingsView: View {
-    /// 用值推的子頁。U3a：錄音分頁的「去設定金鑰」要一步到金鑰頁，`RootTabView` 直接把它放進 path。
+    /// 用值推的子頁。U3a：錄音頁的「去設定金鑰」要一步到金鑰頁，`RootView` 直接把它放進 path（目的地也登記在那裡）。
     enum Route: Hashable {
         case apiKey
     }
@@ -53,10 +53,9 @@ struct SettingsView: View {
         .contentMargins(.horizontal, Token.Space.screen, for: .scrollContent)
         .background(Token.Colors.groupedBackground)
         .navigationTitle("設定")
-        .navigationDestination(for: Route.self) { _ in
-            APIKeySettingsView()
-        }
-        // 切到這個分頁、從子頁返回都會跑：剛存好金鑰、剛錄完一篇，回來就看得到。
+        // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
+        .navigationBarTitleDisplayMode(.inline)
+        // 推進這頁、從子頁返回都會跑：剛存好金鑰、剛錄完一篇，回來就看得到。
         .onAppear { reload() }
     }
 
