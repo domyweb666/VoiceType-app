@@ -136,7 +136,7 @@ struct HomeView: View {
 
     /// 讀不到 Keychain 就當沒金鑰：卡片多出現一次不傷人，設定頁會講讀取失敗。
     private func reloadKey() {
-        let key = (try? APIKeyStore().read()) ?? ""
+        let key = (try? APIKeyStore(.claude).read()) ?? ""
         hasAPIKey = !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
@@ -207,10 +207,10 @@ private extension HomeView {
                     .foregroundStyle(Token.Colors.link)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Token.Space.xs) {
-                    Text("還沒有金鑰")
+                    Text("還沒有 Claude 金鑰")
                         .font(Token.Fonts.rowTitle)
                         .foregroundStyle(Token.Colors.textPrimary)
-                    Text("沒金鑰也能錄，錄完先收在待轉錄。貼上金鑰後會自動整理。")
+                    Text("沒金鑰也能錄，也會轉成文字，只是不會潤飾。")
                         .font(Token.Fonts.secondary)
                         .foregroundStyle(Token.Colors.textSecondary)
                 }

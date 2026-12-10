@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 「⋯ → 其他 → 用「改得好讀」再整理一次」（2026-12-09 米：「一開始是選保留原聲，文本效果我覺得不好，
 /// 可以按讓他再優化一次（選強效果的）」）。只有當初用保留原聲整理的篇才有；送出去的是現在的文字稿，
-/// 換掉之前留一版（`TranscriptionQueue+Repolish`）。會再花一次 OpenAI 的錢，所以先問一次。
+/// 換掉之前留一版（`TranscriptionQueue+Repolish`）。會再花一次 Claude 的錢，所以先問一次。
 extension TranscriptDetailView {
     static let repolishFailedNote = "沒有整理成，文字稿沒動。"
     static let repolishUnsavedNote = "整理好了但存不進去，文字稿沒動。"
@@ -41,7 +41,7 @@ extension TranscriptDetailView {
                 Button("再整理一次", action: repolish)
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("現在的文字稿會換成新整理的，原本那份留在版本紀錄。會再送一次 OpenAI。")
+                Text("現在的文字稿會換成新整理的，原本那份留在版本紀錄。會再送一次 Claude。")
             }
             .alert(
                 repolishFailure ?? "",

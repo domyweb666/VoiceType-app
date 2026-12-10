@@ -34,7 +34,7 @@ extension RecordingResultView {
 
     /// 第一次整理才出現：灰底小字，不搶「整理中」的版面。
     private var costNotice: some View {
-        Text("錄音會送到 OpenAI 轉成文字，費用算在你的金鑰上")
+        Text("錄音在 iPhone 上轉成文字，潤飾用 Claude，費用算在你的金鑰上")
             .font(Token.Fonts.footnote)
             .foregroundStyle(Token.Colors.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)

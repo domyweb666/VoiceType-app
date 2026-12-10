@@ -42,7 +42,7 @@ struct ReviewSheet: View {
     /// 開頭、卡在哪翻到第幾條（從 0 起）。
     @State var pointIndex = 0
 
-    static let costNote = "只給意見，不會改你的稿。每按一次，會用到一點 OpenAI 的費用。"
+    static let costNote = "只給意見，不會改你的稿。每按一次，會用到一點 Claude 的費用。"
 
     var body: some View {
         NavigationStack {

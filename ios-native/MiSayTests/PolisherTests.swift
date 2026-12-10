@@ -3,7 +3,7 @@ import XCTest
 
 /// 片 D4：潤飾請求的形狀與回應。「像不像米講的」只有米讀得出來，這裡不碰。只准在模擬器跑。
 final class PolisherTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
     private let fakeKey = "sk-test-假金鑰-潤飾用"
 
     override func setUpWithError() throws {
@@ -17,7 +17,7 @@ final class PolisherTests: XCTestCase {
     }
 
     func test潤飾system與user分開送而且user只有這一篇() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"  草稿\n"}}]}"#
+        let reply = #"{"content":[{"type":"text","text":"  草稿\n"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         let draft = try await makePolisher().polish(
             rawText: "呃就是我想說",
@@ -32,23 +32,31 @@ final class PolisherTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        XCTAssertEqual(json["model"] as? String, "gpt-6-luna")
-        XCTAssertEqual(json["reasoning_effort"] as? String, "none", "預設 medium 太慢，要明講")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-api-key"), fakeKey)
+        XCTAssertEqual(
+            request.value(forHTTPHeaderField: "anthropic-version"),
+            ClaudeClient.apiVersion
+        )
+        XCTAssertEqual(json["model"] as? String, "claude-opus-5-5")
+        let outputConfig = try XCTUnwrap(json["output_config"] as? [String: Any])
+        XCTAssertEqual(outputConfig["effort"] as? String, "low", "預設 medium 太慢，要明講")
+        XCTAssertNil(outputConfig["format"], "潤飾回來的是純文字")
         XCTAssertNil(json["temperature"])
-        XCTAssertNil(json["response_format"], "潤飾回來的是純文字")
+        XCTAssertNil(json["thinking"])
+        XCTAssertEqual(json["fallbacks"] as? String, "default")
+        let system = try XCTUnwrap(json["system"] as? String)
+        XCTAssertTrue(system.hasPrefix("你是幫人把口述稿改得好讀的編輯。"))
+        XCTAssertTrue(system.contains("專有名詞（這些字要寫對）：DOMYWEB"))
+        XCTAssertFalse(system.contains("呃就是我想說"), "口語稿不進 system")
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        XCTAssertEqual(messages.count, 2)
-        XCTAssertEqual(messages[0]["role"], "system")
-        XCTAssertTrue(try XCTUnwrap(messages[0]["content"]).hasPrefix("你是幫人把口述稿改得好讀的編輯。"))
-        XCTAssertTrue(try XCTUnwrap(messages[0]["content"]).contains("專有名詞（這些字要寫對）：DOMYWEB"))
-        XCTAssertFalse(try XCTUnwrap(messages[0]["content"]).contains("呃就是我想說"), "口語稿不進 system")
-        XCTAssertEqual(messages[1]["role"], "user")
-        XCTAssertEqual(messages[1]["content"], "<transcript>\n呃就是我想說\n</transcript>")
+        XCTAssertEqual(messages.count, 1)
+        XCTAssertEqual(messages[0]["role"], "user")
+        XCTAssertEqual(messages[0]["content"], "<transcript>\n呃就是我想說\n</transcript>")
     }
 
     func test潤飾沒有正常結束當失敗不存半篇() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"半篇"},"#
-            + #""finish_reason":"length"}]}"#
+        let reply = #"{"content":[{"type":"text","text":"半篇"}],"#
+            + #""stop_reason":"max_tokens"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         do {
             _ = try await makePolisher().polish(
@@ -57,7 +65,7 @@ final class PolisherTests: XCTestCase {
                 style: .keepVoice,
                 vocabulary: []
             )
-            XCTFail("finish_reason 是 length 應該失敗")
+            XCTFail("stop_reason 是 max_tokens 應該失敗")
         } catch let failure as Polisher.Failure {
             XCTAssertEqual(failure, .incomplete)
         }
@@ -91,7 +99,7 @@ final class PolisherTests: XCTestCase {
         XCTAssertEqual(PolishStyle.defaultStyle, .heavy)
         XCTAssertEqual(PolishStyle.existingUserStyle, .keepVoice)
 
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"草稿"}}]}"#
+        let reply = #"{"content":[{"type":"text","text":"草稿"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         _ = try await makePolisher().polish(
             rawText: "那我就是想說",
@@ -101,9 +109,9 @@ final class PolisherTests: XCTestCase {
         )
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertTrue(try XCTUnwrap(json["system"] as? String).hasPrefix("你是逐字稿編輯。"))
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        XCTAssertTrue(try XCTUnwrap(messages[0]["content"]).hasPrefix("你是逐字稿編輯。"))
-        XCTAssertEqual(messages[1]["content"], "<transcript>\n那我就是想說\n</transcript>")
+        XCTAssertEqual(messages[0]["content"], "<transcript>\n那我就是想說\n</transcript>")
     }
 
     func test潤飾詳情那行講得出潤飾方式而且舊的篇照舊() {
@@ -116,7 +124,7 @@ final class PolisherTests: XCTestCase {
     }
 
     func test潤飾暫時錯誤會重試金鑰錯不重試() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"好了"}}]}"#
+        let reply = #"{"content":[{"type":"text","text":"好了"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.queuedReplies = [
             .http(status: 503, body: ""),
             .http(status: 200, body: reply),
@@ -142,7 +150,7 @@ final class PolisherTests: XCTestCase {
     }
 
     func test潤飾回來是空的算失敗() async throws {
-        let blank = #"{"choices":[{"message":{"role":"assistant","content":" "}}]}"#
+        let blank = #"{"content":[{"type":"text","text":" "}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: blank)
         do {
             _ = try await polishShort()
@@ -159,7 +167,7 @@ final class PolisherTests: XCTestCase {
     private func makePolisher() -> Polisher {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = OpenAIClient(session: URLSession(configuration: configuration))
+        let client = ClaudeClient(session: URLSession(configuration: configuration))
         return Polisher(client: client, retryBaseDelaySeconds: 0.01)
     }
 }

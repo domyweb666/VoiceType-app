@@ -10,11 +10,11 @@ extension SettingsView {
         static let empty = KeyStatus(message: "先貼上金鑰。", isGood: false)
         static let usable = KeyStatus(message: "可以用了", isGood: true)
         static let unusable = KeyStatus(
-            message: "OpenAI 說這把金鑰不能用。檢查有沒有少貼一段。",
+            message: "Claude 說這把金鑰不能用。檢查有沒有少貼一段。",
             isGood: false
         )
         static let quotaExhausted = KeyStatus(
-            message: "金鑰存好了，但 OpenAI 說額度用完了，到 OpenAI 後台處理。",
+            message: "金鑰存好了，但 Claude 說額度用完了，到 Anthropic 主控台處理。",
             isGood: false
         )
         static let offline = KeyStatus(
@@ -22,7 +22,7 @@ extension SettingsView {
             isGood: false
         )
         static let openAIBusy = KeyStatus(
-            message: "先存起來了，OpenAI 現在忙，下次整理時會再試。",
+            message: "先存起來了，Claude 現在忙，下次整理時會再試。",
             isGood: false
         )
         static let saveFailed = KeyStatus(message: "金鑰沒存好，重開芋音再試一次。", isGood: false)

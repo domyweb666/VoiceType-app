@@ -3,7 +3,7 @@ import XCTest
 
 /// 片 D3、S2-1：切段與續轉。假伺服器數請求次數，證明失敗後再來只送還沒成功的段。只准在模擬器跑。
 final class RecordingTranscriptionJobTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
     private let fakeKey = "sk-test-假金鑰-切段用"
     private var directory = URL(fileURLWithPath: NSTemporaryDirectory())
 

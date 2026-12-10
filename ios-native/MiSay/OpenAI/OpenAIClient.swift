@@ -101,7 +101,7 @@ struct OpenAIClient {
     private static let baseURL = "https://api.openai.com"
 
     private let session: URLSession
-    private let keyStore = APIKeyStore()
+    private let keyStore = APIKeyStore(.openAI)
 
     /// 測試用假伺服器時傳自己的 session；App 裡用預設。
     init(session: URLSession = .shared) {

@@ -4,7 +4,7 @@ import XCTest
 /// W4 改一段：切出選的那段與前後文、換上時找得回原本那段、請求的形狀、提示詞的規矩。
 /// 送請求的測試只准在模擬器跑（會存假金鑰）。
 final class PassageRewriteTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
 
     override func setUpWithError() throws {
         try keyStore.save("sk-test-假金鑰-改一段用")
@@ -47,7 +47,7 @@ final class PassageRewriteTests: XCTestCase {
     }
 
     func test改一段只送那段和前後文_都在user() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"短一點的。\n"}}]}"#
+        let reply = #"{"content":[{"type":"text","text":"短一點的。\n"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         let passage = PassageContext(text: "很長很長的這段", before: "前文", after: "後文")
         let result = try await makePolisher().rewritePassage(
@@ -61,17 +61,17 @@ final class PassageRewriteTests: XCTestCase {
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        let system = try XCTUnwrap(messages[0]["content"])
+        let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertTrue(system.contains("縮短到大約一半"))
         XCTAssertFalse(system.contains("很長很長的這段"), "選的字不准進 system")
         XCTAssertEqual(
-            messages[1]["content"],
+            messages[0]["content"],
             "<before>\n前文\n</before>\n<passage>\n很長很長的這段\n</passage>\n<after>\n後文\n</after>"
         )
     }
 
     func test自己講怎麼改_要求接在system最後_不准補內容那條蓋不掉() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"改好了。"}}]}"#
+        let reply = #"{"content":[{"type":"text","text":"改好了。"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         _ = try await makePolisher().rewritePassage(
             PassageContext(text: "這段", before: "", after: ""),
@@ -83,7 +83,7 @@ final class PassageRewriteTests: XCTestCase {
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        let system = try XCTUnwrap(messages[0]["content"])
+        let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertTrue(system.hasSuffix("：\n先講結論"))
         XCTAssertTrue(system.contains("只有「不准補文字稿沒講的事實」那條不能被蓋掉"))
         XCTAssertFalse(system.contains("這段\n</passage>"), "選的字不准進 system")
@@ -130,7 +130,7 @@ final class PassageRewriteTests: XCTestCase {
     private func makePolisher() -> Polisher {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = OpenAIClient(session: URLSession(configuration: configuration))
+        let client = ClaudeClient(session: URLSession(configuration: configuration))
         return Polisher(client: client, retryBaseDelaySeconds: 0.01)
     }
 }

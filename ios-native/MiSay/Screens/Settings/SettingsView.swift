@@ -105,7 +105,7 @@ struct SettingsView: View {
                     .foregroundStyle(Token.Colors.textSecondary)
             }
         } label: {
-            Text("OpenAI 金鑰")
+            Text("Claude 金鑰")
         }
     }
 
@@ -121,7 +121,7 @@ struct SettingsView: View {
 
     /// 讀不到 Keychain 就當沒設定；子頁會講讀取失敗。讀不到文字稿就不顯示統計。
     private func reload() {
-        let key = (try? APIKeyStore().read()) ?? ""
+        let key = (try? APIKeyStore(.claude).read()) ?? ""
         let hasAPIKey = !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         keyStatus = APIKeyHealth().status(hasKey: hasAPIKey)
         let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []

@@ -5,7 +5,7 @@ import XCTest
 /// 假金鑰刻意含中文，不會被 pre-commit 當成真金鑰擋下。
 /// 只准在模擬器跑：setUp／tearDown 會動 Keychain（規矩檔踩過的坑）。
 final class OpenAIClientTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = APIKeyStore(.openAI)
     private let fakeKey = "sk-test-假金鑰-連線用"
     private let modelListBody = #"{"object":"list","data":[{"id":"gpt-假模型"}]}"#
 

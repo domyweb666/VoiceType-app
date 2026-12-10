@@ -10,7 +10,8 @@ struct MiSayApp: App {
     @State private var recorder = Recorder()
 
     init() {
-        APIKeyStore().upgradeAccessibility()
+        APIKeyStore(.claude).upgradeAccessibility()
+        APIKeyStore(.openAI).upgradeAccessibility()
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         RecordingActivityPresenter.shared.endLeftovers()
     }

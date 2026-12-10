@@ -4,7 +4,7 @@ import XCTest
 /// 片 J3 拆篇：切單位、接回、回來的 JSON 怎麼驗、請求的形狀、畫面上講的字。存成的那篇在 `SplitTranscriptTests`。
 /// 「分得對不對」只有米讀得出來，這裡不碰。送請求的測試只准在模擬器跑（會存假金鑰）。
 final class TopicSplitTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
     private let sample = "# 早上\n先買了咖啡。\n\n- 蘋果\n- 香蕉\n- 橘子\n\n\n晚上去散步。"
 
     override func setUpWithError() throws {
@@ -148,17 +148,20 @@ final class TopicSplitTests: XCTestCase {
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        let system = try XCTUnwrap(messages[0]["content"])
+        let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertTrue(system.contains("專有名詞（這些字要寫對）：DOMYWEB"))
         XCTAssertFalse(system.contains("先買了咖啡"), "文字稿不准進 system")
         let numbered = TopicUnits.numbered(TopicUnits.cut(sample))
-        XCTAssertEqual(messages[1]["content"], "<transcript>\n\(numbered)\n</transcript>")
+        XCTAssertEqual(messages[0]["content"], "<transcript>\n\(numbered)\n</transcript>")
 
-        let format = try XCTUnwrap(json["response_format"] as? [String: Any])
-        let named = try XCTUnwrap(format["json_schema"] as? [String: Any])
-        XCTAssertEqual(named["name"] as? String, "topics")
-        XCTAssertEqual(named["strict"] as? Bool, true)
-        try assertShape(XCTUnwrap(named["schema"] as? [String: Any]))
+        let outputConfig = try XCTUnwrap(json["output_config"] as? [String: Any])
+        let format = try XCTUnwrap(outputConfig["format"] as? [String: Any])
+        XCTAssertEqual(format["type"] as? String, "json_schema")
+        try assertShape(XCTUnwrap(format["schema"] as? [String: Any]), topicsLimit: nil)
+
+        let local = try JSONEncoder().encode(TopicSplit.responseFormat.jsonSchema.schema)
+        let localSchema = try XCTUnwrap(JSONSerialization.jsonObject(with: local) as? [String: Any])
+        try assertShape(localSchema, topicsLimit: TopicSplit.maxTopics)
     }
 
     func test看整篇的清單照舊有上限() throws {
@@ -189,7 +192,7 @@ final class TopicSplitTests: XCTestCase {
         XCTAssertEqual(message(Polisher.Failure.incomplete), "回到一半被截掉了，再按一次試試。")
         XCTAssertEqual(
             message(Polisher.Failure.malformedResponse),
-            "OpenAI 回來的看不懂，再按一次試試。"
+            "Claude 回來的看不懂，再按一次試試。"
         )
     }
 
@@ -200,24 +203,27 @@ final class TopicSplitTests: XCTestCase {
     private func makePolisher() -> Polisher {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = OpenAIClient(session: URLSession(configuration: configuration))
+        let client = ClaudeClient(session: URLSession(configuration: configuration))
         return Polisher(client: client, retryBaseDelaySeconds: 0.01)
     }
 
     private func reply(content: String) throws -> FakeOpenAIServer.Reply {
-        let message = ["role": "assistant", "content": content]
+        let block = ["type": "text", "text": content]
         let body = try JSONSerialization.data(
-            withJSONObject: ["choices": [["message": message, "finish_reason": "stop"]]]
+            withJSONObject: ["content": [block], "stop_reason": "end_turn"]
         )
         return try .http(status: 200, body: XCTUnwrap(String(bytes: body, encoding: .utf8)))
     }
+}
 
+private extension TopicSplitTests {
     /// strict 規定：每一層物件都要 `additionalProperties: false`、欄位全列在 `required`。段號只收整數。
-    private func assertShape(_ schema: [String: Any]) throws {
+    /// 程式裡的形狀有主題數上限（`topicsLimit`）；送給 Claude 的那份拿掉上限，傳 nil。
+    func assertShape(_ schema: [String: Any], topicsLimit: Int?) throws {
         XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
         XCTAssertEqual(schema["required"] as? [String], ["topics"])
         let root = try XCTUnwrap(schema["properties"] as? [String: [String: Any]])
-        XCTAssertEqual(root["topics"]?["maxItems"] as? Int, TopicSplit.maxTopics)
+        XCTAssertEqual(root["topics"]?["maxItems"] as? Int, topicsLimit)
 
         let topic = try XCTUnwrap(root["topics"]?["items"] as? [String: Any])
         XCTAssertEqual(topic["additionalProperties"] as? Bool, false)

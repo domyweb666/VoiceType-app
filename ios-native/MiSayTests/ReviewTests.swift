@@ -4,7 +4,7 @@ import XCTest
 /// Y3 請 AI 看整篇：請求的形狀、回來的 JSON 怎麼驗、引文找位置、失敗講的話。
 /// 「意見中不中肯」只有米讀得出來，這裡不碰。送請求的測試只准在模擬器跑（會存假金鑰）。
 final class ReviewTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
 
     override func setUpWithError() throws {
         try keyStore.save("sk-test-假金鑰-看整篇用")
@@ -24,18 +24,20 @@ final class ReviewTests: XCTestCase {
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(json["model"] as? String, Polisher.defaultModel)
-        XCTAssertEqual(json["reasoning_effort"] as? String, "none")
+        let outputConfig = try XCTUnwrap(json["output_config"] as? [String: Any])
+        XCTAssertEqual(outputConfig["effort"] as? String, "low")
 
-        let format = try XCTUnwrap(json["response_format"] as? [String: Any])
+        let format = try XCTUnwrap(outputConfig["format"] as? [String: Any])
         XCTAssertEqual(format["type"] as? String, "json_schema")
-        let named = try XCTUnwrap(format["json_schema"] as? [String: Any])
-        XCTAssertEqual(named["name"] as? String, "titles")
-        XCTAssertEqual(named["strict"] as? Bool, true)
+        let schema = try XCTUnwrap(format["schema"] as? [String: Any])
+        XCTAssertEqual(schema["required"] as? [String], ["titles"])
+        let fields = try XCTUnwrap(schema["properties"] as? [String: [String: Any]])
+        XCTAssertNil(fields["titles"]?["maxItems"], "Claude 不收清單上限，送出前拿掉")
 
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        let system = try XCTUnwrap(messages[0]["content"])
+        let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertFalse(system.contains("我想講一件事"), "文字稿不准進 system")
-        XCTAssertEqual(messages[1]["content"], "<transcript>\n我想講一件事\n</transcript>")
+        XCTAssertEqual(messages[0]["content"], "<transcript>\n我想講一件事\n</transcript>")
     }
 
     func test每種形狀的物件都列全欄位而且不准多() throws {
@@ -49,8 +51,8 @@ final class ReviewTests: XCTestCase {
     func test被截斷或不是說好的形狀都當失敗() async throws {
         FakeOpenAIServer.reply = .http(
             status: 200,
-            body: #"{"choices":[{"message":{"role":"assistant","content":"{}"},"#
-                + #""finish_reason":"length"}]}"#
+            body: #"{"content":[{"type":"text","text":"{}"}],"#
+                + #""stop_reason":"max_tokens"}"#
         )
         await assertFailure(.incomplete) { _ = try await self.review(.opening) }
 
@@ -142,19 +144,19 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(message(OpenAIClient.Failure.timedOut), "現在沒有網路，連上後再按一次。")
         XCTAssertEqual(
             message(OpenAIClient.Failure.missingAPIKey),
-            "還沒設定 OpenAI 金鑰，到設定貼上。"
+            "還沒設定 Claude 金鑰，到設定貼上。"
         )
         XCTAssertEqual(message(Polisher.Failure.incomplete), "意見回到一半被截掉了，再按一次試試。")
         XCTAssertEqual(
             message(Polisher.Failure.malformedResponse),
-            "OpenAI 回來的意見看不懂，再按一次試試。"
+            "Claude 回來的意見看不懂，再按一次試試。"
         )
     }
 
     private func review(_ kind: ReviewKind) async throws -> ReviewResult {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = OpenAIClient(session: URLSession(configuration: configuration))
+        let client = ClaudeClient(session: URLSession(configuration: configuration))
         return try await Polisher(client: client, retryBaseDelaySeconds: 0.01).review(
             text: "我想講一件事",
             kind: kind,
@@ -164,9 +166,9 @@ final class ReviewTests: XCTestCase {
     }
 
     private func reply(content: String) throws -> FakeOpenAIServer.Reply {
-        let message = ["role": "assistant", "content": content]
+        let block = ["type": "text", "text": content]
         let body = try JSONSerialization.data(
-            withJSONObject: ["choices": [["message": message, "finish_reason": "stop"]]]
+            withJSONObject: ["content": [block], "stop_reason": "end_turn"]
         )
         return try .http(status: 200, body: XCTUnwrap(String(bytes: body, encoding: .utf8)))
     }

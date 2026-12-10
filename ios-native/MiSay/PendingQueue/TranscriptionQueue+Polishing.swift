@@ -135,10 +135,12 @@ extension TranscriptionQueue {
             DiagnosticLog.shared.record(
                 "\(label)，等了 \(waited) 秒，\(chunk.count) 字變 \(draft.count) 字"
             )
+            // U3b：潤飾的結果記給設定頁，看得出 Claude 金鑰能不能用。
+            APIKeyHealth().recordTranscribed()
             return .success(draft)
         } catch let failure as OpenAIClient.Failure {
             logPolishFailure(failure, label: label, startedAt: startedAt)
-            return .failure(failure)
+            return .failure(APIKeyHealth.noted(failure))
         } catch {
             logPolishFailure(error, label: label, startedAt: startedAt)
             return .failure(.malformedResponse)

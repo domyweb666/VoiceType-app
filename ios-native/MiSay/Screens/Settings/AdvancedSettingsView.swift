@@ -2,17 +2,18 @@ import SwiftUI
 
 /// 設定 →「進階」子頁：錄音、編輯框、診斷紀錄。2026-11-08 設定頁簡化時從第一層收進來，
 /// 平常不用碰的放這裡。2026-11-26 米（QC-0014）：說明都拿掉。
+/// 2026-12-10 轉錄只剩 iPhone 內建，「轉錄」那個選項拿掉；語音模型第一次轉錄時自己下載。
 /// 2026-11-26 照蔬菜家族規格：備份與清除所有資料搬到設定頁第一層的「資料」區。
 struct AdvancedSettingsView: View {
     @Bindable private var settings = AppSettings.shared
-    /// 這支手機跑不跑得了 Apple 本機轉錄，要問系統才知道；問到之前不出現。
-    @State private var canUseApple = false
-    @State private var isPreparingApple = false
-    @State private var appleModelFailed = false
 
     var body: some View {
         Form {
-            engineSection
+            Section {
+                Toggle("錄音降噪", isOn: $settings.reducesNoise)
+            }
+            .font(Token.Fonts.body)
+            .listRowBackground(Token.Colors.rowBackground)
 
             Section {
                 Toggle("錄音中先整理只用 Wi-Fi", isOn: $settings.liveTranscriptionWiFiOnly)
@@ -48,57 +49,6 @@ struct AdvancedSettingsView: View {
         .background(Token.Colors.groupedBackground)
         .navigationTitle("進階")
         .navigationBarTitleDisplayMode(.inline)
-        .task { canUseApple = await AppleTranscriber.isSupported() }
-        .alert("語音模型下載不了", isPresented: $appleModelFailed) {
-            Button("好") {}
-        } message: {
-            Text("轉錄照舊用 OpenAI。連上網路後再選一次。")
-        }
-    }
-
-    /// 2026-12-09 米：「兩個並存，先比」。手機不支援就整區不出現；
-    /// 已經選了 Apple 本機卻變成不支援時照樣出現，才換得回 OpenAI。
-    @ViewBuilder
-    private var engineSection: some View {
-        if canUseApple || settings.transcriptionEngine == .appleOnDevice {
-            Section {
-                Picker("轉錄", selection: engineChoice) {
-                    Text("OpenAI").tag(TranscriptionEngine.openAI)
-                    Text("Apple 本機").tag(TranscriptionEngine.appleOnDevice)
-                }
-                .disabled(isPreparingApple)
-                if isPreparingApple {
-                    ProgressView("下載語音模型")
-                }
-            }
-            .font(Token.Fonts.body)
-            .listRowBackground(Token.Colors.rowBackground)
-        }
-    }
-
-    private var engineChoice: Binding<TranscriptionEngine> {
-        Binding(
-            get: { settings.transcriptionEngine },
-            set: { choice in
-                guard choice == .appleOnDevice else {
-                    settings.transcriptionEngine = .openAI
-                    return
-                }
-                Task { await switchToApple() }
-            }
-        )
-    }
-
-    /// 語音模型裝好才真的換過去：沒裝好就換，下一段錄音會整理不出來。
-    private func switchToApple() async {
-        isPreparingApple = true
-        defer { isPreparingApple = false }
-        do {
-            try await AppleTranscriber.prepareModel()
-            settings.transcriptionEngine = .appleOnDevice
-        } catch {
-            appleModelFailed = true
-        }
     }
 
     /// 存的是「用新的」，畫面上問的是「用舊的」，所以反過來。

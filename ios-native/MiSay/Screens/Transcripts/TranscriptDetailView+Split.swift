@@ -134,7 +134,7 @@ extension TranscriptDetailView {
         case Polisher.Failure.incomplete:
             "回到一半被截掉了，再按一次試試。"
         case is Polisher.Failure:
-            "OpenAI 回來的看不懂，再按一次試試。"
+            "Claude 回來的看不懂，再按一次試試。"
         default:
             "沒有分成，再按一次試試。"
         }

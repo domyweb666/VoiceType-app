@@ -5,7 +5,7 @@ import XCTest
 /// 只准在模擬器跑：會存金鑰、寫進歷史資料夾；每條自己清掉自己存的那一篇。
 @MainActor
 final class TranscriptionQueueTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
     private let store = TranscriptStore()
     private let fakeKey = "sk-test-假金鑰-流水用"
     private let suiteName = "TranscriptionQueueTests"
@@ -74,7 +74,7 @@ final class TranscriptionQueueTests: XCTestCase {
 
     func test流水整理完口語稿與草稿都在同一篇() async throws {
         let recording = try makeRecording()
-        let draft = #"{"choices":[{"message":{"role":"assistant","content":"草稿。"}}]}"#
+        let draft = #"{"content":[{"type":"text","text":"草稿。"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.queuedReplies = [
             .http(status: 200, body: #"{"text":"口語稿。"}"#),
             .http(status: 200, body: draft),
@@ -162,19 +162,22 @@ final class TranscriptionQueueTests: XCTestCase {
     }
 
     private func chat(_ content: String) -> String {
-        #"{"choices":[{"message":{"role":"assistant","content":""# + content
-            + #""},"finish_reason":"stop"}]}"#
+        #"{"content":[{"type":"text","text":""# + content
+            + #""}],"stop_reason":"end_turn"}"#
     }
 
     private func makeQueue() throws -> TranscriptionQueue {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = OpenAIClient(session: URLSession(configuration: configuration))
+        let session = URLSession(configuration: configuration)
+        let client = OpenAIClient(session: session)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.transcriptionEngine = .openAI
         return TranscriptionQueue(
             transcriber: Transcriber(client: client, retryBaseDelaySeconds: 0.01),
-            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
-            settings: AppSettings(defaults: defaults)
+            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
+            settings: settings
         )
     }
 
