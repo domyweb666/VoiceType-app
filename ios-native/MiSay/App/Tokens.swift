@@ -138,6 +138,9 @@ enum Token {
         static let micStandLine: CGFloat = 3 // 支架、柄、底座的線寬
         static let micStemHeight: CGFloat = 8
         static let micBaseWidth: CGFloat = 22
+        static let achievementBadge = DomyTokens.Size.touch // 44：成就頁每列左邊那顆圓
+        static let actionBarIconWidth: CGFloat = 56 // 文字稿頁底下動作列，圖示那顆膠囊
+        static let actionBarIconHeight: CGFloat = 32
         /// B 版托盤左邊「標記重點」那顆淡金圓
         static let markCircle: CGFloat = 56
         /// B 版上半部的聲波：一排直條，高度是這塊的高（半頁面板矮，用 `primaryTap`）
@@ -190,6 +193,7 @@ enum Token {
         static let haloRingScale: CGFloat = 1.08 // 外圈光圈脹到多大
         static let haloInnerScale: CGFloat = 1.04 // 內圈脹得少一點，兩圈才有層次
         static let modeSwitch: Double = 0.25 // 首頁待機與錄音中互換的淡入淡出
+        static let toastSeconds: Double = 4 // 解鎖成就的提示停多久自己收
         static let pressedOpacity = DomyTokens.Motion.pressedOpacity // 膠囊與文字鈕按下去變淡
         static let disabledOpacity: Double = 0.4 // 停用的鈕
         /// 請 AI 看整篇 R-C：AI 看稿的時候上面的稿子淡下去，看得出在等（設計稿 R-C2）。不是動畫，減少動態照用

@@ -13,8 +13,7 @@ extension PlainDraftEditor {
                 }
             }
         } label: {
-            Label("改這段", systemImage: "pencil.line")
-                .labelStyle(.titleAndIcon)
+            AIPassageLabel()
         }
         .disabled(selectionOffsets.isEmpty)
     }

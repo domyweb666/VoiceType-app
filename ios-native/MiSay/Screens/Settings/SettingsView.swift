@@ -8,13 +8,16 @@ import VeggieKit
 /// 2026-11-14 照 domy-design：統計卡淡金底、潤飾方式改淡金膠囊。
 struct SettingsView: View {
     /// 用值推的子頁。U3a：錄音頁的「去設定金鑰」要一步到金鑰頁，`RootView` 直接把它放進 path（目的地也登記在那裡）。
+    /// 2026-12-10：成就頁也走這裡，錄音頁的解鎖提示點了直接推過去。
     enum Route: Hashable {
         case apiKey
+        case achievements
     }
 
     @Bindable private var settings = AppSettings.shared
     @State private var keyStatus = APIKeyHealth.Status.notSet
     @State private var stats: DictationStats?
+    @State private var achievementSummary = ""
 
     var body: some View {
         Form {
@@ -39,6 +42,12 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear)
             }
+            Section {
+                NavigationLink(value: Route.achievements) {
+                    detailRow("成就", value: achievementSummary)
+                }
+            }
+            .listRowBackground(Token.Colors.rowBackground)
             SettingsGeneralSection()
             BackupSection()
             // 準則 3-3：清除所有資料是「資料」區最後一列。自己一組，按不了時的那句話才不會跟備份的混在一起。
@@ -125,5 +134,10 @@ struct SettingsView: View {
         keyStatus = APIKeyHealth().status(hasKey: hasAPIKey)
         let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []
         stats = transcripts.isEmpty ? nil : DictationStats(transcripts: transcripts)
+        let metrics = MiSayAchievements.metrics(from: transcripts)
+        let ledger = AchievementLedger()
+        ledger.record(metrics, in: MiSayAchievements.all)
+        let progress = ledger.progress(metrics, in: MiSayAchievements.all)
+        achievementSummary = "\(progress.filter(\.isUnlocked).count)／\(progress.count)"
     }
 }

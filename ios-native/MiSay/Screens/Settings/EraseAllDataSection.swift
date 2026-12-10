@@ -49,10 +49,15 @@ struct EraseAllDataSection: View {
     }
 
     static let confirmNote = "文字稿（連垃圾桶）、還沒轉的錄音、留著的錄音和診斷紀錄都會刪掉，救不回來。"
-        + "外觀和觸覺回饋回到預設；金鑰和其他設定不會動，已經匯出或自動備份出去的檔也還在。"
+        + "觸覺回饋回到預設、成就重新算；金鑰和其他設定不會動，已經匯出或自動備份出去的檔也還在。"
 
     /// 準則 3-10：外觀、觸覺回饋是家族共用的偏好，清資料時一起回到預設。畫面上的外觀由呼叫的人重套。
-    static let resetPreferenceKeys = [Appearance.storageKey, VeggieHaptics.storageKey]
+    /// 2026-12-10：成就是從文字稿算的，文字稿刪光了解鎖紀錄也一起清。
+    static let resetPreferenceKeys = [
+        Appearance.storageKey,
+        VeggieHaptics.storageKey,
+        AchievementLedger.defaultKey,
+    ]
 
     private var isBusy: Bool {
         recorder.isRecording || queue.activity != .idle || queue.isProcessingPending

@@ -29,6 +29,13 @@ struct RootView: View {
                 onOpenTranscripts: openTranscripts,
                 onOpenSettingsPage: { path.append(Route.settings) }
             )
+            // 2026-12-10 成就：錄音頁頂上的解鎖提示，點了先進設定再進成就頁（返回會回到設定）。
+            .achievementToast {
+                var next = NavigationPath()
+                next.append(Route.settings)
+                next.append(SettingsView.Route.achievements)
+                path = next
+            }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .transcripts:
@@ -39,8 +46,13 @@ struct RootView: View {
                 }
             }
             // U3a：「去設定金鑰」一次推兩層（設定、金鑰頁），金鑰頁的目的地要登記在最外層才接得到。
-            .navigationDestination(for: SettingsView.Route.self) { _ in
-                APIKeySettingsView()
+            .navigationDestination(for: SettingsView.Route.self) { route in
+                switch route {
+                case .apiKey:
+                    APIKeySettingsView()
+                case .achievements:
+                    AchievementsView()
+                }
             }
         }
         .tint(Token.Colors.link)

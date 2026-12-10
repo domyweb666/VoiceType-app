@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// 文字稿詳情（片 E1～E5）。2026-11-08 米：米說是讓人錄很長、再簡單修飾的，這頁改成備忘錄式編輯器。
-/// 整頁白紙就是正文；頂上返回、匯出、複製、「⋯」，打字時右上多一顆玉米黃的勾（完成）。
+/// 整頁白紙就是正文。2026-12-10 米：「文字頁面真的得大改」「不夠簡潔」：頂上只留返回和「⋯」，
+/// 常用的四件事（複製、匯出、AI 改寫、接著錄）搬到底下自製的動作列（`TranscriptActionBar`）；
+/// 打字時動作列收掉，右上換成完成的勾。
 /// 口語稿與錄音收進「⋯ → 錄音與原稿」，從下面升起一張唯讀的頁。改字停下來 1 秒就存（E2）；刪除走「⋯」（E3）。
 /// 重新潤飾拿掉了（會把改好的字整篇蓋掉）；只剩還沒有文字稿的那篇有「整理這篇」。
 /// 改字、整理、複製那些動作在 `TranscriptDetailView+Editing.swift`，所以狀態不加 private。
@@ -189,24 +191,16 @@ private extension TranscriptDetailView {
     @ToolbarContentBuilder
     var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .principal) { dateTitle }
-        if isTyping {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                outlineButton
+        ToolbarItem(placement: .topBarTrailing) {
+            if isTyping {
                 doneButton
-            }
-        } else {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                exportButton
-                Button(action: copy) {
-                    Image(systemName: "doc.on.doc")
-                }
-                .accessibilityLabel("複製全文")
+            } else {
                 moreMenu
             }
         }
     }
 
-    /// 這頁唯一的主要按鈕（domy：金棕底白字）：打字時才出現，按了收鍵盤（字早就自動存了）。
+    /// 這頁唯一的主要按鈕（紅底白字）：打字時才出現，按了收鍵盤（字早就自動存了）。
     var doneButton: some View {
         Button {
             isEditing = false
@@ -222,17 +216,26 @@ private extension TranscriptDetailView {
         .accessibilityLabel("完成")
     }
 
-    /// 底下一行：有狀態就講狀態（一次一件），沒有就在不打字時顯示字數。
-    @ViewBuilder
+    /// 底下：有狀態就先講狀態（一次一件），不打字時再加動作列。
     var bottomLine: some View {
-        if statusKind != .hidden {
-            TranscriptStatusStrip(kind: statusKind, onCancel: cancelPolish, onRetry: polishThis)
-                .padding(.horizontal, Token.Space.screen)
-                .padding(.bottom, Token.Space.s)
-        } else if !isTyping, !currentText.isEmpty {
-            progressMenu
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, Token.Space.screen)
+        VStack(spacing: .zero) {
+            if statusKind != .hidden {
+                TranscriptStatusStrip(kind: statusKind, onCancel: cancelPolish, onRetry: polishThis)
+                    .padding(.horizontal, Token.Space.screen)
+                    .padding(.bottom, Token.Space.s)
+            }
+            if !isTyping {
+                TranscriptActionBar(
+                    hasText: !currentText.isEmpty,
+                    canRewrite: !isPolishing && !currentText.isEmpty,
+                    canRecord: !isLocked,
+                    rewriteLabel: Self.rewriteMenuTitle(copies: rewriteCount),
+                    onCopy: copy,
+                    onExport: openExport,
+                    onRewrite: openRewrites,
+                    onRecord: appendRecording
+                )
+            }
         }
     }
 

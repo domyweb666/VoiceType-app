@@ -14,10 +14,8 @@ extension DraftEditor {
                 }
             }
         } label: {
-            Label("改這段", systemImage: "pencil.line")
-                .labelStyle(.titleAndIcon)
+            AIPassageLabel()
         }
-        .tint(Token.Colors.link)
         .disabled(selectedRange == nil)
     }
 
