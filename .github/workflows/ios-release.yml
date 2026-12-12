@@ -3,10 +3,15 @@ name: iOS Release
 # 片 A3：推 v* tag（或手動），雲端 Mac 把 ios-native/ 的米說簽章、封裝、送到 TestFlight。
 # 簽章素材全部來自 GitHub Secrets（見 ios/README-release.md），不 echo、不存 artifact。
 # 日常 commit 走 ios-native-ci.yml（不簽章）；只有 tag 才會送 Apple。
+#
+# 2026-12-12 加：推上任何分支時，commit 訊息裡有「[testflight]」就自動送 TestFlight（多米要 Claude 能自己送測）。
+# 沒有這個字的推送不送，免得修編譯錯時每推一次就多一版。版本號用下面的 BRANCH_MARKETING_VERSION，要升版就改它。
 on:
   push:
     tags:
       - "v*"
+    branches:
+      - "**"
   workflow_dispatch:
 
 permissions:
@@ -19,9 +24,16 @@ env:
   # 要跟 project.yml、ExportOptions.plist 寫的一樣
   APP_PROFILE_NAME: "MiSay App Store"
   WIDGET_PROFILE_NAME: "MiSay Widgets App Store"
+  # 分支推送送 TestFlight 時用的版本號（tag 推送仍以 tag 為準）
+  BRANCH_MARKETING_VERSION: "0.3.0"
 
 jobs:
   release:
+    # tag、手動按，或分支推送且 commit 訊息有 [testflight] 才跑
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      contains(github.event.head_commit.message, '[testflight]')
     runs-on: macos-26
     defaults:
       run:
@@ -37,13 +49,19 @@ jobs:
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           test -x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
 
-      # 版本號跟 tag 走（v0.1.0 → 0.1.0）；build 號用 Actions 流水號，Apple 不收重複 build 號，流水號永遠不撞。
+      # 版本號跟 tag 走（v0.1.0 → 0.1.0），分支推送用 BRANCH_MARKETING_VERSION；build 號用 Actions 流水號，Apple 不收重複 build 號，流水號永遠不撞。
       - name: 決定版本號與 build 號
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             MARKETING_VERSION="${GITHUB_REF#refs/tags/v}"
+          elif [[ "${GITHUB_REF}" == refs/heads/* ]]; then
+            MARKETING_VERSION="${BRANCH_MARKETING_VERSION}"
           else
             MARKETING_VERSION="0.0.0"
+          fi
+          if ! [[ "${MARKETING_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::版本號格式不對：${MARKETING_VERSION}"
+            exit 1
           fi
           echo "MARKETING_VERSION=${MARKETING_VERSION}" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
