@@ -39,9 +39,9 @@ final class Recorder {
         capture?.url
     }
 
-    /// 問權限（第一次會跳系統框）、開收音、開始寫檔。失敗就拋，什麼都不留。
+    /// 問權限（第一次會跳系統框）、開收音、開始寫檔。失敗就拋，什麼都不留。人聲處理這段開始時定好，接回沿用。
     @MainActor
-    func start() async throws {
+    func start(usesVoiceProcessing: Bool) async throws {
         guard !isRecording else {
             return
         }
@@ -53,9 +53,9 @@ final class Recorder {
         guard space != .full else {
             throw Failure.notEnoughSpace
         }
-        try RecordingAudioSession.activate()
+        try RecordingAudioSession.activate(usesVoiceProcessing: usesVoiceProcessing)
         do {
-            try beginCapture()
+            try beginCapture(usesVoiceProcessing: usesVoiceProcessing)
         } catch {
             abandonStart()
             throw error
@@ -110,10 +110,11 @@ final class Recorder {
 
 /// 開始與接回。
 private extension Recorder {
-    func beginCapture() throws {
+    func beginCapture(usesVoiceProcessing: Bool) throws {
         let fileURL = try Self.inProgressDirectoryURL().appending(path: Self.newFileName())
         let newCapture = try MicrophoneCapture(
             creatingAt: fileURL,
+            usesVoiceProcessing: usesVoiceProcessing,
             onSamples: { [weak self] level, elapsed in
                 DispatchQueue.main.async { [weak self] in
                     self?.publish(level: level, elapsed: elapsed)
@@ -156,7 +157,7 @@ private extension Recorder {
             throw Failure.notRecording
         }
         watch.noteReconnectAttempt(at: Date())
-        try RecordingAudioSession.activate()
+        try RecordingAudioSession.activate(usesVoiceProcessing: capture.usesVoiceProcessing)
         try capture.connect()
         pauseReason = nil
         watch.noteConnected(at: Date())

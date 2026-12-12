@@ -14,6 +14,8 @@ struct AdvancedSettingsView: View {
         Form {
             engineSection
 
+            noiseReductionSection
+
             Section {
                 Toggle("錄音中先整理只用 Wi-Fi", isOn: $settings.liveTranscriptionWiFiOnly)
             }
@@ -75,6 +77,22 @@ struct AdvancedSettingsView: View {
             .listRowBackground(Token.Colors.rowBackground)
         }
     }
+
+    /// 2026-12-12 米：「先做人聲處理」。進階的說明 11-26 都拿掉了（QC-0014），這列例外：
+    /// 不講，不會知道控制中心多了「麥克風模式」可以切。
+    private var noiseReductionSection: some View {
+        Section {
+            Toggle("降低背景噪音", isOn: $settings.reducesBackgroundNoise)
+        } footer: {
+            Text(Self.noiseReductionNote)
+                .font(Token.Fonts.footnote)
+        }
+        .font(Token.Fonts.body)
+        .listRowBackground(Token.Colors.rowBackground)
+    }
+
+    static let noiseReductionNote = "用 iPhone 內建的人聲處理，吵的地方聽得比較清楚。"
+        + "打開後可以在控制中心的「麥克風模式」切成「人聲隔離」。下一段錄音開始生效。"
 
     private var engineChoice: Binding<TranscriptionEngine> {
         Binding(

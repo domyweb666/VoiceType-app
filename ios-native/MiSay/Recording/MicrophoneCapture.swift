@@ -7,10 +7,10 @@ import Foundation
 final class MicrophoneCapture {
     /// 轉換器輸出緩衝多留幾個 frame，取樣率換算有小數時不會不夠。
     private static let converterHeadroomFrames: AVAudioFrameCount = 16
-    /// RMS 到這個值就當講話很大聲（柱子頂到底）。手感參數表沒給，標「待調」。
-    private static let loudSpeechRMS = 0.25
 
     let url: URL
+    /// 這段錄音要不要開人聲處理（降低背景噪音）。開始錄時定好，接回沿用；錄音中改設定不影響這段。
+    let usesVoiceProcessing: Bool
     /// 在收音執行緒叫：音量 0 到 1、寫到目前的秒數。
     private let onSamples: (Double, Double) -> Void
     /// 在主執行緒叫：引擎因為硬體變動自己停了。
@@ -25,10 +25,16 @@ final class MicrophoneCapture {
 
     private var engine: AVAudioEngine?
     private var configurationObserver: NSObjectProtocol?
+    /// 下面三個只在主執行緒碰。現在這個引擎有沒有真的開成人聲處理。
+    private var isVoiceProcessingActive = false
+    /// 開了人聲處理接不上、或一接上就停：這段剩下的都不開，錄音不能因為它斷掉。
+    private var isVoiceProcessingDropped = false
+    private var connectedAt = Date.distantPast
 
     /// 建新檔。還沒開始收音，要收音叫 `connect()`。
     init(
         creatingAt url: URL,
+        usesVoiceProcessing: Bool = false,
         onSamples: @escaping (Double, Double) -> Void,
         onEngineStopped: @escaping () -> Void
     ) throws {
@@ -42,6 +48,7 @@ final class MicrophoneCapture {
         }
         targetFormat = format
         self.url = url
+        self.usesVoiceProcessing = usesVoiceProcessing
         self.onSamples = onSamples
         self.onEngineStopped = onEngineStopped
         do {
@@ -69,8 +76,31 @@ final class MicrophoneCapture {
             // 舊轉換器可能已經壞了（音訊服務重置之後）；每次接回都換新的。
             converter = nil
         }
+        do {
+            try startEngine()
+        } catch {
+            guard isVoiceProcessingActive else {
+                throw error
+            }
+            // 不開也接不上就不是人聲處理的錯（例如通話中），下次接回照樣開。
+            isVoiceProcessingDropped = true
+            do {
+                try startEngine()
+            } catch {
+                isVoiceProcessingDropped = false
+                throw error
+            }
+            DiagnosticLog.shared.record("開了人聲處理接不上，這段改回不開")
+        }
+    }
+
+    /// 人聲處理要在引擎停著時設，設了輸入格式會變（WWDC19 510、Apple 論壇 thread 802904），
+    /// 所以新建引擎後先設，再讀格式、裝接頭、開始。
+    private func startEngine() throws {
         let newEngine = AVAudioEngine()
         let input = newEngine.inputNode
+        let wantsVoiceProcessing = usesVoiceProcessing && !isVoiceProcessingDropped
+        isVoiceProcessingActive = wantsVoiceProcessing && Self.enableVoiceProcessing(on: input)
         // 通話中或沒有麥克風時格式是 0；這時裝接頭會丟 Objective-C 例外，整個 App 當掉，先擋。
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
@@ -80,8 +110,10 @@ final class MicrophoneCapture {
         let tap: AVAudioNodeTapBlock = { [weak self] buffer, _ in
             self?.handle(buffer)
         }
-        // format 傳 nil：用接頭當下的格式，硬體剛好在換也不會因為對不上當掉。
-        input.installTap(onBus: 0, bufferSize: bufferSize, format: nil, block: tap)
+        // 沒開人聲處理時 format 傳 nil：用接頭當下的格式，硬體剛好在換也不會因為對不上當掉。
+        // 開了要單聲道：人聲處理的輸入可能是 5 聲道，交給引擎自己轉成單聲道才有聲音（Apple 論壇 thread 771530）。
+        let tapFormat = isVoiceProcessingActive ? Self.monoFormat(matching: inputFormat) : nil
+        input.installTap(onBus: 0, bufferSize: bufferSize, format: tapFormat, block: tap)
         do {
             try newEngine.start()
         } catch {
@@ -90,9 +122,12 @@ final class MicrophoneCapture {
             throw Recorder.Failure.inputUnavailable
         }
         engine = newEngine
+        connectedAt = Date()
         observeConfigurationChange(of: newEngine)
+        let channelCount = inputFormat.channelCount
+        let voiceProcessing = isVoiceProcessingActive ? "開" : "關"
         DiagnosticLog.shared.record(
-            "收音接上 \(Int(inputFormat.sampleRate)) Hz \(inputFormat.channelCount) 聲道"
+            "收音接上 \(Int(inputFormat.sampleRate)) Hz \(channelCount) 聲道，人聲處理\(voiceProcessing)"
         )
     }
 
@@ -131,8 +166,13 @@ final class MicrophoneCapture {
     func handle(_ buffer: AVAudioPCMBuffer) {
         lock.lock()
         defer { lock.unlock() }
+        // 超過兩聲道先只留第一聲道：轉換器轉多聲道會整段沒聲音（Apple 論壇 thread 771530）。
+        let isUnusualLayout = buffer.format.channelCount > Self.maxConverterChannels
+        guard let source = isUnusualLayout ? Self.firstChannel(of: buffer) : buffer else {
+            return
+        }
         // 轉不過去丟這一段；一直轉不過去檔案就不會長，`Recorder` 會當成卡住處理。
-        guard let converted = convert(buffer), let channels = converted.int16ChannelData else {
+        guard let converted = convert(source), let channels = converted.int16ChannelData else {
             return
         }
         let samples = UnsafeBufferPointer(start: channels[0], count: Int(converted.frameLength))
@@ -190,20 +230,17 @@ final class MicrophoneCapture {
         guard let changed, changed === engine else {
             return
         }
+        if isVoiceProcessingActive, changed.isRunning {
+            // 開人聲處理本身會觸發設定變動（論壇 thread 802904）。Apple 文件說硬體真的變了引擎會先停再發通知；
+            // 還在跑就是自己開人聲處理那一次，不接回，免得一直重接。真的沒聲音由每秒檢查抓卡住。
+            DiagnosticLog.shared.record("人聲處理的設定變動，引擎還在跑，不接回")
+            return
+        }
+        let secondsSinceConnected = Date().timeIntervalSince(connectedAt)
+        if isVoiceProcessingActive, secondsSinceConnected < CaptureWatch.bounceLimitSeconds {
+            DiagnosticLog.shared.record("人聲處理一接上就停，這段改回不開")
+            isVoiceProcessingDropped = true
+        }
         onEngineStopped()
-    }
-
-    /// RMS 換成 0 到 1；到 loudSpeechRMS 就截掉，柱子才不會老是貼頂或貼底。
-    private static func level(of samples: UnsafeBufferPointer<Int16>) -> Double {
-        guard !samples.isEmpty else {
-            return 0
-        }
-        var sum: Double = 0
-        for sample in samples {
-            let normalized = Double(sample) / Double(Int16.max)
-            sum += normalized * normalized
-        }
-        let rms = (sum / Double(samples.count)).squareRoot()
-        return min(rms / loudSpeechRMS, 1)
     }
 }
