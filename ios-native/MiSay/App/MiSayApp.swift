@@ -10,18 +10,20 @@ struct MiSayApp: App {
     @State private var recorder = Recorder()
 
     init() {
-        APIKeyStore().upgradeAccessibility()
+        APIKeyStore(.claude).upgradeAccessibility()
+        APIKeyStore(.openAI).upgradeAccessibility()
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         RecordingActivityPresenter.shared.endLeftovers()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootTabView()
+            RootView()
                 .environment(transcriptionQueue)
                 .environment(recorder)
-                // 設定頁選的外觀（準則 3-10）。套在視窗上，所以要等第一個畫面出來、視窗在了才套得上。
-                .onAppear { Appearance.stored.apply() }
+                // 2026-12-10 米：「改成紅黑色系」：整個 App 固定深色（黑底紅字），設定不再給選外觀。
+                // 套在視窗上，彈出來的面板、鍵盤也一起黑；要等第一個畫面出來、視窗在了才套得上。
+                .onAppear { Appearance.dark.apply() }
         }
     }
 }

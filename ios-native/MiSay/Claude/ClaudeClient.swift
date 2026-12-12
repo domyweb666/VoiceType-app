@@ -1,0 +1,112 @@
+import Foundation
+
+/// 只通到 Anthropic（Claude API）的那條線。2026-12-10 米：「文字潤飾編輯換成 Claude API」，
+/// 潤飾、改寫、改這段、看整篇、拆篇都走這裡；轉錄改用手機自己的（`AppleTranscriber`），不經過這裡。
+/// 做的事跟 `OpenAIClient` 一樣：從 Keychain 拿金鑰帶在請求上、等太久就放棄、把回應分成「可以再試／再試也沒用」。
+/// 錯誤沿用 `OpenAIClient.Failure` 那一套分類：畫面上「沒金鑰、金鑰錯、額度用完、忙、沒網路」的說法不用跟著分兩份。
+/// 錯誤正文一律不往外帶（安全標準一）。
+struct ClaudeClient {
+    typealias Failure = OpenAIClient.Failure
+
+    /// 唯一准連的主機（安全標準三）。
+    private static let baseURL = "https://api.anthropic.com"
+    /// Messages API 的版本標頭（2026-12 查證）。
+    static let apiVersion = "2026-10-21"
+    /// 被安全分類擋下時由伺服器換模型再答；請求正文要配 `fallbacks: "default"`。
+    static let fallbackBeta = "server-side-fallback-2026-07-01"
+
+    private let session: URLSession
+    private let keyStore = APIKeyStore(.claude)
+
+    /// 測試用假伺服器時傳自己的 session；App 裡用預設。
+    init(session: URLSession = .shared) {
+        self.session = session
+    }
+
+    /// 問 Anthropic「這把金鑰能用嗎」：打不收費的 `GET /v1/models`，成功時正文有 `data` 陣列。
+    func verifyAPIKey() async throws {
+        let data = try await send(
+            path: "/v1/models",
+            method: "GET",
+            body: nil,
+            contentType: nil,
+            timeoutSeconds: OpenAIClient.verifyTimeoutSeconds
+        )
+        guard (try? JSONDecoder().decode(ModelList.self, from: data)) != nil else {
+            throw Failure.malformedResponse
+        }
+    }
+
+    /// 帶金鑰送一個請求到 Anthropic，回成功時的正文；失敗一律拋 `Failure`。
+    func send(
+        path: String,
+        method: String,
+        body: Data?,
+        contentType: String?,
+        timeoutSeconds: TimeInterval
+    ) async throws -> Data {
+        guard let apiKey = try keyStore.read() else {
+            throw Failure.missingAPIKey
+        }
+        guard let url = URL(string: Self.baseURL + path) else {
+            throw Failure.invalidPath
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = timeoutSeconds
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
+        if body != nil {
+            request.setValue(Self.fallbackBeta, forHTTPHeaderField: "anthropic-beta")
+        }
+        if let contentType {
+            request.setValue(contentType, forHTTPHeaderField: "content-type")
+        }
+        request.httpBody = body
+
+        let result: (Data, URLResponse)
+        do {
+            result = try await session.data(for: request)
+        } catch let error as URLError {
+            throw Failure(urlError: error)
+        } catch {
+            throw Failure.transport(.unknown)
+        }
+
+        let (data, response) = result
+        guard let http = response as? HTTPURLResponse else {
+            throw Failure.malformedResponse
+        }
+        guard (200 ..< 300).contains(http.statusCode) else {
+            throw Self.failure(statusCode: http.statusCode)
+        }
+        return data
+    }
+
+    /// 照 Anthropic 官方錯誤碼分堆（2026-12 查證）：401、403 金鑰不能用；402 是帳單沒錢，等再久都一樣；
+    /// 429 速率太快；5xx 與 529（太忙）稍後再試；其他 4xx 是請求本身有問題。
+    static func failure(statusCode: Int) -> Failure {
+        switch statusCode {
+        case 401, 403:
+            .invalidAPIKey(statusCode: statusCode)
+        case 402:
+            .quotaExhausted
+        case 429:
+            .rateLimited
+        case 500...:
+            .serverError(statusCode: statusCode)
+        default:
+            .rejected(statusCode: statusCode)
+        }
+    }
+
+    /// `GET /v1/models` 成功時的形狀。只用來驗證，不存、不畫。
+    private struct ModelList: Decodable {
+        let data: [ModelEntry]
+    }
+
+    private struct ModelEntry: Decodable {
+        let id: String
+    }
+}

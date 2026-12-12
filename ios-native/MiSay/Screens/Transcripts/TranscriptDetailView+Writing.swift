@@ -112,16 +112,6 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 打字時頂上那顆（2026-11-26 起「⋯」裡不再放，選單太長）。
-    var outlineButton: some View {
-        Button {
-            showsOutline = true
-        } label: {
-            Image(systemName: "list.bullet.indent")
-        }
-        .accessibilityLabel("大綱與尋找")
-    }
-
     var outlineSheet: some View {
         OutlineSheet(
             text: draftEdit,

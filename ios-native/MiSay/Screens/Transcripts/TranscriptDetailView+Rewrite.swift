@@ -182,8 +182,10 @@ extension TranscriptDetailView {
             rewriteFailureMessage(for: failure)
         case Polisher.Failure.incomplete:
             "改寫到一半被截掉了，沒有存。"
+        case Polisher.Failure.refused:
+            "Claude 不肯改這段，換個說法再試。"
         case Polisher.Failure.emptyDraft, Polisher.Failure.malformedResponse:
-            "OpenAI 回來的不是一篇稿子，再按一次試試。"
+            "Claude 回來的不是一篇稿子，再按一次試試。"
         case RewriteFailure.transcriptGone:
             "這篇已經刪掉了，改寫的沒有存。"
         default:
@@ -195,17 +197,17 @@ extension TranscriptDetailView {
     private static func rewriteFailureMessage(for failure: OpenAIClient.Failure) -> String {
         switch failure {
         case .missingAPIKey:
-            "還沒設定 OpenAI 金鑰，到設定貼上。"
+            "還沒設定 Claude 金鑰，到設定貼上。"
         case .invalidAPIKey:
             "金鑰沒有用，到設定換一把。"
         case .quotaExhausted:
-            "OpenAI 說額度用完了，到 OpenAI 後台處理。"
+            "Claude 說額度用完了，到 Anthropic 主控台處理。"
         case .timedOut, .transport:
             "現在沒有網路，連上後再按一次。"
         case .rateLimited, .serverError:
-            "OpenAI 現在忙，等一下再按一次。"
+            "Claude 現在忙，等一下再按一次。"
         case .rejected, .malformedResponse, .invalidPath:
-            "OpenAI 沒有收下，再按一次試試。"
+            "Claude 沒有收下，再按一次試試。"
         }
     }
 

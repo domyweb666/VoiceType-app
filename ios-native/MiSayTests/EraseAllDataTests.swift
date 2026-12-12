@@ -5,7 +5,7 @@ import XCTest
 /// 片 S2-9：刪除全部資料。只准在模擬器跑：會清掉 App 自己的文字稿、待轉錄、留存錄音資料夾。
 @MainActor
 final class EraseAllDataTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = APIKeyStore(.claude)
     private let fakeKey = "sk-test-假金鑰-刪全部用"
 
     override func tearDownWithError() throws {
@@ -33,10 +33,10 @@ final class EraseAllDataTests: XCTestCase {
         XCTAssertEqual(try keyStore.read(), fakeKey, "金鑰另有鈕，不准一起刪")
     }
 
-    /// 測試不直接 import VeggieKit（它只連在 App 上），用 App 那邊列好的兩個鍵。
-    func test清除所有資料外觀與觸覺回饋回到預設() throws {
+    /// 測試不直接 import VeggieKit（它只連在 App 上），用 App 那邊列好的三個鍵。
+    func test清除所有資料外觀觸覺回饋成就回到預設() throws {
         let keys = EraseAllDataSection.resetPreferenceKeys
-        XCTAssertEqual(keys.count, 2, "外觀、觸覺回饋各一個")
+        XCTAssertEqual(keys.count, 3, "外觀、觸覺回饋、成就各一個")
         for key in keys {
             UserDefaults.standard.set("改過的值", forKey: key)
         }

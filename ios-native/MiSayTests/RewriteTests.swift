@@ -5,7 +5,7 @@ import XCTest
 /// 存成新的一篇在 `DerivedTranscriptTests`。
 /// 「改得像不像米寫的」只有米讀得出來，這裡不碰。送請求的測試只准在模擬器跑（會存假金鑰）。
 final class RewriteTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
 
     override func setUpWithError() throws {
         try keyStore.save("sk-test-假金鑰-改寫用")
@@ -18,7 +18,7 @@ final class RewriteTests: XCTestCase {
     }
 
     func test改寫system帶格式要求和詞彙_文字稿包標籤只在user() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"  # 標題\n內文\n"}}]}"#
+        let reply = #"{"content":[{"type":"text","text":"  # 標題\n內文\n"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         let text = try await makePolisher().rewrite(
             text: "我想講一件事",
@@ -31,16 +31,16 @@ final class RewriteTests: XCTestCase {
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        let system = try XCTUnwrap(messages[0]["content"])
+        let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertTrue(system.contains("改寫成一封電子報"))
         XCTAssertTrue(system.contains("專有名詞（這些字要寫對）：DOMYWEB"))
         XCTAssertFalse(system.contains("我想講一件事"), "文字稿不准進 system")
-        XCTAssertEqual(messages[1]["content"], "<transcript>\n我想講一件事\n</transcript>")
+        XCTAssertEqual(messages[0]["content"], "<transcript>\n我想講一件事\n</transcript>")
     }
 
     func test改寫被截斷當失敗不存半篇() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"半篇"},"#
-            + #""finish_reason":"length"}]}"#
+        let reply = #"{"content":[{"type":"text","text":"半篇"}],"#
+            + #""stop_reason":"max_tokens"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         do {
             _ = try await makePolisher().rewrite(
@@ -49,7 +49,7 @@ final class RewriteTests: XCTestCase {
                 model: "m",
                 vocabulary: []
             )
-            XCTFail("finish_reason 是 length 應該失敗")
+            XCTFail("stop_reason 是 max_tokens 應該失敗")
         } catch let failure as Polisher.Failure {
             XCTAssertEqual(failure, .incomplete)
         }
@@ -102,7 +102,7 @@ final class RewriteTests: XCTestCase {
         let message = TranscriptDetailView.rewriteFailureMessage
         XCTAssertEqual(
             message(OpenAIClient.Failure.missingAPIKey),
-            "還沒設定 OpenAI 金鑰，到設定貼上。"
+            "還沒設定 Claude 金鑰，到設定貼上。"
         )
         XCTAssertEqual(
             message(OpenAIClient.Failure.invalidAPIKey(statusCode: 401)),
@@ -117,7 +117,7 @@ final class RewriteTests: XCTestCase {
     }
 
     func test補充要求接在system最後_不准補內容那條蓋不掉_文字稿照舊只在user() async throws {
-        let reply = #"{"choices":[{"message":{"role":"assistant","content":"文章"}}]}"#
+        let reply = #"{"content":[{"type":"text","text":"文章"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         _ = try await makePolisher().rewrite(
             text: "我想講一件事",
@@ -129,10 +129,10 @@ final class RewriteTests: XCTestCase {
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
-        let system = try XCTUnwrap(messages[0]["content"])
+        let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertTrue(system.hasSuffix("：\n保留我舉的例子"))
         XCTAssertTrue(system.contains("只有「不准補文字稿沒講的事實」那條不能被蓋掉"))
-        XCTAssertEqual(messages[1]["content"], "<transcript>\n我想講一件事\n</transcript>")
+        XCTAssertEqual(messages[0]["content"], "<transcript>\n我想講一件事\n</transcript>")
 
         XCTAssertEqual(RewriteKind.appending(nil, to: "P"), "P", "沒打就跟 W1 一模一樣")
     }
@@ -163,7 +163,7 @@ final class RewriteTests: XCTestCase {
     private func makePolisher() -> Polisher {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = OpenAIClient(session: URLSession(configuration: configuration))
+        let client = ClaudeClient(session: URLSession(configuration: configuration))
         return Polisher(client: client, retryBaseDelaySeconds: 0.01)
     }
 }

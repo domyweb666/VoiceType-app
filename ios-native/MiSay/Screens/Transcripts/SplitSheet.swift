@@ -72,7 +72,7 @@ struct SplitSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     static let costNote = "AI 只分哪幾段是哪件事，存的字從你的文字稿照搬，這篇不會動。"
-        + "每按一次，會用到一點 OpenAI 的費用。離開這篇，分好的結果不會留。"
+        + "每按一次，會用到一點 Claude 的費用。離開這篇，分好的結果不會留。"
 
     var body: some View {
         NavigationStack {

@@ -82,7 +82,8 @@ final class TranscriptionQueue {
 
     let pending = PendingRecordings()
     let retained = RetainedRecordings()
-    private let keyStore = APIKeyStore()
+    /// 只有 OpenAI 轉錄要金鑰；iPhone 內建不用。
+    private let openAIKeyStore = APIKeyStore(.openAI)
     let store = TranscriptStore()
     let transcriber: Transcriber
     let polisher: Polisher
@@ -111,7 +112,7 @@ final class TranscriptionQueue {
             resetActivity(ifShowing: name)
         }
 
-        guard (try? keyStore.read()) != nil else {
+        if settings.transcriptionEngine == .openAI, (try? openAIKeyStore.read()) == nil {
             return .noAPIKey
         }
 
@@ -165,11 +166,10 @@ final class TranscriptionQueue {
                     totalSegments: total
                 )
             }
-            // U3b：轉錄的結果記給設定頁，看得出金鑰能不能用。Apple 本機轉的不算這把金鑰的。
-            APIKeyHealth().recordTranscribed(by: job.engine)
+            // 設定頁那把金鑰（2026-12-10 起是 Claude 的）看潤飾的結果，轉錄不記。
             return .success(text)
         } catch let error as OpenAIClient.Failure {
-            return .failure(StoppedOutcome(value: .transcriptionFailed(APIKeyHealth.noted(error))))
+            return .failure(StoppedOutcome(value: .transcriptionFailed(error)))
         } catch let failure as AppleTranscriber.Failure {
             return .failure(StoppedOutcome(value: .onDeviceTranscriptionFailed(failure)))
         } catch is CancellationError {

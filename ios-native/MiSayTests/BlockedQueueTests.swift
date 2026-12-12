@@ -5,7 +5,7 @@ import XCTest
 /// 只准在模擬器跑：會存金鑰、清掉文字稿資料夾、寫進待轉錄。
 @MainActor
 final class BlockedQueueTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
     private let store = TranscriptStore()
     private let suiteName = "BlockedQueueTests"
     private var recordings: [URL] = []
@@ -119,19 +119,22 @@ final class BlockedQueueTests: XCTestCase {
     }
 
     private func chat(_ content: String) -> String {
-        #"{"choices":[{"message":{"role":"assistant","content":""# + content
-            + #""},"finish_reason":"stop"}]}"#
+        #"{"content":[{"type":"text","text":""# + content
+            + #""}],"stop_reason":"end_turn"}"#
     }
 
     private func makeQueue() throws -> TranscriptionQueue {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = OpenAIClient(session: URLSession(configuration: configuration))
+        let session = URLSession(configuration: configuration)
+        let client = OpenAIClient(session: session)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let settings = AppSettings(defaults: defaults)
+        settings.transcriptionEngine = .openAI
         return TranscriptionQueue(
             transcriber: Transcriber(client: client, retryBaseDelaySeconds: 0.01),
-            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
-            settings: AppSettings(defaults: defaults)
+            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
+            settings: settings
         )
     }
 

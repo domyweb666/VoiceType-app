@@ -133,7 +133,7 @@ struct RewritesSheet: View {
                 Text(failure)
                     .foregroundStyle(Token.Colors.danger)
             }
-            Text("改寫會另外存成一篇，你的文字稿不會動。每改寫一次，會用到一點 OpenAI 的費用。")
+            Text("改寫會另外存成一篇，你的文字稿不會動。每改寫一次，會用到一點 Claude 的費用。")
                 .foregroundStyle(Token.Colors.textSecondary)
         }
         .font(Token.Fonts.footnote)

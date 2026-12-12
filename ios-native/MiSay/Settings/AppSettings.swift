@@ -21,7 +21,9 @@ final class AppSettings {
         static let lastAutoVocabularyAt = "lastAutoVocabularyAt"
         // 2026-11-25 起不讀舊的 "learnFromEdits"、"learnedHabits"、"lastLearningReport"（不再照修改改提示詞）。
         static let usesPlainEditor = "usesPlainEditor"
-        static let transcriptionEngine = "transcriptionEngine"
+        static let reducesNoise = "reducesNoise"
+        /// 2026-12-10 換了名字：以前選過 OpenAI 的也一起換到 iPhone 內建。
+        static let transcriptionEngine = "transcriptionEngineV2"
     }
 
     /// 自動加入的詞最多留幾個。2026-11-25 起詞彙不佔轉錄提示詞的 200 字，從 20 放寬；
@@ -52,8 +54,9 @@ final class AppSettings {
         rejectedVocabulary = defaults.stringArray(forKey: Key.rejectedVocabulary) ?? []
         lastAutoVocabularyAt = defaults.object(forKey: Key.lastAutoVocabularyAt) as? Date
         usesPlainEditor = defaults.object(forKey: Key.usesPlainEditor) as? Bool ?? true
+        reducesNoise = defaults.object(forKey: Key.reducesNoise) as? Bool ?? true
         let storedEngine = defaults.string(forKey: Key.transcriptionEngine) ?? ""
-        transcriptionEngine = TranscriptionEngine(rawValue: storedEngine) ?? .openAI
+        transcriptionEngine = TranscriptionEngine(rawValue: storedEngine) ?? .appleOnDevice
     }
 
     /// 錄音面板「整理中」那句費用說明只出現第一次（06-首次體驗 錄音面板「第一次」）。
@@ -77,10 +80,15 @@ final class AppSettings {
         didSet { defaults.set(usesPlainEditor, forKey: Key.usesPlainEditor) }
     }
 
-    /// 轉錄用哪一個（2026-12-09 米：「兩個並存，先比」）。預設 OpenAI，沒選過、存的值認不得都是它。
-    /// Apple 本機在「進階」選，語音模型裝好才會存成它。
+    /// 轉錄用哪一個。2026-12-10 米：「apple 原生優化的不錯，取代 chatgpt」：預設 iPhone 內建（Apple 本機），
+    /// 沒選過、存的值認不得都是它；設定裡不再給選。OpenAI 那條路留在程式裡，只剩測試用得到。
     var transcriptionEngine: TranscriptionEngine {
         didSet { defaults.set(transcriptionEngine.rawValue, forKey: Key.transcriptionEngine) }
+    }
+
+    /// 錄音降噪（2026-12-10 米：「錄音室音效，蘋果功能應該有的降噪」）。預設開；下一段錄音才照新的走。
+    var reducesNoise: Bool {
+        didSet { defaults.set(reducesNoise, forKey: Key.reducesNoise) }
     }
 
     /// K4：錄音一直留著（預設關，照舊文字稿存好後留 7 天）。打開時，有文字稿的錄音壓成 m4a 留著。

@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// 設定 →「OpenAI 金鑰」子頁（片 B3）。2026-11-08 設定頁簡化時從第一層搬進來。
+/// 設定 →「Claude 金鑰」子頁（片 B3；2026-12-10 潤飾改 Claude，這頁存的換成 Claude 的金鑰）。2026-11-08 設定頁簡化時從第一層搬進來。
 /// 金鑰只在這一頁看得到，而且預設遮住（安全標準一）。存進 M6、驗證走 M11，這頁不碰網路也不碰 Keychain 細節。
-/// 2026-12-09 改版第 3 項（U3c）：沒金鑰時第一列是「去 OpenAI 拿金鑰」；存過時頂上先講能不能用，
+/// 2026-12-09 改版第 3 項（U3c）：沒金鑰時第一列是「去拿金鑰」；存過時頂上先講能不能用，
 /// 「刪除金鑰」搬到卡外自己一張、按了先問一次。
 struct APIKeySettingsView: View {
-    private let keyStore = APIKeyStore()
+    private let keyStore = APIKeyStore(.claude)
     private let keyHealth = APIKeyHealth()
     @State private var keyText = ""
     @State private var isRevealed = false
@@ -39,7 +39,7 @@ struct APIKeySettingsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Token.Colors.groupedBackground)
-        .navigationTitle("OpenAI 金鑰（API Key）")
+        .navigationTitle("Claude 金鑰（API Key）")
         .navigationBarTitleDisplayMode(.inline)
         .task { loadKey() }
     }
@@ -152,7 +152,7 @@ struct APIKeySettingsView: View {
         reloadHealth()
 
         do {
-            try await OpenAIClient().verifyAPIKey()
+            try await ClaudeClient().verifyAPIKey()
             keyHealth.recordVerified()
             status = .usable
         } catch let failure as OpenAIClient.Failure {

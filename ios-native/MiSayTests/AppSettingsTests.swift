@@ -72,7 +72,11 @@ final class AppSettingsTests: XCTestCase {
         let defaults = try makeDefaults()
         for stored in ["gpt-retired", "gpt-4o-mini", "gpt-5.4-mini"] {
             defaults.set(stored, forKey: "polishModel")
-            XCTAssertEqual(AppSettings(defaults: defaults).polishModel, "gpt-6-luna", stored)
+            XCTAssertEqual(
+                AppSettings(defaults: defaults).polishModel,
+                Polisher.defaultModel,
+                stored
+            )
         }
     }
 

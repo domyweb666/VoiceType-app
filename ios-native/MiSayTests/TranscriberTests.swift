@@ -3,7 +3,7 @@ import XCTest
 
 /// 片 D2：單段轉錄。假伺服器攔請求，真的 OpenAI 要等米親手錄。只准在模擬器跑（會動 Keychain）。
 final class TranscriberTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = APIKeyStore(.openAI)
     private let fakeKey = "sk-test-假金鑰-轉錄用"
     private var directory = URL(fileURLWithPath: NSTemporaryDirectory())
 

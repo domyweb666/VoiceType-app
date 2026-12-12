@@ -101,6 +101,9 @@ extension TranscriptionQueue {
         if settings.liveTranscriptionWiFiOnly, NetworkPath.shared.isExpensive {
             return false
         }
-        return (try? APIKeyStore().read()) != nil
+        guard settings.transcriptionEngine == .openAI else {
+            return true
+        }
+        return (try? APIKeyStore(.openAI).read()) != nil
     }
 }

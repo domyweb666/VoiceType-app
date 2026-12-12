@@ -6,7 +6,7 @@ import XCTest
 /// 只准在模擬器跑（會存金鑰、寫進待轉錄旁的進度檔）。
 @MainActor
 final class AppleTranscriberTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = TestKeyStore()
     private let fakeKey = "sk-test-假金鑰-本機轉錄用"
     private let suiteName = "AppleTranscriberTests"
     private var directory = URL(fileURLWithPath: NSTemporaryDirectory())
@@ -26,21 +26,26 @@ final class AppleTranscriberTests: XCTestCase {
         try FileManager.default.removeItem(at: directory)
     }
 
-    func test本機轉錄設定預設是OpenAI選了存得住認不得的值退回OpenAI() throws {
+    func test轉錄設定預設是iPhone內建選了存得住認不得的值退回iPhone內建() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.set("openAI", forKey: "transcriptionEngine")
+        XCTAssertEqual(
+            AppSettings(defaults: defaults).transcriptionEngine,
+            .appleOnDevice,
+            "舊版存的 OpenAI 不算數，一律改用 iPhone 內建"
+        )
+
+        AppSettings(defaults: defaults).transcriptionEngine = .openAI
         XCTAssertEqual(AppSettings(defaults: defaults).transcriptionEngine, .openAI)
 
-        AppSettings(defaults: defaults).transcriptionEngine = .appleOnDevice
+        defaults.set("沒這種引擎", forKey: "transcriptionEngineV2")
         XCTAssertEqual(AppSettings(defaults: defaults).transcriptionEngine, .appleOnDevice)
-
-        defaults.set("沒這種引擎", forKey: "transcriptionEngine")
-        XCTAssertEqual(AppSettings(defaults: defaults).transcriptionEngine, .openAI)
     }
 
     func test本機轉錄失敗原因講人話() {
         XCTAssertEqual(
             RecordingResultView.reason(for: .unavailable),
-            "這支手機現在不能用 Apple 本機轉錄，到設定的進階換回 OpenAI。"
+            "這支手機現在不能用 iPhone 內建轉錄，要 iOS 26 以上。"
         )
         XCTAssertEqual(
             RecordingResultView.reason(for: .modelNotInstalled),
