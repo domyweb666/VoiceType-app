@@ -10,6 +10,8 @@ extension Recorder {
     static let levelsPerSecond = Token.Motion.waveformHz
     /// 畫面上柱子的根數；滿了從左邊掉出去。
     static let levelHistoryCount = 40
+    /// 錄音中每秒檢查一次收音（2026-12-13 從 `Recorder.swift` 搬來，讓那個檔留在 300 行內）。
+    static let watchIntervalSeconds: TimeInterval = 1
     /// 錄音檔的保護等級。用「第一次解鎖後可用」：鎖屏時還在錄（C3），檔案要寫得進去（安全標準二）。
     static let fileProtection = FileProtectionType.completeUntilFirstUserAuthentication
 

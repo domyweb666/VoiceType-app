@@ -6,8 +6,6 @@ import Observation
 /// 錄音中被打斷、換耳機、卡住，都自己接回同一個檔；接不回去時 `RecordingAlarm` 會響（組塊 S 第一批）。
 @Observable
 final class Recorder {
-    private static let watchIntervalSeconds: TimeInterval = 1
-
     private(set) var isRecording = false
     private(set) var pauseReason: PauseReason?
     /// 接回去了但還沒有新聲音；面板不能再寫「正在聽」。
@@ -35,7 +33,9 @@ final class Recorder {
     }
 
     /// 正在寫的錄音檔（S4-1 邊錄邊轉只讀它，不寫）。沒在錄是 nil。
-    var liveRecordingURL: URL? { capture?.url }
+    var liveRecordingURL: URL? {
+        capture?.url
+    }
 
     /// 問權限（第一次會跳系統框）、開收音、開始寫檔。失敗就拋，什麼都不留。收音選擇這段開始時定好，接回沿用。
     @MainActor
