@@ -23,6 +23,7 @@ final class AppSettings {
         static let usesPlainEditor = "usesPlainEditor"
         static let transcriptionEngine = "transcriptionEngine"
         static let reducesBackgroundNoise = "reducesBackgroundNoise"
+        static let usesAirPodsHighQuality = "usesAirPodsHighQuality"
     }
 
     /// 自動加入的詞最多留幾個。2026-11-25 起詞彙不佔轉錄提示詞的 200 字，從 20 放寬；
@@ -56,6 +57,7 @@ final class AppSettings {
         let storedEngine = defaults.string(forKey: Key.transcriptionEngine) ?? ""
         transcriptionEngine = TranscriptionEngine(rawValue: storedEngine) ?? .openAI
         reducesBackgroundNoise = defaults.bool(forKey: Key.reducesBackgroundNoise)
+        usesAirPodsHighQuality = defaults.bool(forKey: Key.usesAirPodsHighQuality)
     }
 
     /// 錄音面板「整理中」那句費用說明只出現第一次（06-首次體驗 錄音面板「第一次」）。
@@ -89,6 +91,12 @@ final class AppSettings {
     /// 錄音開始時讀一次，錄到一半改不影響正在錄的那段。
     var reducesBackgroundNoise: Bool {
         didSet { defaults.set(reducesBackgroundNoise, forKey: Key.reducesBackgroundNoise) }
+    }
+
+    /// 錄音用 AirPods 的麥克風，iOS 26 以上要高音質（2026-12-13 米：「AirPods 高音質錄音也做一下」）。
+    /// 預設關，關著照舊只用 iPhone 麥克風。錄音開始時讀一次，錄到一半改不影響正在錄的那段。
+    var usesAirPodsHighQuality: Bool {
+        didSet { defaults.set(usesAirPodsHighQuality, forKey: Key.usesAirPodsHighQuality) }
     }
 
     /// K4：錄音一直留著（預設關，照舊文字稿存好後留 7 天）。打開時，有文字稿的錄音壓成 m4a 留著。
