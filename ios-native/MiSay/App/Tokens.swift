@@ -51,7 +51,7 @@ enum Token {
         /// 錄音大鈕的紅色圓盤（2026-12-10 紅黑色系：玉米黃換成紅）E5322B
         static let actionFill = Color("動作-底紅")
         static let actionInk = Color("動作-字紅") // 壓在紅上的白 FFFFFF
-        /// 錄音大鈕待機的外環，跟 `accentSoft` 同色；裝飾，不入對比表
+        /// 錄音大鈕的外圈（2026-12-15 快門鈕：跟主字同色 1C1A17）；裝飾，不入對比表
         static let actionRing = Color("動作-外環")
         /// 陰影的底色；透明度在 `Elevation`
         static let shadow = DomyTokens.Neutral.shadow
@@ -59,8 +59,6 @@ enum Token {
         static let recordingFill = Color("強調-可點")
         static let recordingGlyph = Color("強調-上字")
         static let waveform = Color("強調-可點")
-        /// 待機光暈與光圈：跟錄音鈕同一個紅，透明度在 `Halo`
-        static let halo = Color("動作-底紅")
         /// 0E2206，底是 9CC46A→6E9C3E 漸層（白字只有 2.00:1）
         static let pendingTileInk = Color("方塊-待轉字")
         /// 請 AI 看整篇 R-C（2026-11-28）：托盤正在講的那一處卡點，塗玉米黃配深字（設計稿 R-C5）。
@@ -123,23 +121,12 @@ enum Token {
         /// 停止鈕外面那圈淡金線：脹到最大時的直徑是 80 + 12 × 2 = 104（B 版設計稿）
         static let stopRingLine: CGFloat = 2
         /// 2026-11-27 B 版：錄音鈕從畫面正中央收進底部托盤，整顆縮小（不再照 domy 的 hero 216／180）。
-        /// 2026-12-10 米：「改成紅按鈕，顯眼」：112 → 128，圓盤改紅
-        static let recordTap: CGFloat = 128 // 錄音鈕連外環
-        static let recordDisc: CGFloat = 112 // 裡面那顆紅圓盤
-        static let recordRing = DomyTokens.Size.heroRingWidth // 3：外環線寬
+        /// 2026-12-10 米：「改成紅按鈕，顯眼」：112 → 128，圓盤改紅。
+        /// 2026-12-15 米選「2 快門」（畫布 recbtn-r2）：外圈 116、線寬 5，紅圓盤 92，圈與盤之間留 7 的縫
+        static let recordTap: CGFloat = 116 // 錄音鈕連外圈
+        static let recordDisc: CGFloat = 92 // 裡面那顆紅圓盤
+        static let recordRing: CGFloat = 5 // 外圈線寬
         static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風（舊的系統圖示，錄音面板還在用）
-        /// 待機光暈的直徑，比外環大一圈，光才散得開（2026-11-26 米要光；跟著鈕放大到 180）
-        static let haloDiameter: CGFloat = 180
-        /// 2026-12-10 米：「模擬成真實麥克風」。圓盤中間畫一支直立麥克風：銀色網罩頭、U 形支架、短柄
-        static let micHeadWidth: CGFloat = 30
-        static let micHeadHeight: CGFloat = 44
-        static let micBand: CGFloat = 3 // 網罩中間那圈金屬環
-        static let micGrilleStep: CGFloat = 4 // 網孔的間距
-        static let micGrilleDot: CGFloat = 1.6 // 網孔的直徑
-        static let micYokeGap: CGFloat = 5 // 支架離網罩的空隙
-        static let micStandLine: CGFloat = 3 // 支架、柄、底座的線寬
-        static let micStemHeight: CGFloat = 8
-        static let micBaseWidth: CGFloat = 22
         static let achievementBadge = DomyTokens.Size.touch // 44：成就頁每列左邊那顆圓
         static let actionBarIconWidth: CGFloat = 56 // 文字稿頁底下動作列，圖示那顆膠囊
         static let actionBarIconHeight: CGFloat = 32
@@ -163,9 +150,6 @@ enum Token {
 
     /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕與錄音托盤用第 1 級
     enum Elevation {
-        static let recordShadowOpacity = DomyTokens.Elevation.level2.opacity
-        static let recordShadowRadius = DomyTokens.Elevation.level2.radius
-        static let recordShadowY = DomyTokens.Elevation.level2.y
         static let stripShadowOpacity = DomyTokens.Elevation.level2.opacity
         static let stripShadowRadius = DomyTokens.Elevation.level2.radius
         static let stripShadowY = DomyTokens.Elevation.level2.y
@@ -190,10 +174,6 @@ enum Token {
 
         static let waveformHz: Double = 20 // 減少動態時改成固定位置的音量條
         static let recordingPulse: Double = 1.4 // 秒；減少動態時不脈動
-        /// 2026-11-26 米：待機光暈脹縮一次的秒數。要慢，像在等人開口，不像在閃
-        static let haloBreath: Double = 3.6
-        static let haloRingScale: CGFloat = 1.08 // 外圈光圈脹到多大
-        static let haloInnerScale: CGFloat = 1.04 // 內圈脹得少一點，兩圈才有層次
         static let modeSwitch: Double = 0.25 // 首頁待機與錄音中互換的淡入淡出
         static let toastSeconds: Double = 4 // 解鎖成就的提示停多久自己收
         static let pressedOpacity = DomyTokens.Motion.pressedOpacity // 膠囊與文字鈕按下去變淡
@@ -212,8 +192,6 @@ enum Token {
     /// 觸覺（事件命名；每種事件只對應一種）
     /// 錄音鈕的光暈與聲波透明度（2026-11-26 米：鈕要讓人想按、錄音時看得出在收聲音）。裝飾，不入對比表。
     enum Halo {
-        static let glowOpacity: Double = 0.55 // 圓盤後面那團光最亮處
-        static let ringOpacity: Double = 0.22 // 外面兩圈光圈
         static let stopRingOpacity: Double = 0.35 // B 版停止鈕外圈的淡金線
         /// B 版聲波：最舊那根的濃度，越新越濃，看得出聲音從右邊進來
         static let waveOldestOpacity: Double = 0.3

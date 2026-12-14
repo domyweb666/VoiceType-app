@@ -5,7 +5,9 @@ import SwiftUI
 /// 2026-11-14 米選照 domy：拿掉 11/07 快門式那圈上亮下暗，外環從金色半透明改淡金。
 /// 2026-11-27 B 版：從畫面正中央收進底部托盤，整顆縮成 112（尺寸在 `Token.Shape.record*`）。
 /// 2026-12-10 米：「改成紅按鈕，顯眼」「模擬成真實麥克風」：圓盤改紅、放大到 128，
-/// 中間的系統麥克風圖示換成畫出來的錄音室麥克風（`MicrophoneGlyph`）。
+/// 中間的系統麥克風圖示換成畫出來的錄音室麥克風。
+/// 2026-12-15 米選「2 快門」（畫布 recbtn-r2）：主字色粗外圈套紅圓盤，像相機快門。
+/// 麥克風、光暈、陰影都拿掉，只剩一圈一盤。
 struct RecordButtonLabel: View {
     var body: some View {
         ZStack {
@@ -14,12 +16,6 @@ struct RecordButtonLabel: View {
             Circle()
                 .fill(Token.Colors.actionFill)
                 .frame(width: Token.Shape.recordDisc, height: Token.Shape.recordDisc)
-                .shadow(
-                    color: Token.Colors.shadow.opacity(Token.Elevation.recordShadowOpacity),
-                    radius: Token.Elevation.recordShadowRadius,
-                    y: Token.Elevation.recordShadowY
-                )
-            MicrophoneGlyph()
         }
         .frame(width: Token.Shape.recordTap, height: Token.Shape.recordTap)
     }

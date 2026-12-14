@@ -11,7 +11,7 @@ import SwiftUI
 /// 2026-11-14 照 domy-design 的錄音畫面：提示第一行升一級、左右邊距 20。
 /// 2026-11-24 主力編輯器：上緣那行口述統計拿掉，只留在設定頁。
 /// 2026-11-26 米：錄音不彈窗，按下去這頁原地換成錄音中（`RecordingSheetView` 傳 `onClose` 的原地版）；
-/// 待機的鈕後面加呼吸光暈（`RecordHalo`）。
+/// 待機的鈕後面加呼吸光暈（2026-12-15 換快門鈕時拿掉）。
 /// 2026-11-27 米選錄音畫面 B 版「上面看、下面按」：待機也照錄音中的排法，上半部大標、灰的 00:00 與平的聲波，
 /// 錄音鈕縮小收進底部托盤（`RecordingTrayLayout`）；待轉錄改成大標右邊的膠囊。系統導覽列藏起來，大標自己畫。
 /// 2026-12-10 米：「標題文字拿掉」「不需要底層選單」：大標「錄音」拿掉，底部分頁也拿掉，
@@ -208,16 +208,12 @@ private extension HomeView {
         }
         .accessibilityLabel("開始錄音")
 
-        // 光暈比鈕大一圈，當背景畫、不佔位置，托盤才不會被撐高。
-        Group {
-            // 減少動態時不縮放，用系統預設的按壓回饋（變淡）。
-            if reduceMotion {
-                button
-            } else {
-                button.buttonStyle(RecordButtonStyle())
-            }
+        // 減少動態時不縮放，用系統預設的按壓回饋（變淡）。
+        if reduceMotion {
+            button
+        } else {
+            button.buttonStyle(RecordButtonStyle())
         }
-        .background { RecordHalo() }
     }
 
     /// 06-首次體驗：金鑰橫幅在頂上那行下面。整張可點，直接到設定的金鑰頁（改版第 3 項）。
