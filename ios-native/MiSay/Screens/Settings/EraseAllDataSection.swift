@@ -79,8 +79,8 @@ struct EraseAllDataSection: View {
         } catch {
             resultMessage = "有些沒刪掉，再按一次試試。"
         }
-        // 紅黑色系固定深色：清掉偏好後照樣套回深色，視窗不會被換成跟隨系統。
-        Appearance.dark.apply()
+        // 紙白配紅固定淺色：清掉偏好後照樣套回淺色，視窗不會被換成跟隨系統。
+        Appearance.light.apply()
     }
 
     /// 刪資料夾裡的東西，不刪資料夾本身：其他地方隨時會再寫進來，資料夾要在。
