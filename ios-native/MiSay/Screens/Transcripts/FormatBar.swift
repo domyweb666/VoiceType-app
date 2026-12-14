@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 鍵盤上方那一排（2026-11-24 抽出來，兩種編輯框共用）：左邊格式可以橫滑，右邊「在這裡接著錄」「改這段」固定，
 /// 中間隔一條直線（2026-11-26）。2026-12-10 米：「AI 改這段」要顯眼，改成寫字的紅膠囊（`AIPassageLabel`），
-/// 右邊那組不再墊淡金底；整排是黑底。
+/// 右邊那組不再墊淡金底；整排是黑底。2026-12-15 米選 V2：這顆改名「潤飾這段」、改成描邊膠囊，紅底留給底下「AI」。
 /// 格式只插 Markdown 記號（`MarkdownFormatting`），文字稿還是純文字。圖示配無障礙標籤，不只靠圖。
 struct FormatBar<PassageMenu: View>: View {
     let canRecordHere: Bool

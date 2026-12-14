@@ -3,14 +3,15 @@ import SwiftUI
 /// 文字稿頁底下自製的動作列（2026-12-10 米：「編輯文字頁下方的選單變成特製的」「文字編輯的選單很不明顯」）。
 /// 以前藏在右上「⋯」與兩顆小圖示裡的四件常用事，攤在拇指搆得到的地方，每顆都寫字：
 /// 複製、匯出、AI 改寫（紅底，最顯眼）、接著錄。打字時鍵盤升起來就收掉，換鍵盤上那排（`FormatBar`）。
+/// 2026-12-15 米選文字稿頁 V2：第三顆改叫「AI」，開面板（`TranscriptAIPanel`），改寫、看整篇、拆篇、再整理都在裡面。
 struct TranscriptActionBar: View {
     let hasText: Bool
-    let canRewrite: Bool
+    /// 面板裡至少一項按得下去。
+    let canUseAI: Bool
     let canRecord: Bool
-    let rewriteLabel: String
     let onCopy: () -> Void
     let onExport: () -> Void
-    let onRewrite: () -> Void
+    let onAI: () -> Void
     let onRecord: () -> Void
 
     var body: some View {
@@ -20,9 +21,9 @@ struct TranscriptActionBar: View {
                 .accessibilityLabel("複製全文")
             item("匯出", systemImage: "square.and.arrow.up", action: onExport)
                 .disabled(!hasText)
-            item("AI 改寫", systemImage: "sparkles", isProminent: true, action: onRewrite)
-                .disabled(!canRewrite)
-                .accessibilityLabel(rewriteLabel)
+            item("AI", systemImage: "sparkles", isProminent: true, action: onAI)
+                .disabled(!canUseAI)
+                .accessibilityLabel("整篇交給 AI")
             item("接著錄", systemImage: "mic.badge.plus", action: onRecord)
                 .disabled(!canRecord)
         }
@@ -82,19 +83,23 @@ private struct ActionBarItemLabel: View {
     }
 }
 
-/// 鍵盤上那排右邊的「AI 改這段」（2026-12-10 米：要顯眼）：紅底膠囊、寫字，沒選字時變淡。
+/// 鍵盤上那排右邊的「潤飾這段」（2026-12-10 米：要顯眼）：寫字的膠囊，沒選字時變淡。
+/// 2026-12-15 米選 V2：紅底留給底下「AI」那顆，這顆改成描邊、底透明，名字改「潤飾這段」（做的事沒變）。
 /// 兩種編輯框的「改這段」選單共用這個當外觀。
 struct AIPassageLabel: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Label("AI 改這段", systemImage: "sparkles")
+        Label("潤飾這段", systemImage: "wand.and.stars")
             .labelStyle(.titleAndIcon)
             .font(Token.Fonts.callout)
-            .foregroundStyle(Token.Colors.actionInk)
+            .foregroundStyle(Token.Colors.link)
             .padding(.horizontal, Token.Space.m)
             .frame(height: Token.Shape.actionBarIconHeight)
-            .background(Token.Colors.actionFill, in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(Token.Colors.link, lineWidth: Token.Shape.hairline)
+            }
             .opacity(isEnabled ? 1 : Token.Motion.disabledOpacity)
             .accessibilityHint(isEnabled ? "" : "先選一段字")
     }

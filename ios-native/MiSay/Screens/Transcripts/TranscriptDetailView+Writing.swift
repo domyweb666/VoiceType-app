@@ -147,12 +147,7 @@ extension TranscriptDetailView {
             label.foregroundStyle(Token.Colors.textSecondary)
         } else {
             Menu {
-                Picker("字數目標", selection: goalBinding) {
-                    Text("不設").tag(Int?.none)
-                    ForEach(Self.goalOptions, id: \.self) { goal in
-                        Text("\(goal.formatted()) 字").tag(Int?.some(goal))
-                    }
-                }
+                goalPicker
             } label: {
                 label.foregroundStyle(Token.Colors.link)
                     .frame(minHeight: Token.Shape.minTap)
@@ -162,7 +157,7 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 「⋯ → 其他」裡的版本紀錄。只有已經有文字稿的篇有。
+    /// 「⋯」裡的版本紀錄。只有已經有文字稿的篇有。
     /// 大綱與尋找 2026-11-26 拿掉（米：選單太複雜），打字時右上那顆照樣開得到。
     @ViewBuilder
     var writingMenuItems: some View {
@@ -174,6 +169,27 @@ extension TranscriptDetailView {
                     Self.versionMenuTitle(count: transcript.versions?.count ?? 0),
                     systemImage: "clock.arrow.circlepath"
                 )
+            }
+        }
+    }
+
+    /// 2026-12-15 米選 V2：「⋯」裡也放字數目標（不打字時頂上看不到字數）。跟打字時點字數那個是同一份。
+    @ViewBuilder
+    var goalMenuItem: some View {
+        if transcript.draftText != nil {
+            Menu {
+                goalPicker
+            } label: {
+                Label(Self.goalMenuTitle(transcript.goalCharacters), systemImage: "target")
+            }
+        }
+    }
+
+    private var goalPicker: some View {
+        Picker("字數目標", selection: goalBinding) {
+            Text("不設").tag(Int?.none)
+            ForEach(Self.goalOptions, id: \.self) { goal in
+                Text("\(goal.formatted()) 字").tag(Int?.some(goal))
             }
         }
     }

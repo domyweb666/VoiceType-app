@@ -3,7 +3,7 @@ import SwiftUI
 /// 文字稿詳情（片 E1～E5）。2026-11-08 米：米說是讓人錄很長、再簡單修飾的，這頁改成備忘錄式編輯器。
 /// 整頁白紙就是正文。2026-12-10 米：「文字頁面真的得大改」「不夠簡潔」：頂上只留返回和「⋯」，
 /// 常用的四件事（複製、匯出、AI 改寫、接著錄）搬到底下自製的動作列（`TranscriptActionBar`）；
-/// 打字時動作列收掉，右上換成完成的勾。
+/// 打字時動作列收掉，右上換成完成的勾。2026-12-15 米選 V2：改寫那顆改叫「AI」，開面板（`TranscriptAIPanel`）。
 /// 口語稿與錄音收進「⋯ → 錄音與原稿」，從下面升起一張唯讀的頁。改字停下來 1 秒就存（E2）；刪除走「⋯」（E3）。
 /// 重新潤飾拿掉了（會把改好的字整篇蓋掉）；只剩還沒有文字稿的那篇有「整理這篇」。
 /// 改字、整理、複製那些動作在 `TranscriptDetailView+Editing.swift`，所以狀態不加 private。
@@ -31,6 +31,9 @@ struct TranscriptDetailView: View {
     @State var rewritingKind: RewriteKind?
     @State var rewriteTask: Task<Void, Never>?
     @State var rewriteFailure: String?
+    /// 2026-12-15 V2：底下「AI」那張面板，與在面板上點了哪一項（面板收好才做）。
+    @State var showsAIPanel = false
+    @State var aiPanelChoice: TranscriptAIPanel.Choice?
     /// Y5：改寫好的那幾篇、要開哪一篇、逐篇複製那張頁。
     @State var derived = DerivedPages()
     /// 請 AI 看整篇那張頁，與這次打開問到的意見（離開這頁就不留）。
@@ -118,6 +121,7 @@ struct TranscriptDetailView: View {
             .toolbar { toolbarContent }
             .safeAreaInset(edge: .bottom) { bottomLine }
             .sheet(isPresented: $showsSource) { sourceSheet }
+            .sheet(isPresented: $showsAIPanel, onDismiss: runAIPanelChoice) { aiPanel }
             .sheet(isPresented: $showsRewrites, onDismiss: openPendingRelated) { rewritesSheet }
             .sheet(isPresented: $derived.showsThreadsParts) { threadsPartsSheet }
             .navigationDestination(isPresented: $derived.showsOpened) { relatedPage }
@@ -227,12 +231,11 @@ private extension TranscriptDetailView {
             if !isTyping {
                 TranscriptActionBar(
                     hasText: !currentText.isEmpty,
-                    canRewrite: !isPolishing && !currentText.isEmpty,
+                    canUseAI: aiPanel.hasEnabledItem,
                     canRecord: !isLocked,
-                    rewriteLabel: Self.rewriteMenuTitle(copies: rewriteCount),
                     onCopy: copy,
                     onExport: openExport,
-                    onRewrite: openRewrites,
+                    onAI: openAIPanel,
                     onRecord: appendRecording
                 )
             }

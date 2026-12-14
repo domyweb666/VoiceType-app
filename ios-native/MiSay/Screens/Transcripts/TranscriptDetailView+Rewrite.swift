@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// W1「⋯ → 改寫成…」：送出、存成新的一篇、以前的改寫稿拿來編輯或刪掉、失敗翻成人話。
+/// W1「改寫成…」（2026-12-15 從底下「AI」的面板點一種進來）：送出、存成新的一篇、以前的改寫稿拿來編輯或刪掉、失敗翻成人話。
 /// Y5：改寫好的是自己的一篇，這篇不動；怎麼打開在 `TranscriptDetailView+Derived`。一次只改寫一種。
 extension TranscriptDetailView {
     enum RewriteFailure: Error {
@@ -120,7 +120,7 @@ extension TranscriptDetailView {
         if showsRewrites {
             openRelated(rewritten)
         } else {
-            showNote("改寫好了：\(kind.title)，在「⋯ → 改寫成…」裡。")
+            showNote("改寫好了：\(kind.title)，在底下「AI」裡。")
         }
     }
 
