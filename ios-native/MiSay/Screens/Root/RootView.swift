@@ -42,7 +42,9 @@ struct RootView: View {
                     TranscriptListView(opening: openingTranscript, onOpenHome: showHome)
                         .id(openingTranscript?.id)
                 case .settings:
-                    SettingsView()
+                    SettingsView {
+                        path.append(SettingsView.Route.achievements)
+                    }
                 }
             }
             // U3a：「去設定金鑰」一次推兩層（設定、金鑰頁），金鑰頁的目的地要登記在最外層才接得到。

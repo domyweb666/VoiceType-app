@@ -1,88 +1,111 @@
 import SwiftUI
 
-/// 成就頁（2026-12-10 米：「加入成就」）。從設定的「成就」列進來，錄音頁跳出的解鎖提示點了也到這裡。
-/// 解鎖的在上面、圖示是紅底；還沒的在下面、灰的，附進度條和還差多少。
+/// 所有成就（2026-12-15 貼紙改版，照豆鍵）：大數字拿到幾張，下面四區（錄了幾段、講了多久、
+/// 講了多少字、連續天數），每區兩欄貼紙格子，字放很大時改一欄。點一格打開單張詳情。
+/// 從設定頁那張成就卡的「所有成就」進來，錄音頁跳出的解鎖提示點了也到這裡。
+/// 內容是深紫一塊；導覽列照 App 的紙白，返回鈕才看得清楚。
 struct AchievementsView: View {
-    @State private var items: [AchievementProgress] = []
+    /// 一排幾格（字放很大時改一欄）
+    private static let columns = 2
+
+    @State private var board = AchievementBoard(items: [], seen: [])
+    @State private var detail: AchievementProgress?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var scoreSize = Token.Achievements.scoreSize
 
     var body: some View {
-        List {
-            Section {
-                ForEach(items) { item in
-                    AchievementRow(item: item)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Token.Space.xl) {
+                score
+                ForEach(MiSayAchievements.sections) { section in
+                    sectionView(section)
                 }
-            } header: {
-                Text(Self.summary(items))
-                    .font(Token.Fonts.footnote)
-                    .foregroundStyle(Token.Colors.textSecondary)
             }
-            .listRowBackground(Token.Colors.rowBackground)
+            .padding(.horizontal, Token.Space.screen)
+            .padding(.vertical, Token.Space.l)
         }
-        .scrollContentBackground(.hidden)
-        .contentMargins(.horizontal, Token.Space.screen, for: .scrollContent)
-        .background(Token.Colors.groupedBackground)
+        .background {
+            Token.Achievements.background
+                .ignoresSafeArea()
+        }
         .navigationTitle("成就")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Token.Colors.groupedBackground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .onAppear(perform: reload)
+        .fullScreenCover(item: $detail, onDismiss: reload) { item in
+            AchievementDetailView(item: item, isFresh: board.isFresh(item))
+        }
     }
 
-    static func summary(_ items: [AchievementProgress]) -> String {
-        "解鎖了 \(items.filter(\.isUnlocked).count)／\(items.count) 個"
+    private var score: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Token.Space.s) {
+            Text(verbatim: "\(board.unlockedCount)")
+                .font(Token.Achievements.score(scoreSize))
+                .foregroundStyle(Token.Achievements.cream)
+            Text(verbatim: "／\(board.items.count) 張")
+                .font(Token.Fonts.sectionTitle)
+                .foregroundStyle(Token.Achievements.creamSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("拿到 \(board.unlockedCount) 張，共 \(board.items.count) 張")
     }
 
-    /// 解鎖的排前面，兩邊各自照清單的順序。讀不到文字稿就當 0，解鎖過的照樣顯示。
-    private func reload() {
-        let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []
-        let metrics = MiSayAchievements.metrics(from: transcripts)
-        let ledger = AchievementLedger()
-        ledger.record(metrics, in: MiSayAchievements.all)
-        let progress = ledger.progress(metrics, in: MiSayAchievements.all)
-        items = progress.filter(\.isUnlocked) + progress.filter { !$0.isUnlocked }
-    }
-}
-
-private struct AchievementRow: View {
-    let item: AchievementProgress
-
-    var body: some View {
-        HStack(spacing: Token.Space.m) {
-            Image(systemName: item.achievement.systemImage)
-                .font(Token.Fonts.icon)
-                .foregroundStyle(item.isUnlocked ? Token.Colors.actionInk : Token.Colors
-                    .textTertiary)
-                .frame(width: Token.Shape.achievementBadge, height: Token.Shape.achievementBadge)
-                .background(
-                    item.isUnlocked ? Token.Colors.actionFill : Token.Colors.sunkenBackground,
-                    in: Circle()
-                )
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Token.Space.xs) {
-                Text(item.achievement.title)
-                    .font(Token.Fonts.rowTitle)
-                    .foregroundStyle(
-                        item.isUnlocked ? Token.Colors.textPrimary : Token.Colors.textSecondary
-                    )
-                Text(item.achievement.detail)
+    private func sectionView(_ section: MiSayAchievements.Section) -> some View {
+        let items = board.items(metric: section.metric)
+        return VStack(alignment: .leading, spacing: Token.Space.m) {
+            HStack(alignment: .firstTextBaseline, spacing: Token.Space.s) {
+                Text(section.title)
+                    .font(Token.Fonts.sectionTitle)
+                    .foregroundStyle(Token.Achievements.cream)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Token.Space.s)
+                Text(verbatim: "\(items.filter(\.isUnlocked).count)／\(items.count)")
                     .font(Token.Fonts.secondary)
-                    .foregroundStyle(Token.Colors.textSecondary)
-                if let unlockedAt = item.unlockedAt {
-                    Text("\(unlockedAt.formatted(date: .abbreviated, time: .omitted)) 解鎖")
-                        .font(Token.Fonts.footnote)
-                        .foregroundStyle(Token.Colors.textTertiary)
-                } else {
-                    ProgressView(value: item.fraction)
-                        .tint(Token.Colors.accent)
-                    Text(Self.remaining(item))
-                        .font(Token.Fonts.footnote)
-                        .foregroundStyle(Token.Colors.textTertiary)
+                    .foregroundStyle(Token.Achievements.creamSecondary)
+            }
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: Token.Space.m) {
+                    ForEach(items) { item in
+                        card(item)
+                    }
+                }
+            } else {
+                Grid(horizontalSpacing: Token.Space.m, verticalSpacing: Token.Space.m) {
+                    let starts = Array(stride(from: 0, to: items.count, by: Self.columns))
+                    ForEach(starts, id: \.self) { start in
+                        GridRow {
+                            ForEach(items[start ..< min(
+                                start + Self.columns,
+                                items.count
+                            )]) { item in
+                                card(item)
+                            }
+                        }
+                    }
                 }
             }
         }
-        .padding(.vertical, Token.Space.xs)
-        .accessibilityElement(children: .combine)
     }
 
-    static func remaining(_ item: AchievementProgress) -> String {
-        "\(min(item.value, item.achievement.goal).formatted())／\(item.achievement.goal.formatted())"
+    private func card(_ item: AchievementProgress) -> some View {
+        AchievementCard(item: item, isFresh: board.isFresh(item), size: .grid) {
+            detail = item
+        }
+    }
+
+    private func reload() {
+        board = Self.loadBoard()
+    }
+
+    /// 讀文字稿算數字、記下這次新解鎖的、帶上看過的集合。讀不到文字稿就當 0，解鎖過的照樣顯示。
+    static func loadBoard(ledger: AchievementLedger = AchievementLedger()) -> AchievementBoard {
+        let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []
+        let metrics = MiSayAchievements.metrics(from: transcripts)
+        ledger.record(metrics, in: MiSayAchievements.all)
+        return AchievementBoard(
+            items: ledger.progress(metrics, in: MiSayAchievements.all),
+            seen: ledger.seenIDs()
+        )
     }
 }

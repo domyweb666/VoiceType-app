@@ -13,6 +13,11 @@ struct Achievement: Identifiable, Hashable, Sendable {
     let systemImage: String
     let metric: String
     let goal: Int
+
+    /// 貼紙圖（2026-12-15 照豆鍵改貼紙）：App 的 Assets.xcassets/Stickers/<id>，一個成就一張。
+    var imageName: String {
+        "Stickers/" + id
+    }
 }
 
 /// 一個成就現在走到哪。解鎖過就算解鎖，數字後來變少（刪了文字稿）也不收回。
@@ -39,15 +44,23 @@ struct AchievementProgress: Identifiable, Equatable, Sendable {
 }
 
 /// 記哪些成就在哪天解鎖。存一個字典（成就 id → 1970 起的秒數）在 UserDefaults。
+/// 2026-12-15 貼紙改版：另外記點開看過哪幾張（id 的陣列），拿到了還沒看過的掛「新」。
 struct AchievementLedger {
     static let defaultKey = "achievements.unlocked"
+    static let defaultSeenKey = "achievements.seen"
 
     let defaults: UserDefaults
     let key: String
+    let seenKey: String
 
-    init(defaults: UserDefaults = .standard, key: String = Self.defaultKey) {
+    init(
+        defaults: UserDefaults = .standard,
+        key: String = Self.defaultKey,
+        seenKey: String = Self.defaultSeenKey
+    ) {
         self.defaults = defaults
         self.key = key
+        self.seenKey = seenKey
     }
 
     /// 從沒記過（新裝、剛清資料）。第一次記的時候一口氣解鎖很多個，畫面上只講一句總數。
@@ -93,8 +106,22 @@ struct AchievementLedger {
         }
     }
 
+    func seenIDs() -> Set<String> {
+        Set(defaults.stringArray(forKey: seenKey) ?? [])
+    }
+
+    /// 點開看過這張。看過的不再掛「新」；本來就看過就不寫。
+    func markSeen(_ id: String) {
+        var seen = seenIDs()
+        guard seen.insert(id).inserted else {
+            return
+        }
+        defaults.set(seen.sorted(), forKey: seenKey)
+    }
+
     func reset() {
         defaults.removeObject(forKey: key)
+        defaults.removeObject(forKey: seenKey)
     }
 }
 

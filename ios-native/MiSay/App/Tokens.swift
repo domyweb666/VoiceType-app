@@ -127,7 +127,6 @@ enum Token {
         static let recordDisc: CGFloat = 92 // 裡面那顆紅圓盤
         static let recordRing: CGFloat = 5 // 外圈線寬
         static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風（舊的系統圖示，錄音面板還在用）
-        static let achievementBadge = DomyTokens.Size.touch // 44：成就頁每列左邊那顆圓
         static let actionBarIconWidth: CGFloat = 56 // 文字稿頁底下動作列，圖示那顆膠囊
         static let actionBarIconHeight: CGFloat = 32
         /// B 版托盤左邊「標記重點」那顆淡金圓
@@ -207,6 +206,75 @@ enum Token {
         static let copied: SensoryFeedback = .impact(weight: .light)
         static let deleted: SensoryFeedback = .impact(weight: .light) // 刪掉一筆（11/22）
         static let reordered: SensoryFeedback = .selection // 大綱搬好一段
+    }
+
+    /// 成就區（2026-12-15 米：「成就參考豆鍵，要有貼紙然後放在最上方」）：設定頁頂上那張卡、所有成就、單張詳情。
+    /// 深紫自成一塊，固定深色不跟系統（像豆鍵用深綠）；色碼照畫給米看的設計稿（10-配色與選單-0.3）。
+    enum Achievements {
+        static let top = fixed(0x4A2E86) // 深紫漸層上
+        static let bottom = fixed(0x26143F) // 深紫漸層下
+        static let background = LinearGradient(
+            colors: [top, bottom],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        static let cream = fixed(0xF3EAFE) // 奶油色字，壓深紫 12:1 以上
+        static let creamSecondary = cream.opacity(0.7)
+        static let creamTertiary = cream.opacity(0.45)
+        static let gold = fixed(0xF3C969) // 進度環、日期膠囊、「新」、「所有成就」的圖示、關閉鈕
+        static let onGold = fixed(0x2A1740) // 壓在金色上的字
+        static let card = Color.white.opacity(0.07) // 深紫上的小卡
+        static let separator = cream.opacity(0.13)
+        static let silhouette = Color.white.opacity(0.15) // 沒拿到的貼紙：同一張圖壓成白剪影
+        static let ringTrack = gold.opacity(0.22)
+        static let glare = Color.white // 大貼紙上跟著角度走的反光
+        static let stickerShadow = Color.black.opacity(0.36)
+        static let stageGlow = cream.opacity(0.16) // 詳情頁貼紙後面那團光；沒拿到的淡一點
+        static let stageGlowLocked = cream.opacity(0.05)
+
+        static let stripCardWidth: CGFloat = 128 // 設定頁那排小卡
+        static let stripSticker: CGFloat = 88
+        static let gridSticker: CGFloat = 116 // 所有成就的格子
+        static let detailStickerMax: CGFloat = 290 // 詳情頁大貼紙最大邊長
+        static let detailStageMin: CGFloat = 160
+        static let toastSticker = DomyTokens.Size.touch // 44：錄音頁解鎖提示裡的小貼紙
+        static let scoreSize: CGFloat = 64 // 所有成就頁的大數字，畫面用 @ScaledMetric 包
+        static let pillLine: CGFloat = 1.5 // 詳情頁日期膠囊的框線
+        /// 貼紙的影子、進度環，都照貼紙邊長的比例
+        static let shadowRadius: CGFloat = 0.035
+        static let shadowY: CGFloat = 0.04
+        static let ringSize: CGFloat = 0.42
+        static let ringLine: CGFloat = 0.06
+        static func ringText(_ stickerSize: CGFloat) -> Font {
+            Font.system(size: stickerSize * 0.14, weight: .bold).monospacedDigit()
+        }
+
+        static func score(_ size: CGFloat) -> Font {
+            Font.system(size: size, weight: .bold)
+        }
+
+        /// 大貼紙：沒人碰時微微斜放（度）；拖著轉最多幾度；手指移一點轉幾度
+        static let restTiltX: Double = 6
+        static let restTiltY: Double = -12
+        static let restRotation: Double = -4
+        static let tiltLimit: Double = 34
+        static let tiltPerPoint: Double = 0.3
+        static let perspective: CGFloat = 0.6
+        /// 新拿到的「啪」貼上來：從大一點、斜一點、高一點、透明的樣子開始
+        static let stickFromScale: CGFloat = 1.4
+        static let stickFromRotation: Double = -16
+        static let stickFromOffset: CGFloat = -36
+        static let settle = Animation.spring(duration: 0.5, bounce: 0.3) // 放手彈回原本的角度
+        /// 等全螢幕蓋上來再貼
+        static let stick = Animation.spring(duration: 0.62, bounce: 0.35).delay(0.2)
+
+        private static func fixed(_ hex: UInt32) -> Color {
+            Color(
+                red: Double((hex >> 16) & 0xFF) / 255,
+                green: Double((hex >> 8) & 0xFF) / 255,
+                blue: Double(hex & 0xFF) / 255
+            )
+        }
     }
 }
 

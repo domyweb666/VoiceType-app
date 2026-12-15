@@ -33,10 +33,10 @@ final class EraseAllDataTests: XCTestCase {
         XCTAssertEqual(try keyStore.read(), fakeKey, "金鑰另有鈕，不准一起刪")
     }
 
-    /// 測試不直接 import VeggieKit（它只連在 App 上），用 App 那邊列好的三個鍵。
+    /// 測試不直接 import VeggieKit（它只連在 App 上），用 App 那邊列好的四個鍵。
     func test清除所有資料外觀觸覺回饋成就回到預設() throws {
         let keys = EraseAllDataSection.resetPreferenceKeys
-        XCTAssertEqual(keys.count, 3, "外觀、觸覺回饋、成就各一個")
+        XCTAssertEqual(keys.count, 4, "外觀、觸覺回饋、成就、看過的貼紙各一個")
         for key in keys {
             UserDefaults.standard.set("改過的值", forKey: key)
         }
