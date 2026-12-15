@@ -135,7 +135,7 @@ final class TranscriptionQueueTests: XCTestCase {
         guard case let .finished(done) = second else {
             return XCTFail("應該整理完，拿到 \(String(describing: second))")
         }
-        XCTAssertEqual(FakeOpenAIServer.requestCount, 2)
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 3, "只送剩下的兩塊，整理好再取一次標題")
         XCTAssertEqual(done.draftText, PolishChunks.join(["甲", "乙", "丙"]))
         XCTAssertNil(done.polishedChunks)
     }

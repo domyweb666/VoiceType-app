@@ -127,7 +127,20 @@ struct Polisher {
         return try TopicSplit.parse(content, units: units)
     }
 
-    /// 潤飾、改寫、看整篇、拆篇共用：送一次 Messages API，可重試的錯誤重試，回來的當純文字。
+    /// 整理好之後替這篇取標題（`AutoTitle`）：只送文字稿開頭，回來的先清過，清完是空的算失敗。
+    /// 詞彙照帶，標題裡的人名品牌才寫得對。
+    func title(text: String, model: String, vocabulary: [String]) async throws -> String {
+        let opening = String(text.prefix(AutoTitle.maxSourceCharacters))
+        let content = try await complete(
+            system: Self.systemContent(prompt: AutoTitle.prompt, vocabulary: vocabulary),
+            user: RewriteKind.userContent(text: opening),
+            model: model,
+            responseFormat: AutoTitle.responseFormat
+        )
+        return try AutoTitle.parse(content)
+    }
+
+    /// 潤飾、改寫、看整篇、拆篇、取標題共用：送一次 Messages API，可重試的錯誤重試，回來的當純文字。
     private func complete(
         system: String,
         user: String,
