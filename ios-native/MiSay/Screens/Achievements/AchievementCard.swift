@@ -70,9 +70,7 @@ struct AchievementCard: View {
         _ item: AchievementProgress,
         size: Size,
         calendar: Calendar = Calendar(identifier: .gregorian)
-    )
-        -> String
-    {
+    ) -> String {
         switch size {
         case .strip:
             if let unlockedAt = item.unlockedAt {

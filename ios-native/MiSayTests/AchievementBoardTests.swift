@@ -34,9 +34,12 @@ final class AchievementBoardTests: XCTestCase {
         )
     }
 
-    private func progress(_ id: String, value: Int, goal: Int, unlockedDaysAgo: Int? = nil)
-        -> AchievementProgress
-    {
+    private func progress(
+        _ id: String,
+        value: Int,
+        goal: Int,
+        unlockedDaysAgo: Int? = nil
+    ) -> AchievementProgress {
         AchievementProgress(
             achievement: achievement(id, goal: goal),
             value: value,
