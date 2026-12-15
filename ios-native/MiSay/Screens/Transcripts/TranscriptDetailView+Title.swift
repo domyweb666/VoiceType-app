@@ -19,9 +19,10 @@ extension TranscriptDetailView {
         .focused($isTitleFocused)
         .onSubmit(moveToBody)
         .onChange(of: titleEdit) { old, new in titleChanged(from: old, to: new) }
-        // 「請 AI 看整篇」點了候選標題也會改到：換成那個；自己正在打的不動。
+        // 「請 AI 看整篇」點了候選標題、整理完 AI 自己取了標題也會改到：換成那個。
+        // 自己正在打、還沒存的不動（`titleTask` 還在等）：等一下照存人打的，AI 取的不蓋過去。
         .onChange(of: transcript.title) { _, title in
-            if Self.cleanedTitle(titleEdit) != title {
+            if titleTask == nil, Self.cleanedTitle(titleEdit) != title {
                 titleEdit = title ?? ""
             }
         }
