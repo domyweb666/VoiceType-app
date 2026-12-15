@@ -86,6 +86,10 @@ enum Token {
         static func timer(_ size: CGFloat) -> Font {
             Font.system(size: size, weight: .bold).monospacedDigit()
         }
+
+        /// 文字稿頁底下工具膠囊的小字（2026-12-15 米：「選單排版我覺得很醜」）：
+        /// 比原本的 footnote 小一級，像 iOS 26 分頁列的字，圖示才是主角
+        static let actionBarLabel = DomyTokens.TypeScale.caption.font
     }
 
     /// 間距（domy 的刻度）。靠近文字的間距在畫面裡用 @ScaledMetric(relativeTo:) 包一次，跟著字級放大
@@ -129,7 +133,7 @@ enum Token {
         static let recordRing: CGFloat = 5 // 外圈線寬
         static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風（舊的系統圖示，錄音面板還在用）
         static let achievementBadge = DomyTokens.Size.touch // 44：成就頁每列左邊那顆圓
-        static let actionBarIconWidth: CGFloat = 56 // 文字稿頁底下動作列，圖示那顆膠囊
+        /// 鍵盤上「潤飾這段」那顆膠囊的高（原本也是底下動作列圖示膠囊的高，那排 2026-12-15 改掉了）
         static let actionBarIconHeight: CGFloat = 32
         /// B 版托盤左邊「標記重點」那顆淡金圓
         static let markCircle: CGFloat = 56
@@ -147,6 +151,9 @@ enum Token {
         static let reviewDot: CGFloat = 6
         /// R-C 稿子上「AI 看的開頭」「標題換成」那圈虛線：畫 4、空 3（線寬用 `hairline`）
         static let reviewFrameDash: [CGFloat] = [4, 3]
+        /// 文字稿頁底下工具膠囊（2026-12-15）圖示那格的高：複製、匯出、接著錄三個圖示高矮不一，
+        /// 放進一樣高的格子，下面的字才對得齊。畫面用 @ScaledMetric 包，跟著字級放大
+        static let actionBarGlyph: CGFloat = 24
     }
 
     /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕與請 AI 看整篇的托盤用第 1 級
@@ -159,6 +166,10 @@ enum Token {
         static let trayShadowOpacity = DomyTokens.Elevation.level1.opacity
         static let trayShadowRadius = DomyTokens.Elevation.level1.radius
         static let trayShadowY = DomyTokens.Elevation.level1.y
+        /// 文字稿頁底下的工具膠囊（iOS 17～25；iOS 26 用系統的玻璃）：頁面是白的，淡淡一層看得出浮在稿子上就好
+        static let actionBarShadowOpacity = DomyTokens.Elevation.level1.opacity
+        static let actionBarShadowRadius = DomyTokens.Elevation.level1.radius
+        static let actionBarShadowY = DomyTokens.Elevation.level1.y
     }
 
     /// 動態（事件命名；每個都有減少動態版，是替換不是關掉）
