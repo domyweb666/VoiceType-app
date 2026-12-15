@@ -14,6 +14,10 @@ import SwiftUI
 /// v3.0（2026-11-14）：米說「參考 domy-design 重新設計全部 UI」。主要按鈕從玉米黃改金棕底白字，
 /// 玉米黃只留給錄音大鈕；能按的字改深金（金棕在爆米花底上只有 4.42:1）；錄音中從紅改金棕；
 /// 卡片圓角 16 → 20、正文行高照 domy；錄音鈕拿掉上亮下暗那圈，外環改淡金。分頁列照舊用系統的。
+/// v4.0（2026-12-10）：米說「改成紅黑色系」「改成紅按鈕，顯眼」。整個 App 固定深色，黑底配紅；
+/// 錄音大鈕與能按的字改紅，刪除與失敗改橘（不跟紅撞）。顏色資源淺深兩組填同一套黑紅。
+/// v5.0（2026-12-15）：米選配色「E 紙白配紅」。整個 App 改固定淺色：紙白底 FAF7F2、白卡、深字 1C1A17，
+/// 能按的字跟主字同色，紅 E5322B 只給錄音鈕與主要動作，刪除與失敗回到 C4372C。淺深兩組填同一套，增加對比那組各調深一級。
 /// v2.0（2026-11-07）：統一風格，爆米花底、快門式錄音鈕。v1.1（2026-10-31）：排版。
 ///
 /// ⚠️ 會過時：@ScaledMetric、.sensoryFeedback、彈簧的 duration/bounce 寫法、
@@ -44,10 +48,10 @@ enum Token {
         static let accentTint = Color("強調-底")
         static let danger = Color("警示-文字") // domy destructive C4372C / FF6B5E，只給刪除與失敗
         static let dangerSoft = Color("警示-淡") // 刪除鈕的淡紅底
-        /// domy bright：錄音大鈕的圓盤（整個 App 只有這裡用）E9C46A
-        static let actionFill = Color("動作-底玉米")
-        static let actionInk = Color("動作-字玉米") // domy onBright 2B2006
-        /// 錄音大鈕待機的外環，跟 `accentSoft` 同色；裝飾，不入對比表
+        /// 錄音大鈕的紅色圓盤（2026-12-10 紅黑色系：玉米黃換成紅）E5322B
+        static let actionFill = Color("動作-底紅")
+        static let actionInk = Color("動作-字紅") // 壓在紅上的白 FFFFFF
+        /// 錄音大鈕的外圈（2026-12-15 快門鈕：跟主字同色 1C1A17）；裝飾，不入對比表
         static let actionRing = Color("動作-外環")
         /// 陰影的底色；透明度在 `Elevation`
         static let shadow = DomyTokens.Neutral.shadow
@@ -55,10 +59,12 @@ enum Token {
         static let recordingFill = Color("強調-可點")
         static let recordingGlyph = Color("強調-上字")
         static let waveform = Color("強調-可點")
-        /// 穀倉方塊（第二批才做）：3A2800，底是 F6CF63→E3A922 漸層
-        static let harvestTileInk = Color("方塊-收成字")
         /// 0E2206，底是 9CC46A→6E9C3E 漸層（白字只有 2.00:1）
         static let pendingTileInk = Color("方塊-待轉字")
+        /// 請 AI 看整篇 R-C（2026-11-28）：托盤正在講的那一處卡點，塗玉米黃配深字（設計稿 R-C5）。
+        /// 錄音大鈕以外第二個用玉米黃的地方；淺深色同一組，深字壓玉米黃兩邊都讀得清楚。其他卡點用 `accentSoft`
+        static let reviewMarkCurrent = Color("動作-底紅")
+        static let reviewMarkCurrentInk = Color("動作-字紅")
     }
 
     /// 文字（domy 的字級，全部是系統文字樣式，跟著動態字級走；不寫死字級）
@@ -72,9 +78,11 @@ enum Token {
         static let secondary = DomyTokens.TypeScale.subheadline.font // 說明第二行、狀態條
         static let footnote = DomyTokens.TypeScale.footnote.font // 列上面的日期、區段下方說明
         static let icon = Font.title2 // 圖示圓裡的圖示、工具列、完成那個勾
-        /// 錄音計時 48（domy 錄音畫面）：畫面用 @ScaledMetric(relativeTo: .largeTitle) 包
-        /// `timerSize` 再丟進 `timer(_:)`
-        static let timerSize: CGFloat = 48
+        /// 請 AI 看整篇 R-C：唯讀稿子最上面那行標題（設計稿 22 粗體）
+        static let reviewTitle = DomyTokens.TypeScale.title2.font
+        /// 錄音計時：畫面用 @ScaledMetric(relativeTo: .largeTitle) 包 `timerSize` 再丟進 `timer(_:)`。
+        /// 2026-11-27 米選錄音畫面 B 版「上面看、下面按」：計時放大當主角，48 → 64。
+        static let timerSize: CGFloat = 64
         static func timer(_ size: CGFloat) -> Font {
             Font.system(size: size, weight: .bold).monospacedDigit()
         }
@@ -89,6 +97,9 @@ enum Token {
         static let screen = DomyTokens.Size.screenMargin // 20：畫面左右邊距、統計卡內距
         static let xl = DomyTokens.Space.s6 // 24：面板左右內距
         static let xxl = DomyTokens.Space.s8 // 32
+        /// 編輯框左右外距：框裡自己還有約 5 點內距，加起來字離螢幕邊約 21 點，跟標題的 20 點對齊（米 2026-11-27：太貼邊）。
+        static let editorSide = DomyTokens.Space.s4 // 16
+        static let editorBottom = DomyTokens.Space.s12 // 48：文字稿最後一行底下留的白，不貼著鍵盤那一排
         static let lineSpacing = DomyTokens.TypeScale.body.lineSpacing // 正文行高 26
     }
 
@@ -96,32 +107,58 @@ enum Token {
     enum Shape {
         static let radiusRow = DomyTokens.Radius.xl // 20：卡片、狀態條、統計卡
         static let radiusField = DomyTokens.Radius.md // 12：首頁統計那行、輸入框
-        static let radiusTile = DomyTokens.Radius.xl // 穀倉方塊
         static let radiusSheet = DomyTokens.Radius.xxl // 24：錄音面板上緣
+        /// 請 AI 看整篇（R-C）下半部白色托盤的上緣圓角。錄音畫面底下原本也是一塊白色托盤，
+        /// 2026-12-15 米說不喜歡那個白框，拿掉了；現在只剩 `ReviewSheet+Tray` 用
+        static let radiusTray = DomyTokens.Radius.xxl // 24
         static let radiusStopGlyph = DomyTokens.Radius.sm // 停止鈕中間那個方形的角
         static let hairline = DomyTokens.Size.hairline // 統計卡的細框
         static let minTap = DomyTokens.Size.touch // 44：一般點擊範圍底線、文字鈕高度
         static let primaryTap = DomyTokens.Size.button // 52：主要按鈕高度，整寬膠囊
         static let pickerHeight = DomyTokens.Size.pickerHeight // 34：潤飾方式膠囊
         static let iconCircle = DomyTokens.Size.emptyIcon // 64：面板頂上的圖示圓
-        static let stopTap: CGFloat = 80 // 錄音面板停止鈕（米說自己的，domy 沒有）
+        static let stopTap: CGFloat = 80 // 錄音停止鈕（米說自己的，domy 沒有）
         static let stopGlyph: CGFloat = 28 // 停止鈕中間的方形
-        static let recordTap = DomyTokens.Size.heroRing // 216：錄音大鈕連外環
-        static let recordDisc = DomyTokens.Size.heroButton // 180：裡面那顆玉米黃圓盤
-        static let recordRing = DomyTokens.Size.heroRingWidth // 3：外環線寬
-        static let recordGlyph: CGFloat = 64 // 圓盤中間的麥克風（domy 錄音畫面）
+        /// 停止鈕外面那圈淡金線：脹到最大時的直徑是 80 + 12 × 2 = 104（B 版設計稿）
+        static let stopRingLine: CGFloat = 2
+        /// 2026-11-27 B 版：錄音鈕從畫面正中央收進底部托盤，整顆縮小（不再照 domy 的 hero 216／180）。
+        /// 2026-12-10 米：「改成紅按鈕，顯眼」：112 → 128，圓盤改紅。
+        /// 2026-12-15 米選「2 快門」（畫布 recbtn-r2）：外圈 116、線寬 5，紅圓盤 92，圈與盤之間留 7 的縫
+        static let recordTap: CGFloat = 116 // 錄音鈕連外圈
+        static let recordDisc: CGFloat = 92 // 裡面那顆紅圓盤
+        static let recordRing: CGFloat = 5 // 外圈線寬
+        static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風（舊的系統圖示，錄音面板還在用）
+        static let achievementBadge = DomyTokens.Size.touch // 44：成就頁每列左邊那顆圓
+        static let actionBarIconWidth: CGFloat = 56 // 文字稿頁底下動作列，圖示那顆膠囊
+        static let actionBarIconHeight: CGFloat = 32
+        /// B 版托盤左邊「標記重點」那顆淡金圓
+        static let markCircle: CGFloat = 56
+        /// B 版上半部的聲波：一排直條，高度是這塊的高（半頁面板矮，用 `primaryTap`）
+        static let stageWaveHeight: CGFloat = 140
+        static let waveBarWidth: CGFloat = 3
+        static let waveBarMin: CGFloat = 4 // 沒聲音時也留一點，看得出是一排
+        /// B 版整理中的段數進度條（每段一格）
+        static let progressBarHeight: CGFloat = 8
         static let cornWidth: CGFloat = 88 // 空清單那根玉米
         static let cornHeight: CGFloat = 112
+        /// 請 AI 看整篇 R-C：托盤「要 AI 看哪一樣？」三列左邊的淡金小圓（設計稿 36）
+        static let reviewKindCircle = DomyTokens.Size.buttonCompact // 36
+        /// R-C 三種切換膠囊上「這種有結果了」那個小點
+        static let reviewDot: CGFloat = 6
+        /// R-C 稿子上「AI 看的開頭」「標題換成」那圈虛線：畫 4、空 3（線寬用 `hairline`）
+        static let reviewFrameDash: [CGFloat] = [4, 3]
     }
 
-    /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕用第 1 級
+    /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕與請 AI 看整篇的托盤用第 1 級
     enum Elevation {
-        static let recordShadowOpacity = DomyTokens.Elevation.level2.opacity
-        static let recordShadowRadius = DomyTokens.Elevation.level2.radius
-        static let recordShadowY = DomyTokens.Elevation.level2.y
         static let stripShadowOpacity = DomyTokens.Elevation.level2.opacity
         static let stripShadowRadius = DomyTokens.Elevation.level2.radius
         static let stripShadowY = DomyTokens.Elevation.level2.y
+        /// 請 AI 看整篇的白色托盤（`ReviewSheet+Tray`）：淡淡一層，看得出跟上面的稿子分開就好。
+        /// 錄音畫面的托盤 2026-12-15 拿掉白底，連陰影一起不用了
+        static let trayShadowOpacity = DomyTokens.Elevation.level1.opacity
+        static let trayShadowRadius = DomyTokens.Elevation.level1.radius
+        static let trayShadowY = DomyTokens.Elevation.level1.y
     }
 
     /// 動態（事件命名；每個都有減少動態版，是替換不是關掉）
@@ -129,22 +166,22 @@ enum Token {
         static func recordPress(_ reduce: Bool) -> Animation {
             reduce
                 ? .easeOut(duration: DomyTokens.Motion.pressDuration)
-                : .spring(duration: DomyTokens.Motion.transition, bounce: 0.1)
+                : .snappy // 2026-11-22 照手感指南：按壓、小變化用系統的 snappy
         }
 
         static let recordPressScale = DomyTokens.Motion.pressScale // 減少動態時不縮放，改變淡
         static func sheetRise(_ reduce: Bool) -> Animation {
-            reduce ? .easeInOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0)
+            reduce ? .easeInOut(duration: 0.2) : .smooth // 轉場用系統的 smooth
         }
 
         static let waveformHz: Double = 20 // 減少動態時改成固定位置的音量條
         static let recordingPulse: Double = 1.4 // 秒；減少動態時不脈動
-        static func harvestDrop(_ reduce: Bool) -> Animation {
-            reduce ? .easeIn(duration: 0.15) : .spring(duration: 0.6, bounce: 0.25)
-        }
-
+        static let modeSwitch: Double = 0.25 // 首頁待機與錄音中互換的淡入淡出
+        static let toastSeconds: Double = 4 // 解鎖成就的提示停多久自己收
         static let pressedOpacity = DomyTokens.Motion.pressedOpacity // 膠囊與文字鈕按下去變淡
         static let disabledOpacity: Double = 0.4 // 停用的鈕
+        /// 請 AI 看整篇 R-C：AI 看稿的時候上面的稿子淡下去，看得出在等（設計稿 R-C2）。不是動畫，減少動態照用
+        static let reviewRunningOpacity: Double = 0.45
         /// 按鈕樣式共用：停用最淡，按下次之，平常不透明
         static func buttonOpacity(isEnabled: Bool, isPressed: Bool) -> Double {
             if !isEnabled {
@@ -155,16 +192,27 @@ enum Token {
     }
 
     /// 觸覺（事件命名；每種事件只對應一種）
+    /// 錄音鈕的光暈與聲波透明度（2026-11-26 米：鈕要讓人想按、錄音時看得出在收聲音）。裝飾，不入對比表。
+    enum Halo {
+        static let stopRingOpacity: Double = 0.35 // B 版停止鈕外圈的淡金線
+        /// B 版聲波：最舊那根的濃度，越新越濃，看得出聲音從右邊進來
+        static let waveOldestOpacity: Double = 0.3
+        /// B 版整理中：正在轉的那一格（轉好的是實心金棕，還沒輪到的是灰）
+        static let workingCellOpacity: Double = 0.45
+    }
+
     enum Haptics {
         static let recordStart: SensoryFeedback = .start
         static let recordStop: SensoryFeedback = .stop
         static let transcriptReady: SensoryFeedback = .success
         static let failed: SensoryFeedback = .warning
         static let copied: SensoryFeedback = .impact(weight: .light)
+        static let deleted: SensoryFeedback = .impact(weight: .light) // 刪掉一筆（11/22）
+        static let reordered: SensoryFeedback = .selection // 大綱搬好一段
     }
 }
 
-/// 角色色（不進介面語意層：不當文字色、不當按鈕色）。玉米插圖只在文字稿空清單與收成那一刻
+/// 角色色（不進介面語意層：不當文字色、不當按鈕色）。玉米插圖只在文字稿空清單
 enum CharacterPalette {
     static let cornKernel = Color(red: 0.95, green: 0.76, blue: 0.31) // 玉米粒
     static let cornKernelShade = Color(red: 0.85, green: 0.65, blue: 0.18) // 玉米粒的暗面

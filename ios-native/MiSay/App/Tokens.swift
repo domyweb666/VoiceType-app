@@ -108,7 +108,8 @@ enum Token {
         static let radiusRow = DomyTokens.Radius.xl // 20：卡片、狀態條、統計卡
         static let radiusField = DomyTokens.Radius.md // 12：首頁統計那行、輸入框
         static let radiusSheet = DomyTokens.Radius.xxl // 24：錄音面板上緣
-        /// 錄音畫面 B 版底部那塊白色托盤（能按的都收在這裡，拇指按得到）
+        /// 請 AI 看整篇（R-C）下半部白色托盤的上緣圓角。錄音畫面底下原本也是一塊白色托盤，
+        /// 2026-12-15 米說不喜歡那個白框，拿掉了；現在只剩 `ReviewSheet+Tray` 用
         static let radiusTray = DomyTokens.Radius.xxl // 24
         static let radiusStopGlyph = DomyTokens.Radius.sm // 停止鈕中間那個方形的角
         static let hairline = DomyTokens.Size.hairline // 統計卡的細框
@@ -148,12 +149,13 @@ enum Token {
         static let reviewFrameDash: [CGFloat] = [4, 3]
     }
 
-    /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕與錄音托盤用第 1 級
+    /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕與請 AI 看整篇的托盤用第 1 級
     enum Elevation {
         static let stripShadowOpacity = DomyTokens.Elevation.level2.opacity
         static let stripShadowRadius = DomyTokens.Elevation.level2.radius
         static let stripShadowY = DomyTokens.Elevation.level2.y
-        /// B 版錄音托盤：淡淡一層，看得出浮在米白底上就好
+        /// 請 AI 看整篇的白色托盤（`ReviewSheet+Tray`）：淡淡一層，看得出跟上面的稿子分開就好。
+        /// 錄音畫面的托盤 2026-12-15 拿掉白底，連陰影一起不用了
         static let trayShadowOpacity = DomyTokens.Elevation.level1.opacity
         static let trayShadowRadius = DomyTokens.Elevation.level1.radius
         static let trayShadowY = DomyTokens.Elevation.level1.y
