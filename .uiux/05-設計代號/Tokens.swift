@@ -136,10 +136,8 @@ enum Token {
         static let actionBarIconHeight: CGFloat = 32
         /// B 版托盤左邊「標記重點」那顆淡金圓
         static let markCircle: CGFloat = 56
-        /// B 版上半部的聲波：一排直條，高度是這塊的高（半頁面板矮，用 `primaryTap`）
+        /// B 版上半部的聲波：三條曲線疊在一起，高度是這塊的高（半頁面板矮，用 `primaryTap`）
         static let stageWaveHeight: CGFloat = 140
-        /// 聲波每根條的寬（2026-12-15 換 B 款「中間往兩邊的對稱粗條」：3 → 6，粗一點才不稀疏）
-        static let waveBarWidth: CGFloat = 6
         /// B 版整理中的段數進度條（每段一格）
         static let progressBarHeight: CGFloat = 8
         static let cornWidth: CGFloat = 88 // 空清單那根玉米

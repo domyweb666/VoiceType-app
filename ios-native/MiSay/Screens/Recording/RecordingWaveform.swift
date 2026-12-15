@@ -2,32 +2,33 @@ import SwiftUI
 
 /// 錄音畫面的聲波。
 /// 2026-11-27 B 版：一排細直條橫跨整寬，最新的在右邊、越舊越淡。
-/// 2026-12-15 米：「中間的那個音波，有沒有比較好看的呈現方式」：舊的看起來稀疏、長短亂跳、左半褪色、
-/// 不講時像一條虛線。四款比較稿選 B「中間往兩邊的對稱粗條」：31 根寬 6 的圓條，中間高兩邊低，
-/// 整排跟著現在的音量一起長高變矮（衝上去快、退下來慢），條跟條的高低取最近一兩秒的音量當紋路；
-/// 不講時縮成中間一小撮矮條。原地長高變矮、不往旁邊捲，音量一秒只來 20 次也看起來順。
+/// 2026-12-15 米：「中間的那個音波，有沒有比較好看的呈現方式」。四款比較稿推薦 B（對稱粗條），先做了 B；
+/// 米看完說「錄音畫面選C」：三條平滑的曲線疊在一起，中間起伏、兩端收成平線，
+/// 波高跟著現在的音量，線一直往旁邊流；不講時是一條平線。
 /// 平滑都在這一層算，不動 `Recorder` 的取樣與存檔；數字在 `Token.Waveform`。
-/// 首頁待機沒在錄（`recorder` 是 nil）是那一小撮灰的；被打斷時（`isDimmed`）留著剛才的形狀、改成灰的。
-/// 減少動態時不畫會長高變矮的條，改成一條從中間往兩邊伸縮的音量條。
-/// 整排用一個 `Canvas` 畫，不是 31 個 view：一秒重畫 20 次，錄一小時也不吃力。
+/// 首頁待機沒在錄（`recorder` 是 nil）是一條灰的平線；被打斷時（`isDimmed`）停在那一刻的樣子、改成灰的。
+/// 減少動態時不畫會流動的線，改成一條從中間往兩邊伸縮的音量條。
+/// 要一直重畫才會流動，很耗電：只有錄音中才照時間軸一直畫（一秒最多 `Token.Waveform.framesPerSecond` 次），
+/// 停了、待機、減少動態都不重畫。
 struct RecordingWaveform: View {
     let recorder: Recorder?
     var height = Token.Shape.stageWaveHeight
     var isDimmed = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 波高往現在的音量靠到哪了。畫的時候才更新（見 `WaveEasing`）
+    @State private var easing = WaveEasing()
+    /// 不流動時線停在這一刻的樣子。線怎麼彎是照時鐘算的，被打斷時換上來的灰線會停在剛才流到的地方
+    @State private var appearedAt = Date.now
 
     var body: some View {
-        // 音量要在 body 裡讀：Canvas 的畫圖閉包不在 body 裡跑，在裡面讀不會被記成依賴，聲音來了也不會重畫。
-        let levels = recorder?.levels ?? []
         let color = isDimmed || recorder == nil ? Token.Colors.textTertiary : Token.Colors.waveform
         Group {
             if reduceMotion {
-                levelBar(Self.loudness(of: levels.map(Self.displayLevel)), color: color)
+                // 減少動態沒有時間軸：音量要在 body 裡讀，聲音來了才會重畫。
+                levelBar(Self.loudness(of: recorder?.levels ?? []), color: color)
             } else {
-                Canvas { context, size in
-                    Self.drawBars(levels: levels, color: color, in: &context, size: size)
-                }
+                waveLines(color: color)
             }
         }
         .frame(maxWidth: .infinity)
@@ -35,63 +36,91 @@ struct RecordingWaveform: View {
         .accessibilityHidden(true)
     }
 
-    /// 減少動態：一條從中間往兩邊伸縮的音量條，不畫會長高變矮的條。
+    /// 減少動態：一條從中間往兩邊伸縮的音量條，不畫會流動的線。沒聲音時縮成一個圓點。
     private func levelBar(_ loudness: Double, color: Color) -> some View {
         GeometryReader { geometry in
             Capsule()
                 .fill(color)
                 .frame(
-                    width: max(Token.Shape.waveBarWidth, geometry.size.width * loudness),
+                    width: max(Token.Space.s, geometry.size.width * loudness),
                     height: Token.Space.s
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    private static func drawBars(
-        levels: [Double],
+    /// 三條線。錄音中照時間軸一直流；停了、待機時時間軸暫停，不重畫。
+    private func waveLines(color: Color) -> some View {
+        let isFlowing = recorder?.isRecording == true && !isDimmed
+        let schedule = AnimationTimelineSchedule(
+            minimumInterval: 1 / Token.Waveform.framesPerSecond,
+            paused: !isFlowing
+        )
+        return TimelineView(schedule) { timeline in
+            // 停著時不用時間軸給的時間：就算被叫去重畫，線也停在同一個樣子。
+            let moment = isFlowing ? timeline.date : appearedAt
+            Canvas { context, size in
+                // 音量在畫的時候才讀：這裡讀不會被記成依賴，聲音來了不會多畫一次，一秒只照時間軸畫。
+                let loudness = Self.loudness(of: recorder?.levels ?? [])
+                Self.drawCurves(
+                    amplitude: isFlowing ? easing.value(toward: loudness, at: moment) : loudness,
+                    moment: moment,
+                    color: color,
+                    in: &context,
+                    size: size
+                )
+            }
+        }
+    }
+
+    /// 由後往前畫三條線。整寬換成 -2～2 來算：兩端收成平線，中間照波高起伏，照時間往旁邊流。
+    private static func drawCurves(
+        amplitude: Double,
+        moment: Date,
         color: Color,
         in context: inout GraphicsContext,
         size: CGSize
     ) {
-        let heights = barHeights(levels: levels, height: size.height)
-        let barWidth = Token.Shape.waveBarWidth
-        let pitch = size.width / CGFloat(heights.count)
-        for (index, barHeight) in heights.enumerated() where barHeight > 0 {
-            // 比條寬還矮的畫成圓點，再用濃淡讓它慢慢浮出來。
-            let drawnHeight = max(barHeight, barWidth)
-            let rect = CGRect(
-                x: pitch * (CGFloat(index) + 0.5) - barWidth / 2,
-                y: (size.height - drawnHeight) / 2,
-                width: barWidth,
-                height: drawnHeight
-            )
-            let opacity = min(1, barHeight / Token.Waveform.fadeHeight)
-            context.fill(
-                Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                with: .color(color.opacity(opacity))
+        // 剛排版時寬高可能是 0，拿來除會算出畫不出來的點。
+        guard size.width > 0, size.height > 0 else {
+            return
+        }
+        let wave = Token.Waveform.self
+        let room = max(0, Double(size.height / 2 - wave.edgeInset))
+        let peak = max(wave.restAmplitude, amplitude) * room
+        let seconds = moment.timeIntervalSinceReferenceDate
+        for curve in wave.curves {
+            let shift = seconds * curve.speed * wave.flowSpeedScale
+            let points = stride(from: 0, through: size.width, by: wave.sampleStep).map { x in
+                let position = (2 * Double(x / size.width) - 1) * wave.graphHalfWidth
+                let wiggle = sin(curve.frequency * .pi * position + shift)
+                let rise = peak * curve.peakShare * envelope(at: position) * wiggle
+                return CGPoint(x: x, y: size.height / 2 + CGFloat(rise))
+            }
+            context.stroke(
+                Path { $0.addLines(points) },
+                with: .color(color.opacity(curve.opacity)),
+                style: StrokeStyle(lineWidth: curve.lineWidth, lineCap: .round)
             )
         }
     }
 
-    /// 每根條的高，中間那根在正中間。沒有音量（首頁待機）就只剩不講時那一小撮。
-    private static func barHeights(levels: [Double], height: CGFloat) -> [CGFloat] {
-        let wave = Token.Waveform.self
-        let shown = levels.map(displayLevel)
-        let currentLoudness = loudness(of: shown)
-        let center = (wave.barCount - 1) / 2
-        let texturePeak = recentPeak(of: shown, center: center)
-        return (0 ..< wave.barCount).map { index in
-            let distance = abs(index - center)
-            let share = Double(distance) / Double(center)
-            let bell = pow(cos(share * .pi / 2), 2)
-            let reach = wave.edgeReach + (1 - wave.edgeReach) * bell
-            let offset = Int((Double(distance) * wave.historyStep).rounded())
-            let texture = min(1, smoothed(shown, at: shown.count - 1 - offset) / texturePeak)
-            let level = currentLoudness * (wave.textureFloor + (1 - wave.textureFloor) * texture)
-            let rest = restHeight(at: share)
-            return rest + (height - rest) * CGFloat(level * reach)
+    /// 中間是 1、往兩端很快掉到 0：起伏集中在中間，線的兩端收成平的（比較稿的式子）。
+    private static func envelope(at position: Double) -> Double {
+        let factor = Token.Waveform.envelopeFactor
+        return pow(factor / (factor + pow(abs(position), factor)), factor)
+    }
+
+    /// 現在的音量（0～1）：最近幾格各自扣掉底噪、開次方，越舊的多乘幾次 `release`，取最大。
+    /// 衝上去馬上到，退下來慢慢退。
+    private static func loudness(of levels: [Double]) -> Double {
+        var loudness = 0.0
+        var weight = 1.0
+        for level in levels.suffix(Token.Waveform.loudnessWindow).reversed() {
+            loudness = max(loudness, displayLevel(level) * weight)
+            weight *= Token.Waveform.release
         }
+        return loudness
     }
 
     /// 小於底噪當沒聲音，再開次方：講話大多落在 0.1～0.5，直接畫太矮。
@@ -100,40 +129,29 @@ struct RecordingWaveform: View {
         let aboveNoise = max(0, (level - gate) / (1 - gate))
         return pow(aboveNoise, Token.Waveform.loudnessCurve)
     }
+}
 
-    /// 現在的音量：衝上去馬上到，退下來每一格乘一次 `release`。
-    private static func loudness(of shown: [Double]) -> Double {
-        var loudness = 0.0
-        var weight = 1.0
-        for value in shown.reversed() {
-            loudness = max(loudness, value * weight)
-            weight *= Token.Waveform.release
+/// 波高往現在的音量靠：比較稿每 1/60 秒靠近 18%，這裡照經過的時間換算，一秒畫幾次都一樣快。
+/// 音量一秒只來 20 次，中間照時間補，線才不會一頓一頓。
+/// 用 class、在畫的時候才更新：改它不會叫 SwiftUI 重算畫面，一秒只照時間軸畫那幾次。
+private final class WaveEasing {
+    private var start = 0.0
+    private var target = 0.0
+    private var startedAt = Date.distantPast
+
+    /// 音量換了，就從線現在的高度出發重新靠過去。回傳這一刻要畫多高。
+    func value(toward loudness: Double, at date: Date) -> Double {
+        if loudness != target {
+            start = value(at: date)
+            target = loudness
+            startedAt = date
         }
-        return loudness
+        return value(at: date)
     }
 
-    /// 紋路會取到的那一段裡最大聲的，拿來把紋路拉到 0～1。
-    private static func recentPeak(of shown: [Double], center: Int) -> Double {
-        let reach = Int((Double(center) * Token.Waveform.historyStep).rounded()) + 2
-        return max(Token.Waveform.texturePeakFloor, shown.suffix(reach).max() ?? 0)
-    }
-
-    /// 左右各一格平均（中間那格算兩次），條才不會一格一格亂跳。超出範圍當沒聲音。
-    private static func smoothed(_ shown: [Double], at index: Int) -> Double {
-        guard shown.indices.contains(index) else {
-            return 0
-        }
-        let before = shown[max(index - 1, 0)]
-        let after = shown[min(index + 1, shown.count - 1)]
-        return (before + 2 * shown[index] + after) / 4
-    }
-
-    /// 不講時中間那一小撮：中間最高，到 `restSpan` 那裡降到 0。
-    private static func restHeight(at share: Double) -> CGFloat {
-        let ratio = share / Token.Waveform.restSpan
-        guard ratio < 1 else {
-            return 0
-        }
-        return Token.Waveform.restPeak * CGFloat(1 - ratio * ratio)
+    private func value(at date: Date) -> Double {
+        let wave = Token.Waveform.self
+        let frames = max(0, date.timeIntervalSince(startedAt)) * wave.easingFrameRate
+        return target + (start - target) * pow(1 - wave.easingPerFrame, frames)
     }
 }
