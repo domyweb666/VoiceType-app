@@ -6,6 +6,7 @@ import VeggieKit
 /// 一般 → 資料 → 支援 → 關於 → 頁尾。沒有內購所以沒有購買區；頁尾取代原本的「版本」列。
 /// 家族那幾區用 VeggieKit 的列（圖示＋名稱），米說自己的列還是系統的。改了馬上存（M7）。
 /// 2026-11-14 照 domy-design：統計卡淡金底、潤飾方式改淡金膠囊。
+/// 2026-12-15 米：「成就參考豆鍵，要有貼紙然後放在最上方」：最上面一張深紫成就卡，原本中段那一列拿掉。
 struct SettingsView: View {
     /// 用值推的子頁。U3a：錄音頁的「去設定金鑰」要一步到金鑰頁，`RootView` 直接把它放進 path（目的地也登記在那裡）。
     /// 2026-12-10：成就頁也走這裡，錄音頁的解鎖提示點了直接推過去。
@@ -14,13 +15,27 @@ struct SettingsView: View {
         case achievements
     }
 
+    /// 成就卡最下面的「所有成就」：推成就頁（路徑在 `RootView`）。
+    let onOpenAchievements: () -> Void
+
     @Bindable private var settings = AppSettings.shared
     @State private var keyStatus = APIKeyHealth.Status.notSet
     @State private var stats: DictationStats?
-    @State private var achievementSummary = ""
+    @State private var achievements = AchievementBoard(items: [], seen: [])
+    /// 點了成就卡那排的一張：整頁蓋上來看大貼紙
+    @State private var openedAchievement: AchievementProgress?
 
     var body: some View {
         Form {
+            Section {
+                AchievementsEntry(
+                    board: achievements,
+                    onOpen: { openedAchievement = $0 },
+                    onOpenAll: onOpenAchievements
+                )
+                .listRowInsets(EdgeInsets())
+            }
+            .listRowBackground(Color.clear)
             Section {
                 NavigationLink(value: Route.apiKey) {
                     keyRow
@@ -42,12 +57,6 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear)
             }
-            Section {
-                NavigationLink(value: Route.achievements) {
-                    detailRow("成就", value: achievementSummary)
-                }
-            }
-            .listRowBackground(Token.Colors.rowBackground)
             SettingsGeneralSection()
             BackupSection()
             // 準則 3-3：清除所有資料是「資料」區最後一列。自己一組，按不了時的那句話才不會跟備份的混在一起。
@@ -66,6 +75,10 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         // 推進這頁、從子頁返回都會跑：剛存好金鑰、剛錄完一篇，回來就看得到。
         .onAppear { reload() }
+        // 看完那張回來：「新」要拿掉。
+        .fullScreenCover(item: $openedAchievement, onDismiss: reload) { item in
+            AchievementDetailView(item: item, isFresh: achievements.isFresh(item))
+        }
     }
 
     private var polishSection: some View {
@@ -134,10 +147,6 @@ struct SettingsView: View {
         keyStatus = APIKeyHealth().status(hasKey: hasAPIKey)
         let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []
         stats = transcripts.isEmpty ? nil : DictationStats(transcripts: transcripts)
-        let metrics = MiSayAchievements.metrics(from: transcripts)
-        let ledger = AchievementLedger()
-        ledger.record(metrics, in: MiSayAchievements.all)
-        let progress = ledger.progress(metrics, in: MiSayAchievements.all)
-        achievementSummary = "\(progress.filter(\.isUnlocked).count)／\(progress.count)"
+        achievements = AchievementsView.loadBoard()
     }
 }

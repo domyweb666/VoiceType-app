@@ -11,7 +11,25 @@ enum MiSayAchievements {
         static let streakDays = "streakDays"
     }
 
+    /// 所有成就頁的一區：同一個數字的放一起（2026-12-15 貼紙改版）。
+    struct Section: Identifiable, Equatable {
+        let title: String
+        let metric: String
+
+        var id: String {
+            metric
+        }
+    }
+
     static let all: [Achievement] = recordings + minutes + characters + streaks
+
+    /// 四區的順序跟清單一樣。
+    static let sections = [
+        Section(title: "錄了幾段", metric: Metric.recordings),
+        Section(title: "講了多久", metric: Metric.spokenMinutes),
+        Section(title: "講了多少字", metric: Metric.spokenCharacters),
+        Section(title: "連續天數", metric: Metric.streakDays),
+    ]
 
     static func metrics(
         from transcripts: [Transcript],

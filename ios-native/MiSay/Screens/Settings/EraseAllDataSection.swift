@@ -52,11 +52,12 @@ struct EraseAllDataSection: View {
         + "觸覺回饋回到預設、成就重新算；金鑰和其他設定不會動，已經匯出或自動備份出去的檔也還在。"
 
     /// 準則 3-10：外觀、觸覺回饋是家族共用的偏好，清資料時一起回到預設。畫面上的外觀由呼叫的人重套。
-    /// 2026-12-10：成就是從文字稿算的，文字稿刪光了解鎖紀錄也一起清。
+    /// 2026-12-10：成就是從文字稿算的，文字稿刪光了解鎖紀錄也一起清。2026-12-15：看過哪幾張貼紙也一起清。
     static let resetPreferenceKeys = [
         Appearance.storageKey,
         VeggieHaptics.storageKey,
         AchievementLedger.defaultKey,
+        AchievementLedger.defaultSeenKey,
     ]
 
     private var isBusy: Bool {
