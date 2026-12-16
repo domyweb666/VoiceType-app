@@ -139,7 +139,7 @@ final class TopicSplitTests: XCTestCase {
         FakeOpenAIServer.reply = try reply(content: content)
         let split = try await makePolisher().splitTopics(
             text: sample,
-            model: Polisher.defaultModel,
+            model: Polisher.writingModel,
             vocabulary: ["DOMYWEB"]
         )
         XCTAssertEqual(split.topics.map(\.text), [sample])

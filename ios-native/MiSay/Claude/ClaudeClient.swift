@@ -12,7 +12,7 @@ struct ClaudeClient {
     private static let baseURL = "https://api.anthropic.com"
     /// Messages API 的版本標頭（2026-12 查證）。
     static let apiVersion = "2026-10-21"
-    /// 被安全分類擋下時由伺服器換模型再答；請求正文要配 `fallbacks: "default"`。
+    /// 被安全分類擋下時由伺服器換模型再答；請求正文要配 `fallbacks: "default"`。Haiku 的請求不帶。
     static let fallbackBeta = "server-side-fallback-2026-07-01"
 
     private let session: URLSession
@@ -38,12 +38,14 @@ struct ClaudeClient {
     }
 
     /// 帶金鑰送一個請求到 Anthropic，回成功時的正文；失敗一律拋 `Failure`。
+    /// `beta` 有值才帶 `anthropic-beta` 標頭：由送正文的那邊照模型決定（`Polisher.usesFallbacks`）。
     func send(
         path: String,
         method: String,
         body: Data?,
         contentType: String?,
-        timeoutSeconds: TimeInterval
+        timeoutSeconds: TimeInterval,
+        beta: String? = nil
     ) async throws -> Data {
         guard let apiKey = try keyStore.read() else {
             throw Failure.missingAPIKey
@@ -57,8 +59,8 @@ struct ClaudeClient {
         request.timeoutInterval = timeoutSeconds
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
-        if body != nil {
-            request.setValue(Self.fallbackBeta, forHTTPHeaderField: "anthropic-beta")
+        if let beta {
+            request.setValue(beta, forHTTPHeaderField: "anthropic-beta")
         }
         if let contentType {
             request.setValue(contentType, forHTTPHeaderField: "content-type")

@@ -21,7 +21,7 @@ final class AppSettingsTests: XCTestCase {
         let defaults = try makeDefaults()
         let settings = AppSettings(defaults: defaults)
         XCTAssertFalse(settings.autoCopy)
-        XCTAssertEqual(settings.polishModel, Polisher.defaultModel)
+        XCTAssertEqual(settings.polishModel, Polisher.tidyModel)
         XCTAssertEqual(settings.polishStyle, .heavy)
         XCTAssertEqual(settings.vocabulary, [])
     }
@@ -74,7 +74,7 @@ final class AppSettingsTests: XCTestCase {
             defaults.set(stored, forKey: "polishModel")
             XCTAssertEqual(
                 AppSettings(defaults: defaults).polishModel,
-                Polisher.defaultModel,
+                Polisher.tidyModel,
                 stored
             )
         }

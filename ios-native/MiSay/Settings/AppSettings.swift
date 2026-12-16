@@ -107,7 +107,8 @@ final class AppSettings {
     }
 
     /// 2026-11-24 起畫面上不給選，存過的值也不讀：存著別的模型的人沒地方換回來。
-    let polishModel = Polisher.defaultModel
+    /// 2026-12-16 起只管整理與取標題；改寫、看整篇、拆篇、潤飾這段用 `Polisher.writingModel`。
+    let polishModel = Polisher.tidyModel
 
     // MARK: - 2026-11-08 自動詞彙（米選：詞彙直接加入）
 

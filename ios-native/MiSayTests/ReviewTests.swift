@@ -23,7 +23,7 @@ final class ReviewTests: XCTestCase {
 
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        XCTAssertEqual(json["model"] as? String, Polisher.defaultModel)
+        XCTAssertEqual(json["model"] as? String, Polisher.writingModel)
         let outputConfig = try XCTUnwrap(json["output_config"] as? [String: Any])
         XCTAssertEqual(outputConfig["effort"] as? String, "low")
 
@@ -160,7 +160,7 @@ final class ReviewTests: XCTestCase {
         return try await Polisher(client: client, retryBaseDelaySeconds: 0.01).review(
             text: "我想講一件事",
             kind: kind,
-            model: Polisher.defaultModel,
+            model: Polisher.writingModel,
             vocabulary: []
         )
     }

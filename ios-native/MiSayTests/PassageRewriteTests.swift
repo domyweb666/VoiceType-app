@@ -53,7 +53,7 @@ final class PassageRewriteTests: XCTestCase {
         let result = try await makePolisher().rewritePassage(
             passage,
             kind: .shorten,
-            model: Polisher.defaultModel,
+            model: Polisher.writingModel,
             vocabulary: []
         )
         XCTAssertEqual(result, "短一點的。")
@@ -76,7 +76,7 @@ final class PassageRewriteTests: XCTestCase {
         _ = try await makePolisher().rewritePassage(
             PassageContext(text: "這段", before: "", after: ""),
             kind: .custom,
-            model: Polisher.defaultModel,
+            model: Polisher.writingModel,
             vocabulary: ["DOMYWEB"],
             instruction: "先講結論"
         )

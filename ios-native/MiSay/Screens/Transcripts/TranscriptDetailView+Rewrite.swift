@@ -67,7 +67,7 @@ extension TranscriptDetailView {
             return
         }
         guard source.count <= RewriteKind.maxSourceCharacters else {
-            rewriteFailure = "這篇超過 3 萬字，一次改寫會被截斷，所以沒有送出去。"
+            rewriteFailure = "這篇超過 \(RewriteKind.maxSourceCharacters) 字，一次改寫會寫不完，所以沒有送出去。"
             return
         }
         rewriteFailure = nil
@@ -80,7 +80,7 @@ extension TranscriptDetailView {
     /// 被停掉的那次不碰狀態：停掉後馬上按另一種，新的那次已經在用這兩個欄位了。
     /// 使用者自己按停止，也不跳訊息（詞彙表語氣規則）。
     private func runRewrite(source: String, kind: RewriteKind, instruction: String?) async {
-        let model = AppSettings.shared.polishModel
+        let model = Polisher.writingModel
         do {
             let text = try await Polisher().rewrite(
                 text: source,

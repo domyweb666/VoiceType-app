@@ -21,7 +21,7 @@ final class PolisherTests: XCTestCase {
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         let draft = try await makePolisher().polish(
             rawText: "呃就是我想說",
-            model: Polisher.defaultModel,
+            model: Polisher.tidyModel,
             style: .heavy,
             vocabulary: ["DOMYWEB"]
         )
@@ -37,13 +37,14 @@ final class PolisherTests: XCTestCase {
             request.value(forHTTPHeaderField: "anthropic-version"),
             ClaudeClient.apiVersion
         )
-        XCTAssertEqual(json["model"] as? String, "claude-opus-5-5")
+        XCTAssertEqual(json["model"] as? String, "claude-haiku-5-5", "2026-12-16 米：整理換成 Haiku 5.5")
         let outputConfig = try XCTUnwrap(json["output_config"] as? [String: Any])
         XCTAssertEqual(outputConfig["effort"] as? String, "low", "預設 medium 太慢，要明講")
         XCTAssertNil(outputConfig["format"], "潤飾回來的是純文字")
         XCTAssertNil(json["temperature"])
         XCTAssertNil(json["thinking"])
-        XCTAssertEqual(json["fallbacks"] as? String, "default")
+        XCTAssertNil(json["fallbacks"], "Haiku 沒有伺服器端換模型，不送")
+        XCTAssertNil(request.value(forHTTPHeaderField: "anthropic-beta"), "沒送 fallbacks 就不帶它的標頭")
         let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertTrue(system.hasPrefix("你是幫人把口述稿改得好讀的編輯。"))
         XCTAssertTrue(system.contains("專有名詞（這些字要寫對）：DOMYWEB"))
@@ -61,7 +62,7 @@ final class PolisherTests: XCTestCase {
         do {
             _ = try await makePolisher().polish(
                 rawText: "很長的口語稿",
-                model: Polisher.defaultModel,
+                model: Polisher.tidyModel,
                 style: .keepVoice,
                 vocabulary: []
             )
@@ -103,7 +104,7 @@ final class PolisherTests: XCTestCase {
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         _ = try await makePolisher().polish(
             rawText: "那我就是想說",
-            model: Polisher.defaultModel,
+            model: Polisher.tidyModel,
             style: .keepVoice,
             vocabulary: []
         )
@@ -131,7 +132,7 @@ final class PolisherTests: XCTestCase {
         ]
         let draft = try await makePolisher().polish(
             rawText: "x",
-            model: Polisher.defaultModel,
+            model: Polisher.tidyModel,
             style: .heavy,
             vocabulary: []
         )

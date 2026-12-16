@@ -10,8 +10,14 @@ enum RewriteKind: String, CaseIterable, Identifiable {
     case newsletter
     case outline
 
-    /// 超過這麼多字不送：一次改寫整篇，太長會被截斷，半篇不能存。約兩小時的錄音。
-    static let maxSourceCharacters = 30000
+    /// 超過這麼多字不送：一次改寫整篇，太長會被截斷或等到逾時，半篇不能存。約 25 分鐘的口述。
+    /// 2026-12-16 米：「3 萬字的長稿改寫跑不動，就往下調整」，後來「把等待上限拉長、放寬到 6000 字」。
+    /// 改寫回來跟原文差不多長，中文一字算 1.5 token：6000 字約 9000 token，Sonnet 5.5 保守算每秒
+    /// 50 token 要 3 分鐘，離 `requestTimeoutSeconds` 還有餘；加上思考也在 `Polisher.maxTokens` 之內。
+    /// 看整篇、拆成幾篇回的是短 JSON，上限各自另算（`ReviewKind`、`TopicSplit`）。
+    static let maxSourceCharacters = 6000
+    /// 改寫整篇等多久：回來的跟原文一樣長，比其他請求的 `OpenAIClient.requestTimeoutSeconds` 久。
+    static let requestTimeoutSeconds: TimeInterval = 300
     /// W2 補充要求最多幾個字：一兩句話的事，太長就是在重寫提示詞了。
     static let maxInstructionCharacters = 200
 

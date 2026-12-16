@@ -12,6 +12,8 @@ enum ReviewKind: String, CaseIterable, Identifiable {
     static let maxStuckPoints = 8
     /// 開頭看多長。提示詞跟「請 AI 看整篇」稿子上框起來的那段都用它，兩邊才對得上。
     static let openingCharacters = 300
+    /// 超過這麼多字不送，約兩小時的錄音。回的是短 JSON，送得長也來得及答；改寫的上限低得多（`RewriteKind`）。
+    static let maxSourceCharacters = 30000
 
     var id: String {
         rawValue

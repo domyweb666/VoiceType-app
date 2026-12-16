@@ -1,7 +1,8 @@
 import Foundation
 
 /// 方塊 M4：口語稿 → 草稿；W1 起也把文字稿改寫成別的格式。system 與 user 分開送（安全標準五）、只送這一篇、回來的當純文字。
-/// 只對可重試的錯誤重試，最多 3 次（PRD）。模型與潤飾方式由 M7 決定；提示詞全文在 `PolishStyle`。
+/// 只對可重試的錯誤重試，最多 3 次（PRD）。整理的模型與潤飾方式由 M7 決定（`polishModel`），
+/// 改寫類用 `writingModel`；提示詞全文在 `PolishStyle`。
 /// 2026-12-10 米：「文字潤飾編輯換成 Claude API」。從 OpenAI chat completions 換成 Claude Messages
 /// API（`ClaudeClient`）。
 struct Polisher {
@@ -14,24 +15,37 @@ struct Polisher {
         case refused
     }
 
-    /// 2026-12-10 改 Claude 時定的預設模型。
-    static let defaultModel = "claude-opus-5-5"
-    /// 想多深。Opus 5.5 預設 medium，潤飾要快：low 第一個字來得快，口述稿整理也夠用。
+    /// 整理（錄完整理、錄音中邊錄邊整理、再整理）與自動取標題用的模型。
+    /// 2026-12-16 米：「取標題和「整理」換成Haiku 5.5」。設定裡的 `polishModel` 就是這個。
+    static let tidyModel = "claude-haiku-5-5"
+    /// 改寫成、看整篇、拆成幾篇、潤飾這段用的模型。
+    /// 2026-12-16 米：「改寫、看整篇、拆篇、潤飾這段用 Sonnet 5.5」。
+    static let writingModel = "claude-sonnet-5-5"
+    /// 想多深。Haiku 5.5 預設 medium、Sonnet 5.5 預設 high，都太慢：low 第一個字來得快，整理與改寫也夠用。
     static let effort = "low"
     /// 一次回答最多幾個 token（含思考）。不串流的請求不拉太高，長稿本來就分塊送（`PolishChunks`）。
     static let maxTokens = 16000
     /// 被安全分類擋下時，伺服器照被擋的種類自己換模型再答。
     static let fallbacks = "default"
+    /// Haiku 沒有伺服器端換模型（2026-12-16 查 Claude API 遷移指南：帶 "default" 被擋還是被擋），
+    /// 這個開頭的模型不送 `fallbacks`，也不帶它的 beta 標頭。
+    static let noFallbackModelPrefix = "claude-haiku-"
     static let maxAttempts = 3
     static let retryBaseDelaySeconds: Double = 2
     static let endpointPath = "/v1/messages"
 
-    /// 以前存在設定裡的 OpenAI 模型名，換成 Claude 之後一律當沒設，用 `defaultModel`。
+    /// 以前存在設定裡的 OpenAI 模型名，換成 Claude 之後一律當沒設。設定裡存的是整理用的模型，
+    /// 所以退回 `tidyModel`。
     static func supportedModel(_ stored: String?) -> String {
         guard let stored, stored.hasPrefix("claude-") else {
-            return defaultModel
+            return tidyModel
         }
         return stored
+    }
+
+    /// 這個模型的請求要不要帶 `fallbacks` 與 `ClaudeClient.fallbackBeta`。
+    static func usesFallbacks(_ model: String) -> Bool {
+        !model.hasPrefix(noFallbackModelPrefix)
     }
 
     private let client: ClaudeClient
@@ -74,7 +88,8 @@ struct Polisher {
         return try await complete(
             system: RewriteKind.appending(instruction, to: base),
             user: RewriteKind.userContent(text: text),
-            model: model
+            model: model,
+            timeoutSeconds: RewriteKind.requestTimeoutSeconds
         )
     }
 
@@ -145,10 +160,13 @@ struct Polisher {
         system: String,
         user: String,
         model: String,
-        responseFormat: ChatResponseFormat? = nil
+        responseFormat: ChatResponseFormat? = nil,
+        timeoutSeconds: TimeInterval = OpenAIClient.requestTimeoutSeconds
     ) async throws -> String {
+        let resolvedModel = Self.supportedModel(model)
+        let usesFallbacks = Self.usesFallbacks(resolvedModel)
         let request = MessagesRequest(
-            model: Self.supportedModel(model),
+            model: resolvedModel,
             maxTokens: Self.maxTokens,
             system: system,
             messages: [MessagesTurn(role: "user", content: user)],
@@ -158,7 +176,7 @@ struct Polisher {
                     MessagesRequest.OutputFormat(schema: $0.jsonSchema.schema.withoutLimits)
                 }
             ),
-            fallbacks: Self.fallbacks
+            fallbacks: usesFallbacks ? Self.fallbacks : nil
         )
         let body: Data
         do {
@@ -175,7 +193,8 @@ struct Polisher {
                 method: "POST",
                 body: body,
                 contentType: "application/json",
-                timeoutSeconds: OpenAIClient.requestTimeoutSeconds
+                timeoutSeconds: timeoutSeconds,
+                beta: usesFallbacks ? ClaudeClient.fallbackBeta : nil
             )
         }
         return try Self.draft(from: data)

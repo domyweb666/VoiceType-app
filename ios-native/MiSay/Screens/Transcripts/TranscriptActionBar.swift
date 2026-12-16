@@ -118,7 +118,8 @@ private struct AIButtonLabel: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Label("AI", systemImage: "sparkles")
+        // 2026-12-16 米：「我覺得要不改為圖2的魔法棒」，跟「潤飾這段」同一支魔法棒
+        Label("AI", systemImage: "wand.and.stars")
             .labelStyle(.titleAndIcon)
             .font(Token.Fonts.rowTitle)
             .foregroundStyle(Token.Colors.actionInk)

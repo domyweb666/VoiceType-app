@@ -24,7 +24,7 @@ extension TranscriptDetailView {
             review.failure = "這篇沒有字可以看。"
             return
         }
-        guard source.count <= RewriteKind.maxSourceCharacters else {
+        guard source.count <= ReviewKind.maxSourceCharacters else {
             review.failure = "這篇超過 3 萬字，太長了，沒有送出去。"
             return
         }
@@ -41,7 +41,7 @@ extension TranscriptDetailView {
             let result = try await Polisher().review(
                 text: source,
                 kind: kind,
-                model: AppSettings.shared.polishModel,
+                model: Polisher.writingModel,
                 vocabulary: AppSettings.shared.vocabulary
             )
             guard !Task.isCancelled else {

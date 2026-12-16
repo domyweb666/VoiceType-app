@@ -64,7 +64,8 @@ struct TranscriptAIPanel: View {
                 Text("整篇交給 AI")
                     .foregroundStyle(Token.Colors.textPrimary)
             } icon: {
-                Image(systemName: "sparkles")
+                // 跟底下「AI」那顆同一個圖示（2026-12-16 換成魔法棒）
+                Image(systemName: "wand.and.stars")
                     .foregroundStyle(Token.Colors.link)
             }
             .font(Token.Fonts.sectionTitle)

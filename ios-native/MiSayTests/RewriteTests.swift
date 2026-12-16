@@ -23,13 +23,18 @@ final class RewriteTests: XCTestCase {
         let text = try await makePolisher().rewrite(
             text: "我想講一件事",
             kind: .newsletter,
-            model: Polisher.defaultModel,
+            model: Polisher.writingModel,
             vocabulary: ["DOMYWEB"]
         )
         XCTAssertEqual(text, "# 標題\n內文")
 
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["model"] as? String, "claude-sonnet-5-5", "2026-12-16 米：改寫用 Sonnet 5.5")
+        XCTAssertEqual(json["fallbacks"] as? String, "default")
+        let outputConfig = try XCTUnwrap(json["output_config"] as? [String: Any])
+        XCTAssertEqual(outputConfig["effort"] as? String, "low")
+        XCTAssertNil(json["thinking"])
         let messages = try XCTUnwrap(json["messages"] as? [[String: String]])
         let system = try XCTUnwrap(json["system"] as? String)
         XCTAssertTrue(system.contains("改寫成一封電子報"))
@@ -122,7 +127,7 @@ final class RewriteTests: XCTestCase {
         _ = try await makePolisher().rewrite(
             text: "我想講一件事",
             kind: .article,
-            model: Polisher.defaultModel,
+            model: Polisher.writingModel,
             vocabulary: [],
             instruction: "保留我舉的例子"
         )

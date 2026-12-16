@@ -58,7 +58,7 @@ extension PassagePreviewSheet {
             try await Polisher().rewritePassage(
                 passage,
                 kind: kind,
-                model: AppSettings.shared.polishModel,
+                model: Polisher.writingModel,
                 vocabulary: AppSettings.shared.vocabulary,
                 instruction: instruction
             )

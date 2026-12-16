@@ -43,11 +43,16 @@ final class ClaudeClientTests: XCTestCase {
         }
     }
 
-    func test潤飾請求帶被拒時換模型的beta標頭() async throws {
+    func test改寫請求帶被拒時換模型的beta標頭_整理用的Haiku不帶() async throws {
         let reply = #"{"content":[{"type":"text","text":"好了"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
         let polisher = Polisher(client: makeClient(), retryBaseDelaySeconds: 0.01)
-        _ = try await polisher.polish(rawText: "x", model: "m", style: .heavy, vocabulary: [])
+        _ = try await polisher.rewrite(
+            text: "x",
+            kind: .article,
+            model: Polisher.writingModel,
+            vocabulary: []
+        )
 
         let request = try XCTUnwrap(FakeOpenAIServer.lastRequest)
         XCTAssertEqual(request.url?.path(), "/v1/messages")
@@ -56,6 +61,15 @@ final class ClaudeClientTests: XCTestCase {
             request.value(forHTTPHeaderField: "anthropic-beta"),
             ClaudeClient.fallbackBeta
         )
+
+        _ = try await polisher.polish(
+            rawText: "x",
+            model: Polisher.tidyModel,
+            style: .heavy,
+            vocabulary: []
+        )
+        let tidyRequest = try XCTUnwrap(FakeOpenAIServer.lastRequest)
+        XCTAssertNil(tidyRequest.value(forHTTPHeaderField: "anthropic-beta"))
     }
 
     func test沒金鑰不送出去() async throws {
