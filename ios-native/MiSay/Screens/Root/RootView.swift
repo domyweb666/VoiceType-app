@@ -3,14 +3,18 @@ import SwiftUI
 /// 2026-12-10 米：「或許不需要底層選單」：底部三個分頁拿掉。錄音當首頁（`HomeView`），
 /// 文字稿和設定改成首頁頂上的兩顆鈕，按了推進去，返回就回錄音。整個 App 一個 NavigationStack。
 /// 以前（2026-11-02 左右滑、11-08 起原生底部分頁列）的經過見 git 紀錄。
+/// 2026-12-16 米選做法一（`.vibe/換頁方向方案-2026-12-16.md`）：左到右是文字稿｜錄音｜設定，
+/// 文字稿不再推進來（推頁一律從右邊來），改成從左邊蓋上一層，這層自己帶一疊頁面。設定照舊推。
 struct RootView: View {
-    /// 從首頁推進去的兩頁。
+    /// 從首頁推進去的頁。
     enum Route: Hashable {
-        case transcripts
         case settings
     }
 
     @State private var path = NavigationPath()
+    /// 從左邊蓋上來的文字稿那層開著沒。
+    @State private var showsTranscripts = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 錄音面板「打開這篇」要推的那一篇。換一篇就重建清單頁（`.id`），讓它照 `opening` 推進去。
     @State private var openingTranscript: Transcript?
     @Environment(TranscriptionQueue.self) private var queue
@@ -20,44 +24,13 @@ struct RootView: View {
     @State private var importMessage: String?
 
     var body: some View {
-        NavigationStack(path: $path) {
-            HomeView(
-                isCurrentPage: path.isEmpty,
-                onOpenTranscript: open,
-                onOpenSettings: openKeySettings,
-                onShowHome: showHome,
-                onOpenTranscripts: openTranscripts,
-                onOpenSettingsPage: { path.append(Route.settings) }
-            )
-            // 2026-12-10 成就：錄音頁頂上的解鎖提示，點了先進設定再進成就頁（返回會回到設定）。
-            .achievementToast {
-                var next = NavigationPath()
-                next.append(Route.settings)
-                next.append(SettingsView.Route.achievements)
-                path = next
-            }
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .transcripts:
-                    TranscriptListView(opening: openingTranscript, onOpenHome: showHome)
-                        .id(openingTranscript?.id)
-                case .settings:
-                    SettingsView {
-                        path.append(SettingsView.Route.achievements)
-                    }
-                }
-            }
-            // U3a：「去設定金鑰」一次推兩層（設定、金鑰頁），金鑰頁的目的地要登記在最外層才接得到。
-            .navigationDestination(for: SettingsView.Route.self) { route in
-                switch route {
-                case .apiKey:
-                    APIKeySettingsView()
-                case .achievements:
-                    AchievementsView()
-                }
+        ZStack {
+            mainStack
+                .accessibilityHidden(showsTranscripts)
+            if showsTranscripts {
+                transcriptsLayer
             }
         }
-        .tint(Token.Colors.link)
         // S4-3：點了「文字稿好了」通知。冷啟動時 id 在畫面出來前就到了，onChange 看不到，要 onAppear 補。
         .onAppear { openFromNotification(NotificationRouter.shared.openTranscriptID) }
         // 2026-11-24：打開、回到前景時清一次過期的垃圾桶，再看要不要自動備份。
@@ -73,7 +46,7 @@ struct RootView: View {
         // K7：語音備忘錄、檔案 App 用「分享 → 米說」送進來的音檔。收進待轉錄，回到錄音頁看得到那一列。
         .onOpenURL { url in
             showHome()
-            Task { importMessage = await ImportAudioButton.importAndStart(url, queue: queue) }
+            Task { importMessage = await ImportAudioImporter.importAndStart(url, queue: queue) }
         }
         .alert(
             importMessage ?? "",
@@ -97,6 +70,54 @@ struct RootView: View {
                 RecordingLauncher.shared.forgetRequest()
             }
         }
+    }
+
+    /// 錄音首頁與從它推進去的設定。
+    private var mainStack: some View {
+        NavigationStack(path: $path) {
+            HomeView(
+                isCurrentPage: path.isEmpty && !showsTranscripts,
+                onOpenTranscript: open,
+                onOpenSettings: openKeySettings,
+                onShowHome: showHome,
+                onOpenTranscripts: openTranscripts,
+                onOpenSettingsPage: { path.append(Route.settings) }
+            )
+            // 2026-12-10 成就：錄音頁頂上的解鎖提示，點了先進設定再進成就頁（返回會回到設定）。
+            .achievementToast {
+                var next = NavigationPath()
+                next.append(Route.settings)
+                next.append(SettingsView.Route.achievements)
+                path = next
+            }
+            .navigationDestination(for: Route.self) { _ in
+                SettingsView {
+                    path.append(SettingsView.Route.achievements)
+                }
+            }
+            // U3a：「去設定金鑰」一次推兩層（設定、金鑰頁），金鑰頁的目的地要登記在最外層才接得到。
+            .navigationDestination(for: SettingsView.Route.self) { route in
+                switch route {
+                case .apiKey:
+                    APIKeySettingsView()
+                case .achievements:
+                    AchievementsView()
+                }
+            }
+        }
+        .tint(Token.Colors.link)
+    }
+
+    /// 從左邊蓋上來的文字稿清單。換一篇要打開就整層重建（`.id`），讓清單照 `opening` 推進那一篇。
+    private var transcriptsLayer: some View {
+        NavigationStack {
+            TranscriptListView(opening: openingTranscript, onOpenHome: showHome)
+        }
+        .tint(Token.Colors.link)
+        .id(openingTranscript?.id)
+        // 減少動態時不滑，改淡入淡出（換頁方案「系統減少動態打開時」）。
+        .transition(reduceMotion ? .opacity : .move(edge: .leading))
+        .zIndex(1)
     }
 
     private func showHomeIfRequested() {
@@ -143,23 +164,34 @@ struct RootView: View {
         route.append(Route.settings)
         route.append(SettingsView.Route.apiKey)
         path = route
+        setTranscriptsShown(false)
     }
 
     /// 首頁頂上的「文字稿」：單純看清單，不帶要打開的那一篇。
     private func openTranscripts() {
         openingTranscript = nil
-        path.append(Route.transcripts)
+        setTranscriptsShown(true)
     }
 
+    /// 錄音面板「打開這篇」、點通知：底下收回錄音頁，文字稿那層蓋上來再推那一篇。
     private func open(_ transcript: Transcript) {
         openingTranscript = transcript
-        var route = NavigationPath()
-        route.append(Route.transcripts)
-        path = route
+        path = NavigationPath()
+        setTranscriptsShown(true)
     }
 
-    /// 收回到錄音首頁（推進去的文字稿、設定一起收掉）。
+    /// 收回到錄音首頁（文字稿那層、推進去的設定一起收掉）。
     private func showHome() {
         path = NavigationPath()
+        setTranscriptsShown(false)
+    }
+
+    private func setTranscriptsShown(_ isShown: Bool) {
+        guard showsTranscripts != isShown else {
+            return
+        }
+        withAnimation(Token.Motion.sheetRise(reduceMotion)) {
+            showsTranscripts = isShown
+        }
     }
 }

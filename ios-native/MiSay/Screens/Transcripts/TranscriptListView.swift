@@ -55,6 +55,8 @@ struct TranscriptListView: View {
     @State var mergeFailed = false
     /// 2026-11-15：新文稿存不進去。
     @State var newDraftFailed = false
+    /// 「⋯」選單裡的「匯入音檔」按了沒（選檔畫面掛在這頁上）。
+    @State var isImportingAudio = false
     /// 2026-12-09：剛自動加進詞彙的詞，底下講一聲就收（`+Deletion` 的 `noteLearned`）。
     @State var learnedNote: String?
 
@@ -114,9 +116,20 @@ struct TranscriptListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { newDraftButton }
-            ToolbarItem(placement: .topBarTrailing) { ImportAudioButton() }
             organizeToolbar
+            // 2026-12-16 米選做法一：這頁從左邊蓋上來，右上最外面這顆收回錄音頁。
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: onOpenHome) {
+                    HStack(spacing: Token.Space.xs) {
+                        Text("錄音")
+                        Image(systemName: "chevron.right")
+                    }
+                }
+                .accessibilityLabel("回錄音")
+                .tint(Token.Colors.link)
+            }
         }
+        .modifier(ImportAudioImporter(isPresented: $isImportingAudio))
         .navigationDestination(item: $openedTranscript) { detail(of: $0) }
         .navigationDestination(isPresented: $showsTrash) { TrashView(onChange: reload) }
         .task {
