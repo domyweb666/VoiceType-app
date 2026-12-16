@@ -55,7 +55,7 @@ struct TranscriptListView: View {
     @State var mergeFailed = false
     /// 2026-11-15：新文稿存不進去。
     @State var newDraftFailed = false
-    /// 「⋯」選單裡的「匯入音檔」按了沒（選檔畫面掛在這頁上）。
+    /// 右上「匯入音檔」按了沒（選檔畫面掛在這頁上）。
     @State var isImportingAudio = false
     /// 2026-12-09：剛自動加進詞彙的詞，底下講一聲就收（`+Deletion` 的 `noteLearned`）。
     @State var learnedNote: String?
@@ -115,19 +115,24 @@ struct TranscriptListView: View {
         // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { newDraftButton }
-            organizeToolbar
-            // 2026-12-16 米選做法一：這頁從左邊蓋上來，右上最外面這顆收回錄音頁。
-            ToolbarItem(placement: .topBarTrailing) {
+            // 2026-12-16 米：「維持原樣右上三顆」。這頁從左邊蓋上來，收回錄音頁的鈕放左上最前面。
+            ToolbarItem(placement: .topBarLeading) {
                 Button(action: onOpenHome) {
                     HStack(spacing: Token.Space.xs) {
+                        Image(systemName: "chevron.left")
                         Text("錄音")
-                        Image(systemName: "chevron.right")
                     }
                 }
                 .accessibilityLabel("回錄音")
                 .tint(Token.Colors.link)
             }
+            ToolbarItem(placement: .topBarTrailing) { newDraftButton }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("匯入音檔", systemImage: "square.and.arrow.down") {
+                    isImportingAudio = true
+                }
+            }
+            organizeToolbar
         }
         .modifier(ImportAudioImporter(isPresented: $isImportingAudio))
         .navigationDestination(item: $openedTranscript) { detail(of: $0) }

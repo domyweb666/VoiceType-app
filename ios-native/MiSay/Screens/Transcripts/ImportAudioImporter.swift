@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// 匯入音檔（K7）：從「檔案」選一個音檔，轉好放進待轉錄，有網路、有金鑰時自己整理。
-/// 2026-12-16 文字稿頁右上加了「錄音 ›」，這顆收進「⋯」選單（換頁方案：先選匯入錄音）。
-/// 選單關掉時裡面的鈕就不在了，選檔畫面要掛在清單頁上，所以這裡只管選檔與講結果，不畫鈕。
+/// 鈕在文字稿頁右上（米 2026-12-16：「維持原樣右上三顆」），選檔畫面與結果掛在清單頁上，這裡不畫鈕。
 struct ImportAudioImporter: ViewModifier {
     @Binding var isPresented: Bool
     @Environment(TranscriptionQueue.self) private var queue

@@ -170,28 +170,23 @@ extension TranscriptListView {
                 .tint(Token.Colors.link)
             }
         }
-        // 2026-12-16：右上加了「錄音 ›」，匯入音檔收進這個選單，所以選單一直都在；篩選照舊有得篩才出現。
         ToolbarItem(placement: .topBarTrailing) {
             let tags = Transcript.tagsInUse(transcripts)
-            Menu {
-                Button("匯入音檔", systemImage: "square.and.arrow.down") {
-                    isImportingAudio = true
-                }
-                .disabled(isSelecting)
-                if !tags.isEmpty || selectedTag != nil {
-                    Picker("照標籤看", selection: $selectedTag) {
-                        Text("全部標籤").tag(String?.none)
-                        ForEach(tags, id: \.self) { Text("#" + $0).tag(String?.some($0)) }
+            if hasFilters {
+                Menu {
+                    if !tags.isEmpty || selectedTag != nil {
+                        Picker("照標籤看", selection: $selectedTag) {
+                            Text("全部標籤").tag(String?.none)
+                            ForEach(tags, id: \.self) { Text("#" + $0).tag(String?.some($0)) }
+                        }
                     }
-                }
-                if hasFilters {
                     publishPicker
+                } label: {
+                    Image(systemName: isFiltering ? "tag.fill" : "tag")
                 }
-            } label: {
-                Image(systemName: isFiltering ? "ellipsis.circle.fill" : "ellipsis.circle")
+                .accessibilityLabel("照標籤或發布狀態看")
+                .tint(Token.Colors.link)
             }
-            .accessibilityLabel("匯入音檔、照標籤或發布狀態看")
-            .tint(Token.Colors.link)
         }
     }
 
