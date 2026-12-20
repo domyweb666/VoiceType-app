@@ -8,7 +8,7 @@ enum MiSayAchievements {
         static let recordings = "recordings"
         static let spokenMinutes = "spokenMinutes"
         static let spokenCharacters = "spokenCharacters"
-        static let streakDays = "streakDays"
+        static let recordedDays = "recordedDays"
     }
 
     /// 所有成就頁的一區：同一個數字的放一起（2026-12-15 貼紙改版）。
@@ -21,14 +21,14 @@ enum MiSayAchievements {
         }
     }
 
-    static let all: [Achievement] = recordings + minutes + characters + streaks
+    static let all: [Achievement] = recordings + minutes + characters + days
 
     /// 四區的順序跟清單一樣。
     static let sections = [
         Section(title: "錄了幾段", metric: Metric.recordings),
         Section(title: "講了多久", metric: Metric.spokenMinutes),
         Section(title: "講了多少字", metric: Metric.spokenCharacters),
-        Section(title: "連續天數", metric: Metric.streakDays),
+        Section(title: "錄音的日子", metric: Metric.recordedDays),
     ]
 
     static func metrics(
@@ -42,11 +42,16 @@ enum MiSayAchievements {
             Metric.recordings: spoken.count,
             Metric.spokenMinutes: Int(seconds / 60),
             Metric.spokenCharacters: characters,
-            Metric.streakDays: AchievementStreak.longestRun(
-                of: spoken.map(\.createdAt),
+            Metric.recordedDays: AchievementDays.count(
+                of: spoken.flatMap(recordingDates),
                 calendar: calendar
             ),
         ]
+    }
+
+    /// 這篇是哪幾天錄的：補錄會併進原篇，那天也是有錄音的日子。
+    private static func recordingDates(of transcript: Transcript) -> [Date] {
+        [transcript.createdAt] + (transcript.mergedRecordings ?? []).map(\.mergedAt)
     }
 
     private static let recordings = [
@@ -96,10 +101,33 @@ enum MiSayAchievements {
         ),
     ]
 
-    private static let streaks = [
-        item("streak-3", "連三天", "連續 3 天都有錄", "flame", Metric.streakDays, 3),
-        item("streak-7", "一整週", "連續 7 天都有錄", "flame.fill", Metric.streakDays, 7),
-        item("streak-30", "一整個月", "連續 30 天都有錄", "calendar", Metric.streakDays, 30),
+    /// 2026-12-19 米定案：從連續改成累積。id 留著 streak 開頭：已經拿到的記在這個 id 上，
+    /// 貼紙圖也照它找，改了等於收回重來。
+    private static let days = [
+        item(
+            "streak-3",
+            "連三天",
+            "有錄音的日子加起來 3 天",
+            "flame",
+            Metric.recordedDays,
+            3
+        ),
+        item(
+            "streak-7",
+            "一整週",
+            "有錄音的日子加起來 7 天",
+            "flame.fill",
+            Metric.recordedDays,
+            7
+        ),
+        item(
+            "streak-30",
+            "一整個月",
+            "有錄音的日子加起來 30 天",
+            "calendar",
+            Metric.recordedDays,
+            30
+        ),
     ]
 
     // swiftlint:disable:next function_parameter_count

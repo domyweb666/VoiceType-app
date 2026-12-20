@@ -63,6 +63,7 @@ struct SettingsView: View {
             EraseAllDataSection()
             SettingsSupportSection()
             SettingsAboutSection()
+            UpdateNoticeTestSection(model: .misay, style: .misay)
         }
         .veggieStyle(.misay)
         .font(Token.Fonts.body)

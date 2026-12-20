@@ -119,7 +119,7 @@ final class AchievementBoardTests: XCTestCase {
         )
         let grouped = MiSayAchievements.sections.flatMap { board.items(metric: $0.metric) }
 
-        XCTAssertEqual(MiSayAchievements.sections.map(\.title), ["錄了幾段", "講了多久", "講了多少字", "連續天數"])
+        XCTAssertEqual(MiSayAchievements.sections.map(\.title), ["錄了幾段", "講了多久", "講了多少字", "錄音的日子"])
         XCTAssertEqual(grouped.map(\.id), MiSayAchievements.all.map(\.id))
         XCTAssertEqual(board.items(metric: MiSayAchievements.Metric.recordings).count, 4)
     }

@@ -125,22 +125,10 @@ struct AchievementLedger {
     }
 }
 
-/// 連續幾天：一天算一格，那天有東西就算。回傳最長的一段（以前連過的也算數，成就不收回）。
-enum AchievementStreak {
-    static func longestRun(of dates: [Date], calendar: Calendar = .current) -> Int {
-        let days = Set(dates.map { calendar.startOfDay(for: $0) }).sorted()
-        var longest = 0
-        var current = 0
-        var previous: Date?
-        for day in days {
-            if let previous, calendar.dateComponents([.day], from: previous, to: day).day == 1 {
-                current += 1
-            } else {
-                current = 1
-            }
-            longest = max(longest, current)
-            previous = day
-        }
-        return longest
+/// 加起來幾天：一天算一格，那天有東西就算，中間隔幾天都可以。
+/// 2026-12-19 米定案：不數連續天數，斷掉不會有損失。
+enum AchievementDays {
+    static func count(of dates: [Date], calendar: Calendar = .current) -> Int {
+        Set(dates.map { calendar.startOfDay(for: $0) }).count
     }
 }

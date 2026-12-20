@@ -64,7 +64,7 @@ final class AchievementTests: XCTestCase {
         XCTAssertEqual(ledger.unlockedDates(), [:])
     }
 
-    func test連續天數取最長的一段同一天算一次() throws {
+    func test錄音的日子加起來算_中間隔幾天都算_同一天算一次() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Taipei"))
         let start = try XCTUnwrap(calendar.date(from: DateComponents(
@@ -75,8 +75,8 @@ final class AchievementTests: XCTestCase {
         )))
         let days = [0, 0, 1, 2, 5, 6].map { start.addingTimeInterval(Double($0) * 86400) }
 
-        XCTAssertEqual(AchievementStreak.longestRun(of: days, calendar: calendar), 3)
-        XCTAssertEqual(AchievementStreak.longestRun(of: [], calendar: calendar), 0)
+        XCTAssertEqual(AchievementDays.count(of: days, calendar: calendar), 5)
+        XCTAssertEqual(AchievementDays.count(of: [], calendar: calendar), 0)
     }
 
     func test芋音只算講出來的篇() {
@@ -88,7 +88,19 @@ final class AchievementTests: XCTestCase {
         XCTAssertEqual(metrics[MiSayAchievements.Metric.recordings], 1)
         XCTAssertEqual(metrics[MiSayAchievements.Metric.spokenMinutes], 2)
         XCTAssertEqual(metrics[MiSayAchievements.Metric.spokenCharacters], 4)
-        XCTAssertEqual(metrics[MiSayAchievements.Metric.streakDays], 1)
+        XCTAssertEqual(metrics[MiSayAchievements.Metric.recordedDays], 1)
+    }
+
+    func test補錄那天也算有錄音的日子() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var spoken = Transcript(createdAt: start, durationSeconds: 10, rawText: "第一段")
+        spoken.mergedRecordings = [
+            MergedRecording(id: UUID(), mergedAt: start.addingTimeInterval(86400 * 3)),
+        ]
+
+        let metrics = MiSayAchievements.metrics(from: [spoken])
+
+        XCTAssertEqual(metrics[MiSayAchievements.Metric.recordedDays], 2)
     }
 
     func test芋音清單的身分不重複數字都有人算() {

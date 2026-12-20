@@ -10,6 +10,8 @@ struct MiSayApp: App {
     @State private var recorder = Recorder()
 
     init() {
+        // 排最前面：後面的程式會寫入資料，晚一步就分不出是不是全新安裝。
+        UpdateNoticeModel.misay.launch(hasUsedBefore: UpdateNoticeModel.hasUsedMiSayBefore)
         APIKeyStore(.claude).upgradeAccessibility()
         APIKeyStore(.openAI).upgradeAccessibility()
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared

@@ -31,6 +31,7 @@ struct RootView: View {
                 transcriptsLayer
             }
         }
+        .updateNotice(.misay, style: .misay, canPresent: canShowUpdateNotice)
         // S4-3：點了「文字稿好了」通知。冷啟動時 id 在畫面出來前就到了，onChange 看不到，要 onAppear 補。
         .onAppear { openFromNotification(NotificationRouter.shared.openTranscriptID) }
         // 2026-11-24：打開、回到前景時清一次過期的垃圾桶，再看要不要自動備份。
@@ -70,6 +71,13 @@ struct RootView: View {
                 RecordingLauncher.shared.forgetRequest()
             }
         }
+    }
+
+    /// 錄音優先：正在錄、錄音面板開著、有人剛要開錄都先不跳更新提示。看文字稿時也不打斷，回到錄音頁才跳。
+    private var canShowUpdateNotice: Bool {
+        let launcher = RecordingLauncher.shared
+        return !recorder.isRecording && !launcher.hasOpenPanel && launcher.request == nil
+            && !showsTranscripts
     }
 
     /// 錄音首頁與從它推進去的設定。
