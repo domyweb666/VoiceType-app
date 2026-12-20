@@ -94,3 +94,10 @@
 3. 做了哪些修正項目、跳過哪些和原因。
 4. 驗收清單每一項的結果。
 5. TestFlight build 號。
+
+## 另一包：改寫提示詞換新、加 SEO 文章（2026-12-20 加）
+
+多米 12-20 另外要了一份研究：口述稿怎麼改寫成各種媒介。成果放在 `docs/handoff/rewrite/`，跟上面的更新提示模組、遊戲化修正是分開的工作，不用一起做，等多米說要做再開工。
+
+- 先讀 `rewrite/wiring.md`：要改 `RewriteKind.swift` 的共同提示詞和五種格式，再加第六種「SEO 文章」。
+- 提示詞全文在 `rewrite/prompts/`，研究在 `rewrite/research.md`。
