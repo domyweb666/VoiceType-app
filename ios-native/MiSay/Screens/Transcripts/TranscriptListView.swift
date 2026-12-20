@@ -49,8 +49,8 @@ struct TranscriptListView: View {
     @State var showsTrash = false
     /// W6：只看這個標籤的篇；nil 是全部。
     @State var selectedTag: String?
-    /// W6：選取模式，點列是勾起來，不是打開。
-    @State var isSelecting = false
+    /// W6：選取模式，點列是勾起來，不是打開。外層也要知道：選取中不給左右滑換頁。
+    @Binding var isSelecting: Bool
     @State var selectedIDs: Set<UUID> = []
     @State var mergeFailed = false
     /// 2026-11-15：新文稿存不進去。
@@ -60,8 +60,13 @@ struct TranscriptListView: View {
     /// 2026-12-09：剛自動加進詞彙的詞，底下講一聲就收（`+Deletion` 的 `noteLearned`）。
     @State var learnedNote: String?
 
-    init(opening transcript: Transcript? = nil, onOpenHome: @escaping () -> Void = {}) {
+    init(
+        opening transcript: Transcript?,
+        isSelecting: Binding<Bool>,
+        onOpenHome: @escaping () -> Void
+    ) {
         openingTranscript = transcript
+        _isSelecting = isSelecting
         self.onOpenHome = onOpenHome
     }
 
@@ -79,9 +84,8 @@ struct TranscriptListView: View {
                             selectableRow(transcript, group: group.title)
                         } else {
                             openableRow(transcript, group: group.title)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    publishButton(transcript)
-                                }
+                                // 2026-12-21 左右滑讓給換頁，標成已發布改成長按。
+                                .contextMenu { publishButton(transcript) }
                         }
                     }
                     // 設計稿 A：列不放白卡，直接在底色上，左右貼齊大標題，中間一條細線。
@@ -115,17 +119,8 @@ struct TranscriptListView: View {
         // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // 2026-12-16 米：「維持原樣右上三顆」。這頁從左邊蓋上來，收回錄音頁的鈕放左上最前面。
-            ToolbarItem(placement: .topBarLeading) {
-                Button(action: onOpenHome) {
-                    HStack(spacing: Token.Space.xs) {
-                        Image(systemName: "chevron.left")
-                        Text("錄音")
-                    }
-                }
-                .accessibilityLabel("回錄音")
-                .tint(Token.Colors.link)
-            }
+            // 2026-12-16 米：「維持原樣右上三顆」。這頁在錄音頁左邊，回錄音頁的鈕放左上最前面。
+            ToolbarItem(placement: .topBarLeading) { HomeBackButton(action: onOpenHome) }
             ToolbarItem(placement: .topBarTrailing) { newDraftButton }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("匯入音檔", systemImage: "square.and.arrow.down") {

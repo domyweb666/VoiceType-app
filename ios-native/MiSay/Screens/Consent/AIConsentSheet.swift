@@ -16,7 +16,7 @@ struct AIConsentSheet: View {
     static let audioNote = "錄音在手機上轉成文字，檔案不會送給 Claude。"
     static let checkNote = "AI 會寫錯。稿子裡的事實、數字和人名，用之前自己查一次。"
     static let declineNote = "按「先不要」，錄音和轉文字照常能用，口語稿存好後錄音留 7 天。"
-        + "之後想改，到設定的「\(AIConsentSection.title)」。"
+        + "之後想用，按任何一個 AI 功能，會再問你一次。"
 
     var body: some View {
         ScrollView {

@@ -25,7 +25,7 @@ struct HomeView: View {
     let onOpenSettings: () -> Void
     /// 有人要開錄，面板要從首頁升起來，先切過來。
     let onShowHome: () -> Void
-    /// 頂上那兩顆鈕：推進文字稿清單、設定。
+    /// 頂上那兩顆鈕：換到文字稿、設定。
     let onOpenTranscripts: () -> Void
     let onOpenSettingsPage: () -> Void
 
@@ -66,10 +66,7 @@ struct HomeView: View {
         // 留著的請求，等開著的錄音面板（首頁的、文字稿頁的）收掉才開。
         .onChange(of: RecordingLauncher.shared.hasOpenPanel) { _, _ in takeRecordingRequest() }
         .task {
-            recoverThenReloadPending()
-            reloadKey()
-            queue.startPendingRun()
-            CorrectedWordsRunner.start()
+            refresh()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -81,9 +78,11 @@ struct HomeView: View {
             reloadKey()
             queue.returnedToForeground()
         }
+        // 2026-12-21 設定改成旁邊一頁，回來時這頁不會重新出現、上面的 .task 不會再跑：
+        // 剛貼好金鑰要接著整理、剛清除所有資料要重算待轉錄，都在這裡補。
         .onChange(of: isCurrentPage) { _, isShown in
             if isShown {
-                reloadKey()
+                refresh()
             }
         }
         .onChange(of: isRecordingShown) { _, shown in
@@ -99,6 +98,13 @@ struct HomeView: View {
                 reloadPending()
             }
         }
+    }
+
+    private func refresh() {
+        recoverThenReloadPending()
+        reloadKey()
+        queue.startPendingRun()
+        CorrectedWordsRunner.start()
     }
 
     /// 正在錄就不理：一次只錄一段。停在上一段的完成面板時先留著，不收掉使用者正在看的。

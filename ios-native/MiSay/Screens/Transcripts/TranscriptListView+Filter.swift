@@ -33,7 +33,7 @@ extension TranscriptListView {
         var emptyNote: String {
             switch self {
             case .draft: "每一篇都標成已發布了。"
-            case .published: "在清單上把一篇往左滑，就能標成已發布。"
+            case .published: "在清單上長按一篇，就能標成已發布。"
             }
         }
 

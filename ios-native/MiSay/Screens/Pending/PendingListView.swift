@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// 待轉錄清單（片 C6）：時間、長度，「刪掉這一個」要先過系統動作表確認（⚠️ 刪檔）。
-/// 右滑「整理這一個」只整理那一筆（S2-8，流程檔「可單獨重試」）。從首頁待轉錄列推入。
+/// 「整理這一個」只整理那一筆（S2-8，流程檔「可單獨重試」）。從首頁待轉錄列推入。
+/// 2026-12-21 米：左右滑拿掉，往右滑要能回錄音頁；兩件事都收進右邊的「⋯」，跟垃圾桶一樣。
 /// 2026-11-07 統一風格：正在整理的那筆標「整理中」、被拒那行圖示＋紅字、刪不掉用狀態條講。
 struct PendingListView: View {
     /// 刪掉一個之後通知首頁重算數字。
@@ -25,21 +26,10 @@ struct PendingListView: View {
                 ForEach(recordings) { recording in
                     row(recording)
                         .listRowBackground(Token.Colors.rowBackground)
-                        .swipeActions(edge: .leading) {
-                            Button("整理這一個") { processOne(recording) }
-                                .tint(Token.Colors.link)
-                        }
-                        .swipeActions {
-                            Button("刪除", role: .destructive) {
-                                recordingToDelete = recording
-                                isConfirmingDelete = true
-                            }
-                            .tint(Token.Colors.danger)
-                        }
                 }
             } footer: {
                 if !recordings.isEmpty {
-                    Text("這些錄音還沒變成文字，有網路、有金鑰時會自己開始整理。左滑可以刪掉一段，刪之前會再問一次。")
+                    Text("這些錄音還沒變成文字，有網路、有金鑰時會自己開始整理。按右邊的「⋯」可以先整理一段，或把它刪掉，刪之前會再問一次。")
                         .font(Token.Fonts.footnote)
                 }
             }
@@ -118,6 +108,25 @@ struct PendingListView: View {
     }
 
     private func row(_ recording: PendingRecordings.Recording) -> some View {
+        HStack(spacing: Token.Space.s) {
+            details(recording)
+            Menu {
+                Button("整理這一個", systemImage: "text.badge.checkmark") { processOne(recording) }
+                Button("刪除這個錄音…", systemImage: "trash", role: .destructive) {
+                    recordingToDelete = recording
+                    isConfirmingDelete = true
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .frame(minWidth: Token.Shape.minTap, minHeight: Token.Shape.minTap)
+                    .contentShape(Rectangle())
+            }
+            .tint(Token.Colors.link)
+            .accessibilityLabel("更多")
+        }
+    }
+
+    private func details(_ recording: PendingRecordings.Recording) -> some View {
         VStack(alignment: .leading, spacing: Token.Space.xs) {
             HStack(spacing: Token.Space.s) {
                 Text(recording.recordedAt.formatted(date: .abbreviated, time: .shortened))
@@ -164,7 +173,7 @@ struct PendingListView: View {
             Image(systemName: "exclamationmark.circle.fill")
                 .foregroundStyle(Token.Colors.danger)
                 .accessibilityHidden(true)
-            Text("OpenAI 沒收下這段，自動整理會跳過它。不要的話左滑刪掉。")
+            Text("OpenAI 沒收下這段，自動整理會跳過它。不要的話按「⋯」刪掉。")
                 .font(Token.Fonts.secondary)
                 .foregroundStyle(Token.Colors.danger)
         }

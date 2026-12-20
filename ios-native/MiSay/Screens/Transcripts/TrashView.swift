@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 文字稿清單 →「垃圾桶」（2026-11-24）：刪掉的篇放 30 天。每篇右邊一顆「⋯」，可以放回清單、立刻刪掉；
-/// 左右滑是同一件事的捷徑。立刻刪掉一定先問，那篇留著的錄音跟著刪。
+/// 文字稿清單 →「垃圾桶」（2026-11-24）：刪掉的篇放 30 天。每篇右邊一顆「⋯」，可以放回清單、立刻刪掉
+/// （2026-12-21 左右滑讓給換頁和回上一頁）。立刻刪掉一定先問，那篇留著的錄音跟著刪。
 struct TrashView: View {
     /// 放回或刪掉之後叫：清單要重讀。
     let onChange: () -> Void
@@ -115,14 +115,6 @@ struct TrashView: View {
             }
             .tint(Token.Colors.link)
             .accessibilityLabel("更多")
-        }
-        .swipeActions(edge: .leading, allowsFullSwipe: false) {
-            Button("放回清單") { restore(transcript) }
-        }
-        // 不標 destructive：系統會先把列收掉，可是還沒問過。
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button("立刻刪除") { confirmDelete(transcript) }
-                .tint(Token.Colors.danger)
         }
     }
 

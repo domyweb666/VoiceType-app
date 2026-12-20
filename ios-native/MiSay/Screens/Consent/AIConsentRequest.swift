@@ -40,7 +40,7 @@ extension View {
     }
 }
 
-/// 往下滑關掉是還沒決定：設定裡什麼都不記，這次不送。
+/// 往下滑關掉是還沒決定：什麼都不記，這次不送。
 private struct AIConsentPrompt: ViewModifier {
     @Binding var request: AIConsentRequest?
     /// 等這張收好才做：接下來可能要升起別張頁，兩張疊著會升不起來。
