@@ -34,10 +34,9 @@ extension Transcript {
         }
         var points = growth ?? []
         var date = now
-        if isEdit, let last = points.last, last.isEdit,
-           now.timeIntervalSince(last.date) < Self.versionIntervalSeconds
-        {
-            date = last.date
+        let lastEdit = points.last.flatMap { $0.isEdit ? $0.date : nil }
+        if isEdit, let lastEdit, now.timeIntervalSince(lastEdit) < Self.versionIntervalSeconds {
+            date = lastEdit
             points.removeLast()
         }
         points.append(GrowthPoint(date: date, characters: characters, isEdit: isEdit))
