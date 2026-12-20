@@ -32,7 +32,8 @@ extension TranscriptionQueue {
         let model = settings.polishModel
         switch await polishInChunks(source, model: model, style: style) {
         case let .success(draft):
-            return saveRepolished(draft, over: current, model: model, style: style)
+            let usedModel = ModelCatalog().usable(model)
+            return saveRepolished(draft, over: current, model: usedModel, style: style)
         case let .failure(failure):
             return .polishFailed(current, failure)
         }

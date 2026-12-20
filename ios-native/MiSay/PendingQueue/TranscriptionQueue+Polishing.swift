@@ -61,7 +61,8 @@ extension TranscriptionQueue {
             }
         }
         var polished = working
-        polished.applyPolish(PolishChunks.join(drafts), model: model, style: style)
+        let usedModel = ModelCatalog().usable(model)
+        polished.applyPolish(PolishChunks.join(drafts), model: usedModel, style: style)
         do {
             try saveKeepingUserFields(&polished)
         } catch {

@@ -16,13 +16,23 @@ struct Polisher {
     }
 
     /// 整理（錄完整理、錄音中邊錄邊整理、再整理）用的模型。設定裡的 `polishModel` 就是這個。
-    /// 2026-12-20 米兩篇盲測都選 Sonnet 5.5（原本 12-16 定 Haiku 5.5，會多寫沒講的話、改到意思）。
-    static let tidyModel = "claude-sonnet-5-5"
+    /// 2026-12-20 米兩篇盲測都選 Sonnet（原本 12-16 定 Haiku，會多寫沒講的話、改到意思）。
+    /// 同一天米：「不要綁具體模型，而是綁類別」：這三個都只定哪一系，版本由 `ModelCatalog` 挑最新的。
+    static var tidyModel: String {
+        ModelCatalog().current(.sonnet)
+    }
+
     /// 自動取標題用的模型：只要一行字，用便宜的就夠。2026-12-16 米：「取標題…換成Haiku 5.5」。
-    static let titleModel = "claude-haiku-5-5"
+    static var titleModel: String {
+        ModelCatalog().current(.haiku)
+    }
+
     /// 改寫成、看整篇、拆成幾篇、潤飾這段用的模型。
     /// 2026-12-16 米：「改寫、看整篇、拆篇、潤飾這段用 Sonnet 5.5」。
-    static let writingModel = "claude-sonnet-5-5"
+    static var writingModel: String {
+        ModelCatalog().current(.sonnet)
+    }
+
     /// 想多深。Haiku 5.5 預設 medium、Sonnet 5.5 預設 high，都太慢：low 第一個字來得快，整理與改寫也夠用。
     static let effort = "low"
     /// 一次回答最多幾個 token（含思考）。不串流的請求不拉太高，長稿本來就分塊送（`PolishChunks`）。
@@ -52,13 +62,16 @@ struct Polisher {
 
     private let client: ClaudeClient
     private let retryBaseDelaySeconds: Double
+    private let catalog: ModelCatalog
 
     init(
         client: ClaudeClient = ClaudeClient(),
-        retryBaseDelaySeconds: Double = Polisher.retryBaseDelaySeconds
+        retryBaseDelaySeconds: Double = Polisher.retryBaseDelaySeconds,
+        catalog: ModelCatalog = ModelCatalog()
     ) {
         self.client = client
         self.retryBaseDelaySeconds = retryBaseDelaySeconds
+        self.catalog = catalog
     }
 
     /// 自訂詞彙（F2）接在 system 提示詞後面，口語稿永遠只在 user 那一則。
@@ -151,13 +164,18 @@ struct Polisher {
         let content = try await complete(
             system: Self.systemContent(prompt: AutoTitle.prompt, vocabulary: vocabulary),
             user: RewriteKind.userContent(text: opening),
-            model: Self.titleModel,
+            model: catalog.current(.haiku),
             responseFormat: AutoTitle.responseFormat
         )
         return try AutoTitle.parse(content)
     }
+}
 
-    /// 潤飾、改寫、看整篇、拆篇、取標題共用：送一次 Messages API，可重試的錯誤重試，回來的當純文字。
+// MARK: - 送出與收回
+
+extension Polisher {
+    /// 潤飾、改寫、看整篇、拆篇、取標題共用。模型退役了、或新版不收這種請求，就換同一系的另一版再送，
+    /// 換了真的成功才記下來（`ModelCatalog`）。
     private func complete(
         system: String,
         user: String,
@@ -165,10 +183,44 @@ struct Polisher {
         responseFormat: ChatResponseFormat? = nil,
         timeoutSeconds: TimeInterval = OpenAIClient.requestTimeoutSeconds
     ) async throws -> String {
-        let resolvedModel = Self.supportedModel(model)
-        let usesFallbacks = Self.usesFallbacks(resolvedModel)
+        func send(to chosen: String) async throws -> String {
+            try await requestDraft(
+                system: system,
+                user: user,
+                model: chosen,
+                responseFormat: responseFormat,
+                timeoutSeconds: timeoutSeconds
+            )
+        }
+        let first = catalog.usable(Self.supportedModel(model))
+        do {
+            return try await send(to: first)
+        } catch let failure as OpenAIClient.Failure {
+            let others = await catalog.replacements(for: first, after: failure, client: client)
+            for other in others {
+                do {
+                    let draft = try await send(to: other)
+                    catalog.replace(first, with: other)
+                    return draft
+                } catch OpenAIClient.Failure.rejected {
+                    DiagnosticLog.shared.record("\(first) 被拒，換 \(other) 也被拒")
+                }
+            }
+            throw failure
+        }
+    }
+
+    /// 送一次 Messages API，可重試的錯誤重試，回來的當純文字。
+    private func requestDraft(
+        system: String,
+        user: String,
+        model: String,
+        responseFormat: ChatResponseFormat?,
+        timeoutSeconds: TimeInterval
+    ) async throws -> String {
+        let usesFallbacks = Self.usesFallbacks(model)
         let request = MessagesRequest(
-            model: resolvedModel,
+            model: model,
             maxTokens: Self.maxTokens,
             system: system,
             messages: [MessagesTurn(role: "user", content: user)],

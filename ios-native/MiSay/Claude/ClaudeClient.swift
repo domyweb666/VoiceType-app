@@ -25,16 +25,22 @@ struct ClaudeClient {
 
     /// 問 Anthropic「這把金鑰能用嗎」：打不收費的 `GET /v1/models`，成功時正文有 `data` 陣列。
     func verifyAPIKey() async throws {
+        _ = try await listModels()
+    }
+
+    /// 現在有哪些模型，新的在前。一頁就拿完（官方一頁最多 1000 個）。
+    func listModels() async throws -> [ClaudeModel] {
         let data = try await send(
-            path: "/v1/models",
+            path: "/v1/models?limit=1000",
             method: "GET",
             body: nil,
             contentType: nil,
             timeoutSeconds: OpenAIClient.verifyTimeoutSeconds
         )
-        guard (try? JSONDecoder().decode(ModelList.self, from: data)) != nil else {
+        guard let list = try? JSONDecoder().decode(ModelList.self, from: data) else {
             throw Failure.malformedResponse
         }
+        return list.data
     }
 
     /// 帶金鑰送一個請求到 Anthropic，回成功時的正文；失敗一律拋 `Failure`。
@@ -103,12 +109,8 @@ struct ClaudeClient {
         }
     }
 
-    /// `GET /v1/models` 成功時的形狀。只用來驗證，不存、不畫。
+    /// `GET /v1/models` 成功時的形狀。
     private struct ModelList: Decodable {
-        let data: [ModelEntry]
-    }
-
-    private struct ModelEntry: Decodable {
-        let id: String
+        let data: [ClaudeModel]
     }
 }

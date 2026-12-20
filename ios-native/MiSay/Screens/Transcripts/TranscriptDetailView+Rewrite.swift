@@ -96,7 +96,7 @@ extension TranscriptDetailView {
             let rewrite = TranscriptRewrite(
                 kind: kind.rawValue,
                 text: text,
-                model: model,
+                model: ModelCatalog().usable(model),
                 instruction: instruction
             )
             let rewritten = try saveAsTranscript(rewrite)

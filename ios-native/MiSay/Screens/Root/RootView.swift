@@ -47,6 +47,7 @@ struct RootView: View {
             if phase == .active {
                 deleteExpiredTrash()
                 Task { await AutoBackup.shared.runIfDue() }
+                Task { await ModelCatalog().refreshIfDue() }
             }
         }
         .onChange(of: NotificationRouter.shared.openTranscriptID) { _, id in

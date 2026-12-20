@@ -108,7 +108,10 @@ final class AppSettings {
 
     /// 2026-11-24 起畫面上不給選，存過的值也不讀：存著別的模型的人沒地方換回來。
     /// 2026-12-20 起只管整理；取標題用 `Polisher.titleModel`，改寫那幾項用 `Polisher.writingModel`。
-    let polishModel = Polisher.tidyModel
+    /// 同一天起只定 Sonnet 這一系，版本跟著 `ModelCatalog` 走，所以每次現讀。
+    var polishModel: String {
+        Polisher.tidyModel
+    }
 
     // MARK: - 2026-11-08 自動詞彙（米選：詞彙直接加入）
 
