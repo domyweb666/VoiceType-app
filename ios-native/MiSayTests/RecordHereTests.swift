@@ -62,7 +62,11 @@ final class RecordHereTests: XCTestCase {
     func test等的時候離開那頁_改成直接接進存檔() throws {
         let queue = makeQueue(at: nil)
         let token = UUID()
-        let editor = TranscriptionQueue.OpenEditor(token: token, save: {}, takeIn: { _, _ in .busy })
+        let editor = TranscriptionQueue.OpenEditor(
+            token: token,
+            save: {},
+            takeIn: { _, _ in .busy }
+        )
         queue.openEditor(editor, for: target.id)
         XCTAssertEqual(queue.mergeIntoAppendTarget(added).id, added.id)
         queue.closeEditor(token: UUID(), for: target.id)
