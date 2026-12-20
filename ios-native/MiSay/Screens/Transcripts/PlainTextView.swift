@@ -28,7 +28,7 @@ struct PlainTextView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView()
+        let textView = ManuscriptTextView()
         textView.delegate = context.coordinator
         handle.textView = textView
         textView.backgroundColor = .clear
@@ -113,6 +113,7 @@ struct PlainTextView: UIViewRepresentable {
                 around: NSRange(location: 0, length: (text as NSString).length),
                 selection: nil
             )
+            (textView as? ManuscriptTextView)?.textChanged()
         }
 
         /// 游標那一行的記號露出來、上一行的藏回去。同一行就不動（打字時每個字都會叫到這裡）。
@@ -161,6 +162,7 @@ struct PlainTextView: UIViewRepresentable {
                 return
             }
             parent.text = textView.text
+            (textView as? ManuscriptTextView)?.textChanged()
             // 注音選字中不重算；選好字那一次會再進來。
             guard textView.markedTextRange == nil else {
                 return

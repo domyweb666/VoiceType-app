@@ -95,9 +95,12 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 「記住了「全聯、豆鍵」。」；沒有新詞回 nil。清單頁也講這一句（`TranscriptListView+Deletion`）。
+    /// 「芋音學會了：茄記（從你改的字學到）」；沒有新詞回 nil。清單頁也講這一句（`TranscriptListView+Deletion`）。
+    /// 2026-12-20 米：「開工」，依 12/20 交接：「記住了」看不出是誰記住、從哪裡來的。
     static func learnedNote(_ words: [String]) -> String? {
-        words.isEmpty ? nil : "記住了「" + words.joined(separator: "、") + "」。"
+        words.isEmpty
+            ? nil
+            : "芋音學會了：" + words.joined(separator: "、") + "（從你改的字學到）"
     }
 
     var isRetranscribing: Bool {
@@ -141,11 +144,12 @@ extension TranscriptDetailView {
         showsRecorder = true
     }
 
-    /// 面板收起來，那段還在整理或等網路：講一聲會回到哪裡。
+    /// 面板收起來，那段還在整理或等網路：講一聲會回到哪裡。已經接好的這時才看得到，現在播。
     private func recorderClosed() {
         if queue.hasUnfinishedAppend(to: transcript.id) {
             showNote(Self.pendingNote)
         }
+        playLandings()
     }
 
     /// 編輯框馬上交出最後的字（注音選到一半的先定下來），`draftEdit` 才是真的。
@@ -196,7 +200,7 @@ extension TranscriptDetailView {
         }
         transcript = merged
         draftEdit = merged.displayText
-        showNote(movedToEnd ? Self.movedToEndNote : Self.takenInNote)
+        land(added, from: before, to: merged.displayText, movedToEnd: movedToEnd)
         reveal(EditHistory.changeEnd(from: before, to: merged.displayText))
         return .taken(merged)
     }

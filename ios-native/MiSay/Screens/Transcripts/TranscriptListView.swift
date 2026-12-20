@@ -23,7 +23,7 @@ struct TranscriptListView: View {
 
     /// 「已刪除・復原」留多久（PRD：5 秒內可復原）。
     static let undoWindowSeconds: Double = 5
-    /// 「記住了…」停多久：詞要讀得完，比「已複製」的 2 秒長一點。
+    /// 「芋音學會了…」停多久：詞要讀得完，比「已複製」的 2 秒長一點。
     static let learnedNoteSeconds: Double = 4
 
     private let openingTranscript: Transcript?

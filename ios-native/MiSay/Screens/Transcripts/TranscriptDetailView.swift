@@ -36,6 +36,10 @@ struct TranscriptDetailView: View {
     @State var aiPanelChoice: TranscriptAIPanel.Choice?
     /// Y5：改寫好的那幾篇、要開哪一篇、逐篇複製那張頁。
     @State var derived = DerivedPages()
+    /// 2026-12-20：「這篇一路長大」那張頁（`+Growth`）。
+    @State var showsGrowth = false
+    /// 2026-12-20：補錄卡進去、這次的小結、字數目標、上次停在這裡（`+Manuscript`）。
+    @State var feel = ManuscriptFeel()
     /// 請 AI 看整篇那張頁，與這次打開問到的意見（離開這頁就不留）。
     @State var showsReview = false
     @State var review = ReviewSheet.Session()
@@ -113,7 +117,7 @@ struct TranscriptDetailView: View {
     }
 
     var body: some View {
-        withRepolish(withSplit(withRecording(page)))
+        withGrowth(withRepolish(withSplit(withRecording(withManuscript(page)))))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Token.Colors.rowBackground)
             .navigationTitle("")
@@ -170,6 +174,7 @@ private extension TranscriptDetailView {
     var page: some View {
         VStack(alignment: .leading, spacing: Token.Space.xs) {
             titleField
+            goalBar
             if transcript.draftText == nil {
                 unpolishedPage
             } else {
@@ -182,7 +187,9 @@ private extension TranscriptDetailView {
     @ViewBuilder
     var dateTitle: some View {
         if isTyping {
-            progressMenu
+            if !showsGoalBar {
+                progressMenu
+            }
         } else {
             Text(TranscriptListView.subtitle(for: transcript))
                 .font(Token.Fonts.footnote)
@@ -223,12 +230,9 @@ private extension TranscriptDetailView {
     /// 底下：有狀態就先講狀態（一次一件），不打字時再加動作列。
     var bottomLine: some View {
         VStack(spacing: .zero) {
-            if statusKind != .hidden {
-                TranscriptStatusStrip(kind: statusKind, onCancel: cancelPolish, onRetry: polishThis)
-                    .padding(.horizontal, Token.Space.screen)
-                    .padding(.bottom, Token.Space.s)
-            }
+            statusStrip
             if !isTyping {
+                rewriteCards
                 TranscriptActionBar(
                     hasText: !currentText.isEmpty,
                     canUseAI: aiPanel.hasEnabledItem,
@@ -240,18 +244,6 @@ private extension TranscriptDetailView {
                 )
             }
         }
-    }
-
-    var statusKind: TranscriptStatusStrip.Kind {
-        TranscriptStatusStrip.kind(
-            isPolishing: isPolishing,
-            polishFailed: polishFailed,
-            saveFailed: saveFailed,
-            titleSaveFailed: titleSaveFailed,
-            isEmpty: currentText.isEmpty && !transcript.isWritten && !transcript.isDerived,
-            showsCopied: showsCopied,
-            note: note,
-            possiblyMissing: transcript.possiblyMissingSegments ?? []
-        )
+        .stripSlides(on: statusKind)
     }
 }

@@ -6,6 +6,8 @@ extension TranscriptDetailView {
     struct DerivedPages {
         /// 從這篇改寫來的、拆出來的，新的在前。
         private(set) var transcripts: [Transcript] = []
+        /// 動作列上面那排改寫卡（2026-12-20），跟著 `transcripts` 一起換。拆出來的字是這篇的，不放。
+        private(set) var cards: [RewriteCard] = []
         /// 這頁上剛刪的：清單要等復原的時間過了才動存檔，那之前不能又列出來。
         private var deletedIDs: Set<UUID> = []
         /// 等改寫那張頁收好才開：邊收邊推頁，推的那一下可能不見。
@@ -29,11 +31,13 @@ extension TranscriptDetailView {
         mutating func refresh(sourceID: UUID, from stored: [Transcript]) {
             transcripts = Transcript.derived(of: sourceID, in: stored)
                 .filter { !deletedIDs.contains($0.id) }
+            cards = rewritten.map { RewriteCard($0) }
         }
 
         mutating func markDeleted(_ id: UUID) {
             deletedIDs.insert(id)
             transcripts.removeAll { $0.id == id }
+            cards.removeAll { $0.id == id }
         }
 
         func isDeleted(_ id: UUID) -> Bool {

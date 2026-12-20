@@ -28,6 +28,7 @@ extension Transcript {
 
     /// 流水手上是開始整理時的那份，存之前把人在這段時間改的換成存檔裡最新的。
     /// 存檔裡的文字稿要被換掉，先留一版。
+    /// `growth`、`extraPolishCount` 不換：手上這份是從存檔接著記的，換回去這次整理就沒記到。
     mutating func keepUserFields(from stored: Transcript) {
         var kept = stored
         if stored.draftText != draftText {
@@ -60,6 +61,11 @@ extension Transcript {
         let missing = (older.mergedRecordings ?? []).filter { !ownRecordings.contains($0) }
         let recordings = ownRecordings + missing
         newer.mergedRecordings = recordings.isEmpty ? nil : recordings
+        // 成長紀錄跟著正文那份走，兩份混在一起線會上下跳；那份沒記過才用另一份的。
+        if newer.growth == nil {
+            newer.growth = older.growth
+            newer.extraPolishCount = older.extraPolishCount
+        }
         return newer
     }
 }

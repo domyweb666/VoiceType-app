@@ -57,6 +57,12 @@ struct Transcript: Codable, Identifiable, Hashable {
     var mergedRecordings: [MergedRecording]?
     /// 丟進垃圾桶的時間（2026-11-24）。不在垃圾桶是 nil。
     var trashedAt: Date?
+    /// 這篇一路長到幾個字（2026-12-20，`Transcript+Growth`）。以前的篇沒有，第一次要記時用版本紀錄補。
+    var growth: [GrowthPoint]?
+    /// 第一次整理之後又整理過幾次（2026-12-20）：再整理、從錄音重轉。沒有是 nil。
+    var extraPolishCount: Int?
+    /// 上次改字改到哪（2026-12-20，打開時捲回那裡）。整篇換成新整理的就清掉；沒改過是 nil。
+    var lastEditPoint: InsertionPoint?
     var updatedAt: Date
 
     init(
@@ -96,14 +102,17 @@ struct Transcript: Codable, Identifiable, Hashable {
 
     /// 潤飾成功：文字稿與原稿一起換成這份，記下模型與潤飾方式。
     mutating func applyPolish(_ draft: String, model: String, style: PolishStyle) {
+        noteReplacedDraft()
         draftText = draft
         originalDraft = draft
         learnedDraft = draft
         polishModel = model
         polishStyle = style.rawValue
         polishedChunks = nil
+        lastEditPoint = nil
         polishedAt = Date()
         updatedAt = Date()
+        recordGrowth(isEdit: false)
     }
 
     /// 從錄音重新轉錄（S2-5）：換成新的口語稿，文字稿與跟它有關的欄位全部清掉，等重新潤飾。
@@ -112,6 +121,7 @@ struct Transcript: Codable, Identifiable, Hashable {
         possiblyMissing: [Int]?,
         timeline newTimeline: [TimelineSpan]? = nil
     ) {
+        noteReplacedDraft()
         rawText = text
         timeline = newTimeline
         possiblyMissingSegments = possiblyMissing
@@ -119,6 +129,7 @@ struct Transcript: Codable, Identifiable, Hashable {
         originalDraft = nil
         learnedDraft = nil
         polishedChunks = nil
+        lastEditPoint = nil
         polishModel = nil
         polishStyle = nil
         polishedAt = nil

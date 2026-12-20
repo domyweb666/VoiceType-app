@@ -21,6 +21,7 @@ extension TranscriptDetailView {
             sourceMenuItem
             writingMenuItems
                 .disabled(isLocked)
+            growthMenuItem
             // W6：標籤，清單可以照標籤篩。
             Button {
                 knownTags = Self.loadKnownTags()

@@ -1,0 +1,34 @@
+import SwiftUI
+
+/// 底下那一行狀態要講哪一件（2026-12-20 從主檔搬來：多了這次的小結，主檔快到 300 行）。
+/// 優先順序在 `TranscriptStatusStrip.kind`。
+extension TranscriptDetailView {
+    @ViewBuilder
+    var statusStrip: some View {
+        if statusKind != .hidden {
+            TranscriptStatusStrip(
+                kind: statusKind,
+                onCancel: cancelPolish,
+                onRetry: polishThis,
+                onOpenRecap: openRecapSource
+            )
+            .padding(.horizontal, Token.Space.screen)
+            .padding(.bottom, Token.Space.s)
+            .transition(.stripSlide)
+        }
+    }
+
+    var statusKind: TranscriptStatusStrip.Kind {
+        TranscriptStatusStrip.kind(
+            isPolishing: isPolishing,
+            polishFailed: polishFailed,
+            saveFailed: saveFailed,
+            titleSaveFailed: titleSaveFailed,
+            isEmpty: currentText.isEmpty && !transcript.isWritten && !transcript.isDerived,
+            showsCopied: showsCopied,
+            note: note,
+            recap: feel.recap,
+            possiblyMissing: transcript.possiblyMissingSegments ?? []
+        )
+    }
+}

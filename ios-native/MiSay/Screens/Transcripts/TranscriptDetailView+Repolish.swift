@@ -45,9 +45,10 @@ extension TranscriptDetailView {
     func applyRepolish(_ outcome: TranscriptionQueue.Outcome?) {
         switch outcome {
         case let .finished(updated):
+            let previous = draftEdit
             transcript = updated
             draftEdit = updated.draftText ?? draftEdit
-            showNote(Self.repolishedNote)
+            showRecap(from: previous, to: updated.draftText, after: Self.repolishedNote)
         case let .polishFailed(_, failure):
             repolishFailure = Self.rewriteFailureMessage(failure)
         case .draftNotSaved:

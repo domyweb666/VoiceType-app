@@ -14,6 +14,8 @@ struct TranscriptStatusStrip: View {
         case copied
         /// 一下就收的一句話（K2 存成 Markdown 的結果）。
         case note(String)
+        /// 這次整理改了多少，停三秒自己收（2026-12-20）。
+        case recap(PolishRecap)
         /// 轉錄時字數少得不對勁的段（從 1 數，S2-2）。
         case possiblyMissing([Int])
     }
@@ -21,8 +23,9 @@ struct TranscriptStatusStrip: View {
     let kind: Kind
     let onCancel: () -> Void
     let onRetry: () -> Void
+    let onOpenRecap: () -> Void
 
-    /// 一次只講一件事，照這個順序：正在整理 > 整理失敗 > 存不進去（正文、標題）> 沒有文字 > 剛複製。
+    /// 一次只講一件事，照這個順序：正在整理 > 整理失敗 > 存不進去（正文、標題）> 沒有文字 > 剛複製 > 一句話 > 這次的小結。
     static func kind(
         isPolishing: Bool,
         polishFailed: Bool,
@@ -31,6 +34,7 @@ struct TranscriptStatusStrip: View {
         isEmpty: Bool = false,
         showsCopied: Bool = false,
         note: String? = nil,
+        recap: PolishRecap? = nil,
         possiblyMissing: [Int] = []
     ) -> Kind {
         if isPolishing {
@@ -53,6 +57,9 @@ struct TranscriptStatusStrip: View {
         }
         if let note {
             return .note(note)
+        }
+        if let recap {
+            return .recap(recap)
         }
         return possiblyMissing.isEmpty ? .hidden : .possiblyMissing(possiblyMissing)
     }
@@ -85,8 +92,27 @@ struct TranscriptStatusStrip: View {
             StatusStrip(glyph: .done, message: "已複製")
         case let .note(message):
             StatusStrip(glyph: .done, message: message)
+        case let .recap(recap):
+            recapStrip(recap)
         case let .possiblyMissing(segments):
             StatusStrip(glyph: .note, message: Self.possiblyMissingMessage(segments))
+        }
+    }
+
+    /// 只停三秒，整條都按得到，不用瞄準右邊那幾個字。一個字都沒改就沒有東西好看，不給按。
+    @ViewBuilder
+    private func recapStrip(_ recap: PolishRecap) -> some View {
+        if recap.isUnchanged {
+            StatusStrip(glyph: .done, message: recap.text)
+        } else {
+            StatusStrip(
+                glyph: .done,
+                message: recap.text,
+                actionTitle: "看改了什麼",
+                action: onOpenRecap
+            )
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onOpenRecap)
         }
     }
 

@@ -69,7 +69,10 @@ extension TranscriptDetailView {
         if keepsVersion {
             updated.keepVersion()
         }
+        updated.startGrowth()
         updated.draftText = draftEdit
+        updated.lastEditPoint = editPoint
+        updated.recordGrowth(isEdit: true)
         updated.updatedAt = Date()
         try store.save(updated, openedInGeneration: openedEraseGeneration)
         transcript = updated
@@ -138,6 +141,7 @@ extension TranscriptDetailView {
         case let .finished(updated):
             transcript = updated
             draftEdit = updated.draftText ?? ""
+            recapPolish(of: updated)
         case let .polishFailed(updated, _), let .draftNotSaved(updated):
             // 整理的時候可能取了標題：流水手上那份是開始時的，換成存檔裡最新的。一時讀不到就不換。
             if let latest = try? queue.latest(of: updated) {

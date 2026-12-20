@@ -164,6 +164,9 @@ extension TranscriptionQueue {
         to target: inout Transcript,
         at insertion: InsertionPoint?
     ) -> Bool {
+        // 接之前的字數先補上，接好再記一點：看得到這一段讓它長了多少。
+        target.startGrowth()
+        defer { target.recordGrowth(isEdit: false) }
         target.adoptRecording(of: added)
         guard let insertion else {
             target.append(added)

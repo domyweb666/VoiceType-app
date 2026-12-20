@@ -32,6 +32,7 @@ struct SourceSheet: View {
         transcript: Transcript,
         recordingURL: URL?,
         queue: TranscriptionQueue,
+        opening: Mode? = nil,
         onRetranscribe: @escaping () -> Void
     ) {
         self.transcript = transcript
@@ -39,7 +40,15 @@ struct SourceSheet: View {
         self.queue = queue
         self.onRetranscribe = onRetranscribe
         let modes = Self.modes(for: transcript, hasRecording: recordingURL != nil)
-        _mode = State(initialValue: modes.first ?? .raw)
+        _mode = State(initialValue: Self.startMode(opening, in: modes))
+    }
+
+    /// 一打開先停在哪一段：指定的那種這篇沒有，就照舊停在第一種。
+    static func startMode(_ wanted: Mode?, in modes: [Mode]) -> Mode {
+        if let wanted, modes.contains(wanted) {
+            return wanted
+        }
+        return modes.first ?? .raw
     }
 
     /// 還沒整理的篇，口語稿就在正文那頁；自己打的新文稿沒有口語稿。錄音還留著或標過重點才有得聽。

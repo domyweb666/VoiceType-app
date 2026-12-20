@@ -185,7 +185,8 @@ extension TranscriptDetailView {
         }
     }
 
-    private var goalPicker: some View {
+    /// 標題下面那條（`GoalBar`）也用這一份，所以不加 private。
+    var goalPicker: some View {
         Picker("字數目標", selection: goalBinding) {
             Text("不設").tag(Int?.none)
             ForEach(Self.goalOptions, id: \.self) { goal in
