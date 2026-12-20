@@ -6,6 +6,7 @@ import XCTest
 final class ModelCatalogTests: XCTestCase {
     private let keyStore = TestKeyStore()
     private let suiteName = "ModelCatalogTests"
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
     private let goodReply = #"{"content":[{"type":"text","text":"好了"}],"stop_reason":"end_turn"}"#
 
     override func setUpWithError() throws {
@@ -44,44 +45,41 @@ final class ModelCatalogTests: XCTestCase {
             model("claude-haiku-5-5", line: "haiku"),
         ])
         let catalog = try makeCatalog()
-        await catalog.refreshIfDue(client: makeClient(), build: "1")
+        await catalog.refreshIfDue(client: makeClient(), now: start)
         XCTAssertEqual(catalog.current(.sonnet), "claude-sonnet-6")
         XCTAssertEqual(catalog.current(.haiku), "claude-haiku-5-5")
     }
 
-    func test一天只問一次_更新過App就重問() async throws {
+    func test三個月才問一次() async throws {
         FakeOpenAIServer.reply = list([model("claude-sonnet-6", line: "sonnet")])
         let catalog = try makeCatalog()
-        let start = Date(timeIntervalSince1970: 1_800_000_000)
-        await catalog.refreshIfDue(client: makeClient(), now: start, build: "1")
-        await catalog.refreshIfDue(
-            client: makeClient(),
-            now: start.addingTimeInterval(60),
-            build: "1"
-        )
+        await catalog.refreshIfDue(client: makeClient(), now: start)
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 1))
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 89))
         XCTAssertEqual(FakeOpenAIServer.requestCount, 1)
-
-        await catalog.refreshIfDue(
-            client: makeClient(),
-            now: start.addingTimeInterval(120),
-            build: "2"
-        )
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 90))
         XCTAssertEqual(FakeOpenAIServer.requestCount, 2)
+    }
 
-        let nextDay = start.addingTimeInterval(120 + ModelCatalog.refreshIntervalSeconds)
-        await catalog.refreshIfDue(client: makeClient(), now: nextDay, build: "2")
+    func test問不到清單照舊用手上那版_隔天才再問() async throws {
+        let catalog = try makeCatalog()
+        FakeOpenAIServer.reply = list([model("claude-sonnet-6", line: "sonnet")])
+        await catalog.refreshIfDue(client: makeClient(), now: start)
+        FakeOpenAIServer.reply = .http(status: 500, body: "")
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 90))
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 90))
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 2, "沒問到也不是每次打開都問")
+        XCTAssertEqual(catalog.current(.sonnet), "claude-sonnet-6")
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 91))
         XCTAssertEqual(FakeOpenAIServer.requestCount, 3)
     }
 
-    func test問不到清單照舊用手上那版_下次再問() async throws {
-        let catalog = try makeCatalog()
+    func test手機時間往回調過也會再問() async throws {
         FakeOpenAIServer.reply = list([model("claude-sonnet-6", line: "sonnet")])
-        await catalog.refreshIfDue(client: makeClient(), build: "1")
-        FakeOpenAIServer.reply = .http(status: 500, body: "")
-        await catalog.refreshIfDue(client: makeClient(), build: "2")
-        await catalog.refreshIfDue(client: makeClient(), build: "2")
-        XCTAssertEqual(catalog.current(.sonnet), "claude-sonnet-6")
-        XCTAssertEqual(FakeOpenAIServer.requestCount, 3, "沒問到不算問過")
+        let catalog = try makeCatalog()
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 30))
+        await catalog.refreshIfDue(client: makeClient(), now: start)
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 2)
     }
 
     func test那一版退役了就換最新的再送_之後記得() async throws {
@@ -104,14 +102,14 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertEqual(try sentModel(), "claude-sonnet-6")
     }
 
-    func test新版不收我們的請求就退回測過的那版_更新App前不再挑它() async throws {
+    func test新版不收我們的請求就退回測過的那版_下次問清單再給機會() async throws {
         let models = list([
             model("claude-sonnet-6", line: "sonnet"),
             model("claude-sonnet-5-5", line: "sonnet"),
         ])
         let catalog = try makeCatalog()
         FakeOpenAIServer.reply = models
-        await catalog.refreshIfDue(client: makeClient(), build: "1")
+        await catalog.refreshIfDue(client: makeClient(), now: start)
         FakeOpenAIServer.queuedReplies = [
             .http(status: 400, body: ""),
             models,
@@ -120,11 +118,10 @@ final class ModelCatalogTests: XCTestCase {
         _ = try await polish(with: catalog, model: catalog.current(.sonnet))
         XCTAssertEqual(try sentModel(), "claude-sonnet-5-5")
 
-        let tomorrow = Date.now.addingTimeInterval(ModelCatalog.refreshIntervalSeconds * 2)
-        await catalog.refreshIfDue(client: makeClient(), now: tomorrow, build: "1")
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 1))
         XCTAssertEqual(catalog.current(.sonnet), "claude-sonnet-5-5")
-        await catalog.refreshIfDue(client: makeClient(), now: tomorrow, build: "2")
-        XCTAssertEqual(catalog.current(.sonnet), "claude-sonnet-6", "新的 App 可能收得了")
+        await catalog.refreshIfDue(client: makeClient(), now: after(days: 90))
+        XCTAssertEqual(catalog.current(.sonnet), "claude-sonnet-6")
     }
 
     func test測過的那版說請求有問題就不換_照原本的錯講() async throws {
@@ -163,6 +160,10 @@ final class ModelCatalogTests: XCTestCase {
     }
 
     // MARK: - 小工具
+
+    private func after(days: Double) -> Date {
+        start.addingTimeInterval(days * 24 * 60 * 60)
+    }
 
     private func polish(with catalog: ModelCatalog, model: String) async throws -> String {
         let polisher = Polisher(
