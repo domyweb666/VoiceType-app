@@ -61,6 +61,8 @@ struct Transcript: Codable, Identifiable, Hashable {
     var growth: [GrowthPoint]?
     /// 第一次整理之後又整理過幾次（2026-12-20）：再整理、從錄音重轉。沒有是 nil。
     var extraPolishCount: Int?
+    /// 補錄之前就已經數不出錄了幾段（2026-12-20：好幾篇合併來的、很早以前補錄過的）。之後再補錄也不寫段數。
+    var recordingsUncountedAt: Date?
     /// 上次改字改到哪（2026-12-20，打開時捲回那裡）。整篇換成新整理的就清掉；沒改過是 nil。
     var lastEditPoint: InsertionPoint?
     var updatedAt: Date

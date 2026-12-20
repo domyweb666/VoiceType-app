@@ -22,6 +22,9 @@ struct RootView: View {
     @Environment(Recorder.self) private var recorder
     /// K7：從語音備忘錄分享進來之後要講的那句。
     @State private var importMessage: String?
+    @State private var isImporting = false
+    /// 首頁正換成錄音那一套。放這層是因為開錄那一刻錄音面板還沒報到，更新提示要先知道讓路。
+    @State private var isRecordingShown = false
 
     var body: some View {
         ZStack {
@@ -31,7 +34,12 @@ struct RootView: View {
                 transcriptsLayer
             }
         }
-        .updateNotice(.misay, style: .misay, canPresent: canShowUpdateNotice)
+        .updateNotice(
+            .misay,
+            style: .misay,
+            canPresent: canShowUpdateNotice,
+            isAtHome: path.isEmpty
+        )
         // S4-3：點了「文字稿好了」通知。冷啟動時 id 在畫面出來前就到了，onChange 看不到，要 onAppear 補。
         .onAppear { openFromNotification(NotificationRouter.shared.openTranscriptID) }
         // 2026-11-24：打開、回到前景時清一次過期的垃圾桶，再看要不要自動備份。
@@ -47,7 +55,11 @@ struct RootView: View {
         // K7：語音備忘錄、檔案 App 用「分享 → 米說」送進來的音檔。收進待轉錄，回到錄音頁看得到那一列。
         .onOpenURL { url in
             showHome()
-            Task { importMessage = await ImportAudioImporter.importAndStart(url, queue: queue) }
+            isImporting = true
+            Task {
+                importMessage = await ImportAudioImporter.importAndStart(url, queue: queue)
+                isImporting = false
+            }
         }
         .alert(
             importMessage ?? "",
@@ -74,10 +86,13 @@ struct RootView: View {
     }
 
     /// 錄音優先：正在錄、錄音面板開著、有人剛要開錄都先不跳更新提示。看文字稿時也不打斷，回到錄音頁才跳。
+    /// 分享音檔進來也讓路，不然匯入結果那句會被新功能頁擋住。
     private var canShowUpdateNotice: Bool {
         let launcher = RecordingLauncher.shared
-        return !recorder.isRecording && !launcher.hasOpenPanel && launcher.request == nil
-            && !showsTranscripts
+        let isRecordingBusy = recorder.isRecording || isRecordingShown
+            || launcher.hasOpenPanel || launcher.request != nil
+        let isImportBusy = isImporting || importMessage != nil
+        return !isRecordingBusy && !isImportBusy && !showsTranscripts
     }
 
     /// 錄音首頁與從它推進去的設定。
@@ -85,6 +100,7 @@ struct RootView: View {
         NavigationStack(path: $path) {
             HomeView(
                 isCurrentPage: path.isEmpty && !showsTranscripts,
+                isRecordingShown: $isRecordingShown,
                 onOpenTranscript: open,
                 onOpenSettings: openKeySettings,
                 onShowHome: showHome,

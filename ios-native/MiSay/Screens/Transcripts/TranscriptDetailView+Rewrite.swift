@@ -120,7 +120,7 @@ extension TranscriptDetailView {
         if showsRewrites {
             openRelated(rewritten)
         } else {
-            showNote("改寫好了：\(kind.title)，在底下「AI」裡。")
+            showNote("改寫好了：\(kind.title)，排在這篇底下。")
         }
     }
 

@@ -194,7 +194,8 @@ final class UpdateNoticeModel {
         let items = contents[config.currentVersion] ?? []
         whatsNew = WhatsNew(
             version: config.currentVersion,
-            items: items.isEmpty ? WhatsNewContent.sample : items
+            items: items.isEmpty ? WhatsNewContent.sample : items,
+            isSimulated: true
         )
     }
 

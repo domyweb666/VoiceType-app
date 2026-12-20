@@ -43,6 +43,15 @@ struct InsertionPoint: Codable, Hashable {
         return candidates.count == 1 ? candidates.first : nil
     }
 
+    /// 中間插進一段字之後，這個位置改記在哪。前後文還連在一起就照舊；被剛插進來的那段拆開了，
+    /// 就記在那段的後面，不然下次找不到。本來就找不到的不動。
+    func movedPast(insertionFrom old: String, to new: String) -> InsertionPoint {
+        guard resolvedOffset(in: new) == nil, resolvedOffset(in: old) != nil else {
+            return self
+        }
+        return InsertionPoint(offset: EditHistory.changeEnd(from: old, to: new), in: new)
+    }
+
     /// 把一段字插在這個位置，前後跟原本的字各隔一個空行（已經有換行就補到一個空行為止）。
     /// 回 nil 表示找不到位置。
     func inserting(_ block: String, into text: String) -> String? {

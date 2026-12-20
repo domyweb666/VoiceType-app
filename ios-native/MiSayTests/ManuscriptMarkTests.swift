@@ -97,6 +97,28 @@ final class ManuscriptMarkTests: XCTestCase {
         XCTAssertNil(transcript.lastEditPoint)
     }
 
+    @MainActor
+    func test在上次改字的地方補錄_下次打開回到補的那段後面() throws {
+        let text = "第一段寫到這裡，後面還有一些字。\n\n第二段。"
+        let added = Transcript(durationSeconds: 1, rawText: "補", draftText: "補進來的。")
+        for distance in [0, 3] {
+            var target = Transcript(durationSeconds: 1, rawText: "口語", draftText: text)
+            target.lastEditPoint = InsertionPoint(offset: 7, in: text)
+            let insertion = InsertionPoint(offset: 7 + distance, in: text)
+            XCTAssertFalse(TranscriptionQueue.append(added, to: &target, at: insertion))
+            let offset = try XCTUnwrap(target.lastEditPoint?.resolvedOffset(in: target.displayText))
+            let passed = String(target.displayText.prefix(offset))
+            XCTAssertTrue(passed.contains("補進來的。"), "停在補的那段後面")
+            XCTAssertFalse(passed.contains("還有一些字"))
+        }
+    }
+
+    func test補錄離上次改的地方很遠_位置照舊() {
+        let text = "開頭這裡改過。" + String(repeating: "字", count: 60) + "結尾"
+        let point = InsertionPoint(offset: 7, in: text)
+        XCTAssertEqual(point.movedPast(insertionFrom: text, to: text + "\n\n補的"), point)
+    }
+
     // MARK: 字數目標
 
     func test打字跨過目標才算_本來就到了不算() {

@@ -61,6 +61,7 @@ extension Transcript {
         let missing = (older.mergedRecordings ?? []).filter { !ownRecordings.contains($0) }
         let recordings = ownRecordings + missing
         newer.mergedRecordings = recordings.isEmpty ? nil : recordings
+        newer.recordingsUncountedAt = newer.recordingsUncountedAt ?? older.recordingsUncountedAt
         // 成長紀錄跟著正文那份走，兩份混在一起線會上下跳；那份沒記過才用另一份的。
         if newer.growth == nil {
             newer.growth = older.growth

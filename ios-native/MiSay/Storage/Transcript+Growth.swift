@@ -104,7 +104,14 @@ extension Transcript {
 
     /// 好幾篇合併出來的、2026-11-24 以前補錄過的：只知道接過，沒記接了幾段。
     private var hasUncountedRecordings: Bool {
-        combinedAt != nil && addedRecordingCount < 1
+        recordingsUncountedAt != nil || (combinedAt != nil && addedRecordingCount < 1)
+    }
+
+    /// 補錄接進來之前叫：接了之後就有一段數得到，看不出前面還有沒數到的。
+    mutating func noteUncountedRecordings(now: Date = Date()) {
+        if recordingsUncountedAt == nil, hasUncountedRecordings {
+            recordingsUncountedAt = now
+        }
     }
 
     /// 自己打的稿補錄之後也有長度，分不出開頭是不是錄的。整理過的一定是；

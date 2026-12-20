@@ -19,6 +19,8 @@ import SwiftUI
 struct HomeView: View {
     /// 現在停在首頁（沒推進文字稿、設定）。從設定頁返回時要重看金鑰在不在。
     let isCurrentPage: Bool
+    /// 這頁現在是錄音那一套（錄音中、整理中、完成…），不是待機的大鈕。
+    @Binding var isRecordingShown: Bool
     let onOpenTranscript: (Transcript) -> Void
     let onOpenSettings: () -> Void
     /// 有人要開錄，面板要從首頁升起來，先切過來。
@@ -31,8 +33,6 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(TranscriptionQueue.self) private var queue
     @Environment(Recorder.self) private var recorder
-    /// 這頁現在是錄音那一套（錄音中、整理中、完成…），不是待機的大鈕。
-    @State private var isRecordingShown = false
     @State private var pendingCount = 0
     @State private var hasAPIKey = true
 

@@ -1,7 +1,7 @@
 @testable import MiSay
 import XCTest
 
-/// 2026-12-20 每次整理的小結：刪了幾個字、補了幾個標點、改了幾處；還有它跟其他狀態的先後、點開停在哪。
+/// 2026-12-20 每次整理的小結：刪了幾個字、補了幾個標點、改了幾處；還有它跟其他狀態的先後、點開比哪兩份。
 final class PolishRecapTests: XCTestCase {
     func test純刪的算字_純加的標點算標點() {
         let recap = PolishRecap(PolishDiff(from: "呃我想說那個", to: "我想說那個。"))
@@ -41,10 +41,21 @@ final class PolishRecapTests: XCTestCase {
         XCTAssertEqual(kind(note: nil, recap: nil), .possiblyMissing([1]))
     }
 
-    func test點開直接停在AI改了什麼_沒有那一段就停在第一段() {
-        XCTAssertEqual(SourceSheet.startMode(.diff, in: [.raw, .diff, .audio]), .diff)
-        XCTAssertEqual(SourceSheet.startMode(.diff, in: [.audio]), .audio)
-        XCTAssertEqual(SourceSheet.startMode(nil, in: [.raw, .diff]), .raw)
+    func test整篇的小結拿AI剛整理好的那份比_沒整理與接著錄過的不講() {
+        var transcript = Transcript(durationSeconds: 1, rawText: "呃好")
+        XCTAssertNil(PolishRecap.polishedText(of: transcript))
+        transcript.applyPolish("好", model: "m", style: .keepVoice)
+        transcript.draftText = "好啊"
+        XCTAssertEqual(PolishRecap.polishedText(of: transcript), "好")
+        transcript.append(Transcript(durationSeconds: 1, rawText: "補", draftText: "補。"))
+        XCTAssertNil(PolishRecap.polishedText(of: transcript))
+    }
+
+    func test點開比的就是這一次那兩份() {
+        let shown = PolishRecapPair(old: "呃補的", new: "補的。").transcript
+        XCTAssertEqual(shown.rawText, "呃補的")
+        XCTAssertEqual(shown.originalDraft, "補的。")
+        XCTAssertNil(shown.combinedAt)
     }
 
     @MainActor

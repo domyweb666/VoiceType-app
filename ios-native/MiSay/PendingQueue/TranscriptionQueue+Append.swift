@@ -166,7 +166,13 @@ extension TranscriptionQueue {
     ) -> Bool {
         // 接之前的字數先補上，接好再記一點：看得到這一段讓它長了多少。
         target.startGrowth()
-        defer { target.recordGrowth(isEdit: false) }
+        target.noteUncountedRecordings()
+        let before = target.displayText
+        defer {
+            target.recordGrowth(isEdit: false)
+            target.lastEditPoint = target.lastEditPoint?
+                .movedPast(insertionFrom: before, to: target.displayText)
+        }
         target.adoptRecording(of: added)
         guard let insertion else {
             target.append(added)

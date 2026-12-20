@@ -6,6 +6,8 @@ struct UpdateNoticeHost: ViewModifier {
     let style: UpdateNoticeStyle
     /// App 說現在方不方便（例如正在錄音就不方便）。不方便時先收著，方便了才出現。
     let canPresent: Bool
+    /// 停在首頁。在別頁（設定、貼金鑰）先等，回首頁才出現；測試區按出來的不用等。
+    let isAtHome: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
@@ -38,15 +40,25 @@ struct UpdateNoticeHost: ViewModifier {
     }
 
     private var shownNotice: UpdateNoticeModel.Notice? {
-        canPresent ? model.visibleNotice : nil
+        guard canPresent, let notice = model.visibleNotice, isAtHome || notice.isSimulated else {
+            return nil
+        }
+        return notice
+    }
+
+    private var presentableWhatsNew: WhatsNew? {
+        guard canPresent, let whatsNew = model.whatsNew, isAtHome || whatsNew.isSimulated else {
+            return nil
+        }
+        return whatsNew
     }
 
     private var shownWhatsNew: Binding<WhatsNew?> {
         Binding(
-            get: { canPresent ? model.whatsNew : nil },
+            get: { presentableWhatsNew },
             set: { shown in
                 // 開錄把這頁收掉時還沒看完，留著等錄完；自己滑掉的才算看過。
-                if shown == nil, canPresent {
+                if shown == nil, presentableWhatsNew != nil {
                     model.dismissWhatsNew()
                 }
             }
@@ -76,8 +88,14 @@ extension View {
     func updateNotice(
         _ model: UpdateNoticeModel,
         style: UpdateNoticeStyle,
-        canPresent: Bool
+        canPresent: Bool,
+        isAtHome: Bool
     ) -> some View {
-        modifier(UpdateNoticeHost(model: model, style: style, canPresent: canPresent))
+        modifier(UpdateNoticeHost(
+            model: model,
+            style: style,
+            canPresent: canPresent,
+            isAtHome: isAtHome
+        ))
     }
 }

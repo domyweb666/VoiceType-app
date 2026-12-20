@@ -75,6 +75,10 @@ final class AddedMark {
             return false
         }
         range = moved
+        // 在小標那個空行上打字：注音選好之前不重排，先藏起來才不會蓋住正在選的字；重排時再放到新的空行。
+        if change.location == slot {
+            label.isHidden = true
+        }
         slot = ManuscriptMark.labelSlot(for: moved, in: text)
         return true
     }

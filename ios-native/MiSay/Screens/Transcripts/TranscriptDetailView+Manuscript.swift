@@ -12,7 +12,9 @@ extension TranscriptDetailView {
         var landedCount = 0
         var recap: PolishRecap?
         var recapTask: Task<Void, Never>?
-        var showsRecapSource = false
+        /// 現在這句小結是比哪兩份字算出來的；點了就搬到 `openedRecap`，那張頁打開。
+        var recapPair: PolishRecapPair?
+        var openedRecap: PolishRecapPair?
         /// 這次打開已經為哪個目標貼過芋頭：同一個目標只貼一次。
         var stampedGoal: Int?
         var stampCount = 0
@@ -35,7 +37,7 @@ extension TranscriptDetailView {
     func withManuscript(_ content: some View) -> some View {
         content
             .onChange(of: draftEdit) { old, new in watchGoal(from: old, to: new) }
-            .sheet(isPresented: $feel.showsRecapSource) { recapSourceSheet }
+            .sheet(item: $feel.openedRecap) { PolishRecapSheet(pair: $0) }
             .sensoryFeedbackIfEnabled(Token.Manuscript.landed, trigger: feel.landedCount)
             .sensoryFeedbackIfEnabled(Token.Manuscript.stamped, trigger: feel.stampCount)
     }
@@ -89,10 +91,10 @@ extension TranscriptDetailView {
 
     /// 整理、重新轉錄好了：口語稿跟 AI 剛整理好的那份比。接著錄過的篇順序對不上，不講。
     func recapPolish(of updated: Transcript) {
-        guard updated.combinedAt == nil else {
+        guard let polished = PolishRecap.polishedText(of: updated) else {
             return
         }
-        showRecap(from: updated.rawText, to: updated.originalDraft)
+        showRecap(from: updated.rawText, to: polished)
     }
 
     /// `note` 要先講完才輪到小結；算不出來（太長）就講 `fallback`。
@@ -115,7 +117,7 @@ extension TranscriptDetailView {
             guard !Task.isCancelled else {
                 return
             }
-            guard let recap else {
+            guard let new, let recap else {
                 if let fallback {
                     showNote(fallback)
                 }
@@ -124,15 +126,16 @@ extension TranscriptDetailView {
             if note != nil {
                 try? await Task.sleep(for: .seconds(Self.noteSeconds))
             }
-            await present(recap)
+            await present(recap, of: PolishRecapPair(old: old, new: new))
         }
     }
 
-    private func present(_ recap: PolishRecap) async {
+    private func present(_ recap: PolishRecap, of pair: PolishRecapPair) async {
         guard !Task.isCancelled else {
             return
         }
         feel.recap = recap
+        feel.recapPair = pair
         // 三秒就收，讀屏的人來不及摸到；排在「剛補的」那句後面講，不打斷。
         UIAccessibility.post(
             notification: .announcement,
@@ -151,19 +154,7 @@ extension TranscriptDetailView {
     func openRecapSource() {
         feel.recapTask?.cancel()
         feel.recap = nil
-        flushAutosave()
-        feel.showsRecapSource = true
-    }
-
-    /// 跟「⋯ → 錄音與原稿」同一張頁，只是直接停在「AI 改了什麼」。
-    private var recapSourceSheet: some View {
-        SourceSheet(
-            transcript: transcript,
-            recordingURL: RetainedRecordings().existingURL(for: transcript.id),
-            queue: queue,
-            opening: .diff,
-            onRetranscribe: retranscribe
-        )
+        feel.openedRecap = feel.recapPair
     }
 
     // MARK: 字數目標
@@ -205,14 +196,20 @@ extension TranscriptDetailView {
             }
             return
         }
-        let before = feel.countBeforeComposing ?? DictationStats.countCharacters(old)
-        if feel.countBeforeComposing != nil {
+        let counted = feel.countBeforeComposing
+        if counted != nil {
             feel.countBeforeComposing = nil
         }
-        let after = DictationStats.countCharacters(new)
-        guard isEditing, feel.stampedGoal != goal,
-              GoalProgress.crosses(from: before, to: after, goal: goal)
-        else {
+        // 貼過的、不是打字改的先走，長稿不用每個字都重數。
+        guard isEditing, feel.stampedGoal != goal else {
+            return
+        }
+        let before = counted ?? DictationStats.countCharacters(old)
+        guard GoalProgress.crosses(
+            from: before,
+            to: DictationStats.countCharacters(new),
+            goal: goal
+        ) else {
             return
         }
         feel.stampedGoal = goal

@@ -173,6 +173,20 @@ final class TranscriptGrowthTests: XCTestCase {
         XCTAssertEqual(GrowthSheet.rows(for: merged, changedPlaces: nil), [])
     }
 
+    func test合併過的稿再補錄_還是數不出幾段就不寫() throws {
+        var first = Transcript(createdAt: start, durationSeconds: 60, rawText: "口語")
+        first.applyPolish("第一段。", model: "m", style: .keepVoice)
+        var merged = try XCTUnwrap(Transcript.merged([first, added()]))
+        for _ in 0 ..< 2 {
+            XCTAssertFalse(TranscriptionQueue.append(added(), to: &merged, at: nil))
+            XCTAssertEqual(merged.recordingCount, 0)
+            XCTAssertEqual(merged.polishCount, 0)
+        }
+        let data = try JSONEncoder().encode(merged)
+        let loaded = try JSONDecoder().decode(Transcript.self, from: data)
+        XCTAssertEqual(loaded.recordingCount, 0, "存回去再讀還是不寫")
+    }
+
     func test同一篇兩份合起來_紀錄跟著最後改的那份_沒有才用另一份() {
         var older = draft("舊的")
         older.startGrowth()

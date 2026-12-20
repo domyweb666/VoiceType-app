@@ -53,6 +53,12 @@ struct PolishRecap: Equatable, Sendable {
         return "這次：" + parts.joined(separator: "、")
     }
 
+    /// 整篇的口語稿要跟哪一份比：AI 剛整理好、還沒被人改過的。沒整理成功的沒有；
+    /// 接著錄過的篇，口語稿跟文字稿的順序對不上，也不比。
+    static func polishedText(of transcript: Transcript) -> String? {
+        transcript.combinedAt == nil ? transcript.originalDraft : nil
+    }
+
     /// 長稿要比幾萬個字，放到背景算；太長手機比不動，回 nil。
     static func compare(from old: String, to new: String) async -> PolishRecap? {
         guard !PolishDiff.isTooLong(raw: old, polished: new) else {
