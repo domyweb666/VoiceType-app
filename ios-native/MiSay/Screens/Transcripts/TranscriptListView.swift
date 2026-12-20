@@ -150,8 +150,12 @@ struct TranscriptListView: View {
     }
 
     private func detail(of transcript: Transcript) -> some View {
-        // 返回時清單的 `.task` 會重讀，這裡不再多讀一次（性能檢查 H2）。
-        TranscriptDetailView(transcript: transcript, onDelete: softDelete)
+        // 返回時清單的 `.task` 比這頁存檔早，離開後要再補讀；只讀那一篇，不多讀一次全部（性能檢查 H2）。
+        TranscriptDetailView(
+            transcript: transcript,
+            onDelete: softDelete,
+            onLeave: refresh(afterLeaving:)
+        )
     }
 
     /// `.task` 每次回到這頁都會跑，所以要記住已經推過，不然從詳情返回又被推回去。

@@ -89,8 +89,8 @@ struct TranscriptDetailView: View {
     /// 刪除交給清單處理（它要顯示「已刪除・復原」）。
     let onDelete: (Transcript) -> Void
     /// 離開這頁、該存該丟的都做完之後叫一次。清單靠它重讀：它自己回到畫面時讀的那次比這裡早，
-    /// 空白新文稿還沒丟、最後幾個字還沒存（2026-11-16 模擬器上看到空白那篇留在清單）。
-    let onLeave: () -> Void
+    /// 空白新文稿還沒丟、最後幾個字還沒存（2026-11-16 模擬器上看到空白那篇留在清單）。給的是離開的那篇。
+    let onLeave: (UUID) -> Void
 
     /// 秒數照設計檔「草稿每次停止打字 1 秒就存」。
     static let autosaveDelaySeconds: Double = 1
@@ -107,7 +107,7 @@ struct TranscriptDetailView: View {
         transcript: Transcript,
         openedFrom: UUID? = nil,
         onDelete: @escaping (Transcript) -> Void,
-        onLeave: @escaping () -> Void = {}
+        onLeave: @escaping (UUID) -> Void = { _ in }
     ) {
         _transcript = State(initialValue: transcript)
         _draftEdit = State(initialValue: transcript.draftText ?? "")
@@ -162,7 +162,7 @@ struct TranscriptDetailView: View {
                 // 這次改對的詞加進自訂詞彙（開關關著就不跑）。
                 // 只看這一篇，不為了一篇把全部文字稿讀一次（性能檢查 H2）。
                 CorrectedWordsRunner.start(only: transcript.id)
-                onLeave()
+                onLeave(transcript.id)
             }
     }
 
