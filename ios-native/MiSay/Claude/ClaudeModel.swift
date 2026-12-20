@@ -37,7 +37,7 @@ struct ClaudeModel: Decodable {
     let id: String
     let line: String?
     let lifecycle: String?
-    let capabilities: Capabilities?
+    let capabilities: ClaudeModelCapabilities?
 
     var isActive: Bool {
         lifecycle == "active"
@@ -47,15 +47,16 @@ struct ClaudeModel: Decodable {
         capabilities?.effort?.low?.supported == true
             && capabilities?.structuredOutputs?.supported == true
     }
+}
 
-    struct Capabilities: Decodable {
-        let effort: Effort?
-        let structuredOutputs: Support?
+/// `ClaudeModel` 的 `capabilities`。拆出來是因為型別只准包一層（SwiftLint nesting）。
+struct ClaudeModelCapabilities: Decodable {
+    let effort: Effort?
+    let structuredOutputs: Support?
 
-        private enum CodingKeys: String, CodingKey {
-            case effort
-            case structuredOutputs = "structured_outputs"
-        }
+    private enum CodingKeys: String, CodingKey {
+        case effort
+        case structuredOutputs = "structured_outputs"
     }
 
     struct Effort: Decodable {
