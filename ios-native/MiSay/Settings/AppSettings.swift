@@ -26,6 +26,7 @@ final class AppSettings {
         static let transcriptionEngine = "transcriptionEngineV2"
         static let aiConsentGrantedAt = "aiConsentGrantedAt"
         static let aiConsentCoveredIDs = "aiConsentCoveredIDs"
+        static let aiConsentDeclinedAt = "aiConsentDeclinedAt"
     }
 
     /// 自動加入的詞最多留幾個。2026-11-25 起詞彙不佔轉錄提示詞的 200 字，從 20 放寬；
@@ -34,7 +35,7 @@ final class AppSettings {
 
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, now: Date = Date()) {
         self.defaults = defaults
         autoCopy = defaults.object(forKey: Key.autoCopy) as? Bool ?? false
         liveTranscriptionWiFiOnly = defaults.bool(forKey: Key.liveTranscriptionWiFiOnly)
@@ -63,6 +64,7 @@ final class AppSettings {
         aiConsent = AIConsent.stored(in: defaults)
         aiConsentGrantedAt = defaults.object(forKey: Key.aiConsentGrantedAt) as? Date
         aiConsentCoveredIDs = defaults.stringArray(forKey: Key.aiConsentCoveredIDs) ?? []
+        aiConsentDeclinedAt = AppSettings.storedDeclinedAt(in: defaults, now: now)
     }
 
     // MARK: - 2026-12-20 同意把文字送給 Claude
@@ -82,21 +84,31 @@ final class AppSettings {
         didSet { defaults.set(aiConsentCoveredIDs, forKey: Key.aiConsentCoveredIDs) }
     }
 
+    /// 最後一次按「先不要」或關掉開關的時間，不是不同意就是 nil。只有口語稿的錄音最早從這時起算 7 天
+    /// （`RetainedRecordings+Rules`）：剛按下去，以前的舊錄音不會馬上被刪。
+    private(set) var aiConsentDeclinedAt: Date? {
+        didSet { defaults.set(aiConsentDeclinedAt, forKey: Key.aiConsentDeclinedAt) }
+    }
+
     func grantAIConsent() {
         guard aiConsent != .granted else {
             return
         }
         aiConsentGrantedAt = Date()
         aiConsent = .granted
+        aiConsentDeclinedAt = nil
     }
 
-    func declineAIConsent() {
+    /// 時間先記再改狀態：中途被關掉，也不會變成不同意卻留著更早的時間。
+    func declineAIConsent(now: Date = Date()) {
+        aiConsentDeclinedAt = now
         withholdAIConsent(.declined)
     }
 
     /// 回到「還沒問」，清除所有資料時用。
     func resetAIConsent() {
         withholdAIConsent(.notAsked)
+        aiConsentDeclinedAt = nil
     }
 
     /// 先記下，之後的請求就送不出去；再取消正在路上的。
@@ -221,6 +233,21 @@ final class AppSettings {
             autoAddedVocabulary.removeAll { $0 == word }
             rejectedVocabulary.append(word)
         }
+    }
+}
+
+/// 2026-12-21 不同意的時間（`aiConsentDeclinedAt`）。
+private extension AppSettings {
+    /// build 60 按過「先不要」的人沒有時間紀錄：從這一版第一次看到時起算，馬上記下來，之後不再往後延。
+    static func storedDeclinedAt(in defaults: UserDefaults, now: Date) -> Date? {
+        guard AIConsent.stored(in: defaults) == .declined else {
+            return nil
+        }
+        if let stored = defaults.object(forKey: Key.aiConsentDeclinedAt) as? Date {
+            return stored
+        }
+        defaults.set(now, forKey: Key.aiConsentDeclinedAt)
+        return now
     }
 }
 

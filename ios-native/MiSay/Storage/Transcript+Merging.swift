@@ -1,6 +1,6 @@
 import Foundation
 
-/// 接著錄併進來的一段錄音：留存檔名是那一段的 id，從併入那時起再留 7 天（`RetainedRecordings`）。
+/// 接著錄併進來的一段錄音：留存檔名是那一段的 id。留多久跟著原篇（`RetainedRecordings+Rules`）。
 struct MergedRecording: Codable, Hashable {
     let id: UUID
     let mergedAt: Date

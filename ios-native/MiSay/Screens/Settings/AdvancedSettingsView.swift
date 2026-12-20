@@ -2,10 +2,14 @@ import SwiftUI
 
 /// 設定 →「進階」子頁：錄音、編輯框、診斷紀錄。2026-11-08 設定頁簡化時從第一層收進來，
 /// 平常不用碰的放這裡。2026-11-26 米（QC-0014）：說明都拿掉。
+/// 2026-12-21「錄音一直留著」補回一句：錄音會被清掉，要讓人知道。
 /// 2026-12-10 轉錄只剩 iPhone 內建，「轉錄」那個選項拿掉；語音模型第一次轉錄時自己下載。
 /// 2026-11-26 照蔬菜家族規格：備份與清除所有資料搬到設定頁第一層的「資料」區。
 struct AdvancedSettingsView: View {
     @Bindable private var settings = AppSettings.shared
+
+    static let keepsRecordingsNote = "整理好的稿，錄音最多留 7 天。"
+        + "「\(AIConsentSection.title)」關著時，只有口語稿的錄音也是 7 天後清，想留就打開這個。"
 
     var body: some View {
         Form {
@@ -23,6 +27,10 @@ struct AdvancedSettingsView: View {
 
             Section {
                 Toggle("錄音一直留著", isOn: $settings.keepsRecordingsForever)
+            } footer: {
+                Text(Self.keepsRecordingsNote)
+                    .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Colors.textSecondary)
             }
             .font(Token.Fonts.body)
             .listRowBackground(Token.Colors.rowBackground)

@@ -58,7 +58,12 @@ extension TranscriptionQueue {
         let loaded = try? store.loadAll()
         if let loaded {
             let keepsForever = settings.keepsRecordingsForever
-            retained.purge(loaded: loaded, excluding: inFlight, keepsForever: keepsForever)
+            retained.purge(
+                loaded: loaded,
+                excluding: inFlight,
+                keepsForever: keepsForever,
+                declinedAt: settings.aiConsentDeclinedAt
+            )
             if keepsForever {
                 await compressKeptRecordings(of: loaded.transcripts)
             }
