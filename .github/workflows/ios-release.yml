@@ -25,7 +25,7 @@ env:
   APP_PROFILE_NAME: "MiSay App Store"
   WIDGET_PROFILE_NAME: "MiSay Widgets App Store"
   # 分支推送送 TestFlight 時用的版本號（tag 推送仍以 tag 為準）
-  BRANCH_MARKETING_VERSION: "0.3.1"
+  BRANCH_MARKETING_VERSION: "0.3.2"
 
 jobs:
   release:
