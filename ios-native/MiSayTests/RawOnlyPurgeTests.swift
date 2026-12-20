@@ -208,8 +208,10 @@ private extension RawOnlyPurgeTests {
         var stored = transcript
         if !added.isEmpty {
             stored.mergedRecordings = added.map {
-                MergedRecording(id: $0.id, mergedAt: daysAgo($0.daysAgo))
+                MergedRecording(id: $0.id, mergedAt: daysAgo($0.daysAgo), characters: 3)
             }
+            stored.ownRecordingCharacters = 3
+            stored.combinedAt = stored.updatedAt
         }
         try store.save(stored)
         for id in [stored.id] + added.map(\.id) {

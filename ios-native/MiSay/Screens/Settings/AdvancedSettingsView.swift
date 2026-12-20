@@ -9,7 +9,8 @@ struct AdvancedSettingsView: View {
     @Bindable private var settings = AppSettings.shared
 
     static let keepsRecordingsNote = "整理好的稿，錄音最多留 7 天。"
-        + "「\(AIConsentSection.title)」關著時，只有口語稿的錄音也是 7 天後清，想留就打開這個。"
+        + "按過「先不要」或關掉「\(AIConsentSection.title)」之後，"
+        + "只有口語稿的錄音也是 7 天後清，想留就打開這個。"
 
     var body: some View {
         Form {

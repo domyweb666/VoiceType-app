@@ -4,20 +4,36 @@ import Foundation
 struct MergedRecording: Codable, Hashable {
     let id: UUID
     let mergedAt: Date
+    /// 併入那時這段錄音轉出幾個字（2026-12-21）：0 是一個字都沒轉出來，錄音不准清。以前併的是 nil。
+    var characters: Int?
 }
 
 /// 2026-11-24：同一篇被兩邊改到時怎麼合，都是純判斷。
 extension Transcript {
     /// 接著錄接回來之前叫：獨立那一篇會刪掉，它的錄音和漏字提示改記在這篇上。
     /// 口語稿一律接在最後面，所以段號接在這篇後面數。
+    /// 接完口語稿就分不出哪段是空的，所以兩邊各轉出幾個字要在接之前記。
     mutating func adoptRecording(of added: Transcript, now: Date = Date()) {
-        let own = MergedRecording(id: added.id, mergedAt: now)
+        ownRecordingCharacters = transcribedCharacters
+        let own = MergedRecording(
+            id: added.id,
+            mergedAt: now,
+            characters: added.transcribedCharacters
+        )
         mergedRecordings = (mergedRecordings ?? []) + (added.mergedRecordings ?? []) + [own]
         let offset = segmentCount
         let missing = (added.possiblyMissingSegments ?? []).map { $0 + offset }
         if !missing.isEmpty {
             possiblyMissingSegments = (possiblyMissingSegments ?? []) + missing
         }
+    }
+
+    /// 這篇自己那段錄音（不含補錄的）轉出幾個字，空白不算。這一版以前就補錄過的看不出來，是 nil。
+    var transcribedCharacters: Int? {
+        guard combinedAt == nil else {
+            return ownRecordingCharacters
+        }
+        return rawText.trimmingCharacters(in: .whitespacesAndNewlines).count
     }
 
     /// 這篇只有口語稿時，補錄那段的文字稿不接。人改過的字口語稿裡沒有，留一版，不會不見。
@@ -61,6 +77,7 @@ extension Transcript {
         publishedAt = stored.publishedAt
         rewrites = stored.rewrites
         mergedRecordings = stored.mergedRecordings
+        ownRecordingCharacters = stored.ownRecordingCharacters
         recordingsUncountedAt = stored.recordingsUncountedAt
         trashedAt = stored.trashedAt
         versions = kept.versions
@@ -83,6 +100,7 @@ extension Transcript {
         let missing = (older.mergedRecordings ?? []).filter { !ownRecordings.contains($0) }
         let recordings = ownRecordings + missing
         newer.mergedRecordings = recordings.isEmpty ? nil : recordings
+        newer.ownRecordingCharacters = newer.ownRecordingCharacters ?? older.ownRecordingCharacters
         newer.recordingsUncountedAt = newer.recordingsUncountedAt ?? older.recordingsUncountedAt
         // 成長紀錄跟著正文那份走，兩份混在一起線會上下跳；那份沒記過才用另一份的。
         if newer.growth == nil {

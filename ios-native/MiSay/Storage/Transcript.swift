@@ -55,6 +55,9 @@ struct Transcript: Codable, Identifiable, Hashable {
     var sourceInstruction: String?
     /// 接著錄併進來的錄音（2026-11-24）：那幾個留存檔歸這篇管。沒併過是 nil。
     var mergedRecordings: [MergedRecording]?
+    /// 第一次補錄之前，這篇自己那段錄音轉出幾個字（2026-12-21，`Transcript+Merging`）。
+    /// 沒補錄過的看 `rawText`，這欄是 nil；這一版以前補錄的也是 nil，等於不知道。
+    var ownRecordingCharacters: Int?
     /// 丟進垃圾桶的時間（2026-11-24）。不在垃圾桶是 nil。
     var trashedAt: Date?
     /// 這篇一路長到幾個字（2026-12-20，`Transcript+Growth`）。以前的篇沒有，第一次要記時用版本紀錄補。
