@@ -34,6 +34,8 @@ final class TranscriptionQueue {
         case recordingUnreadable
         /// 進度檔在但一時讀不到：錄音、轉好的段都還在，這一筆先跳過，下一輪再試。
         case progressUnreadable
+        /// 從錄音重新轉錄：這篇已經接過補錄，留存的錄音只有第一段，不重轉。沒送出去、稿子沒動。
+        case alreadyCombined
         /// 口語稿存好了但錄音檔搬不進留存區（S2-5 起不刪、改搬）：下一輪會從進度檔接回同一篇再存一次、
         /// 再潤飾一次（潤飾會再扣款）。名字沿用舊的，畫面已經接這個結局。
         case recordingNotDeleted(Transcript)
@@ -75,7 +77,7 @@ final class TranscriptionQueue {
     var appendTargetsByTranscript: [UUID: AppendTarget] = [:]
     /// 已經接回原篇的那幾段（那段的 id → 原篇）：手上還拿著舊的那段時，不准再整理一次又存出來。
     var mergedAppends: [UUID: UUID] = [:]
-    /// 自己跳出來問過同意的篇（`takeConsentOffer`）。
+    /// 自己跳出來問過同意的篇：那張頁真的升起來才記（`canOfferConsent`）。
     @ObservationIgnored var offeredConsent: Set<UUID> = []
     /// 打字時在游標處接著錄，等的時候那附近被改掉、只好接在最後面的篇；詳情頁打開時講一聲就拿掉。
     var insertionsMovedToEnd: Set<UUID> = []

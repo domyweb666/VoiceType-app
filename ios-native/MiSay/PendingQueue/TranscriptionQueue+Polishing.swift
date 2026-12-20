@@ -93,11 +93,29 @@ extension TranscriptionQueue {
     func finishPolished(_ polished: Transcript) async -> Outcome {
         settings.uncoverAIConsent(polished.id)
         let finished = mergeIntoAppendTarget(polished)
+        guard finished.id == polished.id || finished.draftText != nil else {
+            return await polishWhole(finished)
+        }
         postReadyNotice(for: finished, isPolished: true)
         guard finished.id == polished.id, !isWaitingToAppend(polished.id) else {
             return .finished(finished)
         }
         return await .finished(addingAutoTitle(to: finished))
+    }
+
+    /// 補錄接回還沒有文字稿的原篇，只接了口語稿：整篇走「整理這篇」那條路，沒成功就停在口語稿。
+    /// 原篇可能正開著：先鎖起來（跟重新轉錄共用同一份名單），做完那頁會換成新的。
+    private func polishWhole(_ target: Transcript) async -> Outcome {
+        guard !Task.isCancelled else {
+            return .finished(target)
+        }
+        retranscribing.insert(target.id)
+        defer {
+            retranscribing.remove(target.id)
+            // 鎖著的時候又補錄的那段接不進來，現在接。
+            mergeWaiting(into: target.id)
+        }
+        return await retryPolish(target) ?? .finished(target)
     }
 
     /// 2026-12-15 米：「你看了我的文稿後自己判斷標題該寫什麼，就幫我填寫上去」（`AutoTitle`）。

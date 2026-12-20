@@ -162,6 +162,8 @@ final class TranscriptGrowthTests: XCTestCase {
         XCTAssertFalse(TranscriptionQueue.append(added(), to: &unpolished, at: nil))
         XCTAssertEqual(unpolished.recordingCount, 2)
         XCTAssertEqual(unpolished.growth?.map(\.characters), [3, 6])
+        XCTAssertNil(unpolished.draftText, "原篇還沒整理，接了整理好的補錄也不算整理過")
+        XCTAssertEqual(unpolished.rawText, "沒整理\n\n口語補")
     }
 
     func test合併出來的是新的一篇_數不出幾段就不寫() throws {

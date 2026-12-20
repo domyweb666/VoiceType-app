@@ -91,7 +91,7 @@ extension TranscriptDetailView {
                     .lineSpacing(Token.Space.lineSpacing)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if !isPolishing {
+                if !isLocked {
                     Button("整理這篇", action: polishThis)
                         .buttonStyle(TextButtonStyle())
                 }

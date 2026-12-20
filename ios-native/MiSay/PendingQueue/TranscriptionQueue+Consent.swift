@@ -4,14 +4,7 @@ import Foundation
 extension TranscriptionQueue {
     /// 畫面自己跳出來問之前叫，回 true 才問。還沒問過的人、同一篇、這次打開 App 只問一次；
     /// 說過「先不要」的不再跳。使用者自己按 AI 功能的不走這裡，每次都問。
-    func takeConsentOffer(for id: UUID) -> Bool {
-        guard canOfferConsent(for: id) else {
-            return false
-        }
-        return offeredConsent.insert(id).inserted
-    }
-
-    /// 只看該不該問，不記。詳情頁要等推頁的動畫跑完才升得起來，真的升起了才記進 `offeredConsent`。
+    /// 只看該不該問，不記：那張頁可能升不起來，真的升起了才由畫面記進 `offeredConsent`（`onShow`）。
     func canOfferConsent(for id: UUID) -> Bool {
         AIConsent.stored() == .notAsked && AIConsentRequest.isNeeded
             && !offeredConsent.contains(id)

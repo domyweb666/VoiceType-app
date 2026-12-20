@@ -73,7 +73,8 @@ final class AIConsentFollowUpTests: XCTestCase {
         let added = try saved(Transcript(durationSeconds: 30, rawText: "補錄口語。"))
         let queue = try makeQueue()
         queue.appendTargetsByTranscript[added.id] = .init(transcriptID: target.id, insertion: nil)
-        XCTAssertTrue(queue.takeConsentOffer(for: added.id))
+        XCTAssertTrue(queue.canOfferConsent(for: added.id))
+        queue.offeredConsent.insert(added.id)
         var closed = 0
         let panel = RecordingResultView(
             queue: queue,
@@ -208,7 +209,7 @@ final class AIConsentFollowUpTests: XCTestCase {
             return XCTFail("應該留口語稿，拿到 \(String(describing: outcome))")
         }
         savedIDs.append(kept.id)
-        XCTAssertFalse(queue.takeConsentOffer(for: kept.id))
+        XCTAssertFalse(queue.canOfferConsent(for: kept.id))
         XCTAssertEqual(try store.load(id: kept.id)?.rawText, "補錄口語。")
         XCTAssertEqual(FakeOpenAIServer.lastRequest?.url?.host(), "api.openai.com")
     }
@@ -216,9 +217,10 @@ final class AIConsentFollowUpTests: XCTestCase {
     func test還沒問_同一篇只自動問一次_別篇照問() throws {
         let queue = try makeQueue()
         let first = UUID()
-        XCTAssertTrue(queue.takeConsentOffer(for: first))
-        XCTAssertFalse(queue.takeConsentOffer(for: first))
-        XCTAssertTrue(queue.takeConsentOffer(for: UUID()))
+        XCTAssertTrue(queue.canOfferConsent(for: first))
+        queue.offeredConsent.insert(first)
+        XCTAssertFalse(queue.canOfferConsent(for: first))
+        XCTAssertTrue(queue.canOfferConsent(for: UUID()))
     }
 }
 

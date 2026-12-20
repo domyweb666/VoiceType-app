@@ -105,13 +105,14 @@ struct PendingListView: View {
 
     /// 字已經轉好存好了，只差整理。還沒問過才問；說過「先不要」的照常留口語稿。
     private func askToPolish(_ transcript: Transcript) {
-        guard isShown, queue.takeConsentOffer(for: transcript.id) else {
+        guard isShown, queue.canOfferConsent(for: transcript.id) else {
             _ = queue.mergeIntoAppendTarget(transcript)
             return
         }
         consentRequest = AIConsentRequest(
             transcriptID: transcript.id,
             onRefuse: { _ = queue.mergeIntoAppendTarget(transcript) },
+            onShow: { queue.offeredConsent.insert(transcript.id) },
             onAgree: { Task { _ = await queue.polishOnRequest(transcript) } }
         )
     }

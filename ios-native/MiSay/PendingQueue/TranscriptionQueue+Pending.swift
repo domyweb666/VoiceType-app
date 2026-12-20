@@ -78,7 +78,8 @@ extension TranscriptionQueue {
             case let .awaitingConsent(kept):
                 // 自動續轉沒有畫面可以問：補錄的那段先用口語稿接回原篇。
                 _ = mergeIntoAppendTarget(kept)
-            case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, nil:
+            case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, .alreadyCombined,
+                 nil:
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)

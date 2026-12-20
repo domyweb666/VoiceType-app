@@ -140,18 +140,20 @@ struct Transcript: Codable, Identifiable, Hashable {
 
     /// K3 接著錄：另一篇接在這篇後面，中間空一行。這篇原本的字一個都不動。
     /// 原稿與學過的那份也一起接，之後比對「改了哪裡」才不會把接上去的那段當成修改。
-    /// 兩邊都還沒有文字稿就只接口語稿：寫進文字稿會被當成整理過，之後不給整理，錄音 7 天後也會被清掉。
+    /// 這篇還沒有文字稿就只接口語稿，補錄那段整理好了也一樣：寫進文字稿會被當成整理過，
+    /// 之後不給整理，錄音 7 天後也會被清掉。接完由流水整篇整理（`finishPolished`）。
     mutating func append(_ other: Transcript) {
-        let ownDraft = draftText ?? rawText
-        let ownOriginal = originalDraft ?? ownDraft
-        let ownLearned = learnedDraft ?? ownOriginal
-        let otherDraft = other.draftText ?? other.rawText
-        let otherOriginal = other.originalDraft ?? otherDraft
         rawText = Self.joined(rawText, other.rawText)
-        if draftText != nil || other.draftText != nil {
+        if let ownDraft = draftText {
+            let ownOriginal = originalDraft ?? ownDraft
+            let ownLearned = learnedDraft ?? ownOriginal
+            let otherDraft = other.draftText ?? other.rawText
+            let otherOriginal = other.originalDraft ?? otherDraft
             draftText = Self.joined(ownDraft, otherDraft)
             originalDraft = Self.joined(ownOriginal, otherOriginal)
             learnedDraft = Self.joined(ownLearned, other.learnedDraft ?? otherOriginal)
+        } else {
+            keepEditedDraft(of: other)
         }
         // 接上去那段的重點，秒數接在這篇後面算。
         let shifted = (other.marks ?? []).map { $0 + durationSeconds }
@@ -169,12 +171,11 @@ struct Transcript: Codable, Identifiable, Hashable {
     /// 原稿和學過的那份也插在同一處，之後比對「改了哪裡」才不會把插進去的那段當成修改。
     /// 口語稿跟文字稿的字對不上，找不到位置，照錄的順序接在最後面；重點秒數、長度照接著錄的算法。
     /// 文字稿找不到位置（等的時候那附近被改掉了）就整段照舊接在最後面，回 false 讓畫面講一聲。
-    /// 兩邊都還沒有文字稿時，人看到的就是口語稿，照游標插在口語稿裡（`insertRaw`）。
+    /// 這篇還沒有文字稿時，人看到的就是口語稿，照游標插在口語稿裡（`insertRaw`）。
     mutating func insert(_ other: Transcript, at point: InsertionPoint) -> Bool {
-        guard draftText != nil || other.draftText != nil else {
+        guard let ownDraft = draftText else {
             return insertRaw(other, at: point)
         }
-        let ownDraft = draftText ?? rawText
         let ownOriginal = originalDraft ?? ownDraft
         let ownLearned = learnedDraft ?? ownOriginal
         let otherDraft = other.draftText ?? other.rawText

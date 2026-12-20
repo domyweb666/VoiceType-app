@@ -28,7 +28,7 @@ extension TranscriptDetailView {
         /// 在稿子裡的範圍（UTF-16）；原本是空的稿子不標，是 nil。
         var range: NSRange?
         let spoken: String
-        /// 只有口語稿（沒整理過）就沒有小結可以講。
+        /// 接進來的是口語稿（那段沒整理過，或這篇還沒有文字稿）就沒有小結可以講。
         let polished: String?
         let movedToEnd: Bool
     }
@@ -52,10 +52,11 @@ extension TranscriptDetailView {
             feel.landings[index].range = feel.landings[index].range
                 .flatMap { ManuscriptMark.shifted($0, by: change) }
         }
+        let isRawOnly = added.draftText == nil || transcript.draftText == nil
         feel.landings.append(Landing(
             range: ManuscriptMark.addedRange(from: before, to: after),
             spoken: added.rawText,
-            polished: added.draftText == nil ? nil : added.originalDraft ?? added.draftText,
+            polished: isRawOnly ? nil : added.originalDraft ?? added.draftText,
             movedToEnd: movedToEnd
         ))
         guard !showsRecorder else {

@@ -123,9 +123,9 @@ struct RecordingResultView: View {
 
     private func apply(_ outcome: TranscriptionQueue.Outcome?) {
         switch outcome {
-        case nil, .awaitingConsent:
+        case nil, .awaitingConsent, .alreadyCombined:
             // 背景那一輪已經在整理這一筆，交給它；面板收起，好了會出現在文字稿。
-            // 等同意的在 `finish` 就接走了，走不到這裡。
+            // 等同意的在 `finish` 就接走了，重新轉錄不在面板做，這兩個走不到這裡。
             close()
         case .noAPIKey:
             status = .noAPIKey

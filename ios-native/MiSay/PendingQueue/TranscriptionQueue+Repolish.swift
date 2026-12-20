@@ -41,21 +41,25 @@ extension TranscriptionQueue {
         }
     }
 
-    /// 做好的塊不另外存：這篇本來就有文字稿，半篇新半篇舊沒辦法給人看。失敗了下次整篇重送。
-    /// 有文字稿的篇從錄音重新轉錄也走這裡（`+Retranscribe`）；`label` 只寫進診斷紀錄。
+    /// 再整理做好的塊不另外存：這篇本來就有文字稿，半篇新半篇舊沒辦法給人看。失敗了下次整篇重送。
+    /// 有文字稿的篇從錄音重新轉錄也走這裡（`+Retranscribe`）：`kept` 是上次做好的開頭幾塊，不再送；
+    /// 每做好一塊叫一次 `onDraft`，記進進度檔。`label` 只寫進診斷紀錄。
     func polishInChunks(
         _ text: String,
         model: String,
         style: PolishStyle,
-        label: String
+        label: String,
+        kept: [String] = [],
+        onDraft: ([String]) -> Void = { _ in }
     ) async -> Result<String, OpenAIClient.Failure> {
         let chunks = PolishChunks.split(text)
-        var drafts: [String] = []
-        for (index, chunk) in chunks.enumerated() {
+        var drafts = kept
+        for index in kept.count ..< chunks.count {
             let part = "\(label) \(model) \(style.rawValue) 第 \(index + 1)/\(chunks.count) 塊"
-            switch await polishChunk(chunk, model: model, style: style, label: part) {
+            switch await polishChunk(chunks[index], model: model, style: style, label: part) {
             case let .success(draft):
                 drafts.append(draft)
+                onDraft(drafts)
             case let .failure(failure):
                 return .failure(failure)
             }

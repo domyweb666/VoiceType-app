@@ -20,7 +20,15 @@ extension Transcript {
         }
     }
 
-    /// 兩邊都只有口語稿時在游標處插一段：插在口語稿裡，文字稿照樣空著。
+    /// 這篇只有口語稿時，補錄那段的文字稿不接。人改過的字口語稿裡沒有，留一版，不會不見。
+    mutating func keepEditedDraft(of added: Transcript) {
+        guard let text = added.draftText, text != added.originalDraft, !Self.isBlank(text) else {
+            return
+        }
+        versions = Self.prunedVersions((versions ?? []) + [DraftVersion(text: text)])
+    }
+
+    /// 這篇只有口語稿時在游標處插一段：插在口語稿裡，文字稿照樣空著。
     /// 找不到位置就接在最後面，回 false。插在中間的話，做到一半的塊跟口語稿對不上了，從頭整理。
     mutating func insertRaw(_ other: Transcript, at point: InsertionPoint) -> Bool {
         let inserted = point.inserting(other.rawText, into: rawText)

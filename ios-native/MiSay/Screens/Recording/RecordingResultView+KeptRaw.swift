@@ -17,7 +17,7 @@ extension RecordingResultView {
 
     /// 說過「先不要」的不再問，等他自己按「用 AI 整理」。面板收起來了就沒有畫面可以問。
     func keepRaw(_ transcript: Transcript) {
-        guard isShown, queue.takeConsentOffer(for: transcript.id) else {
+        guard isShown, queue.canOfferConsent(for: transcript.id) else {
             settleRaw(transcript)
             return
         }
@@ -53,6 +53,7 @@ extension RecordingResultView {
         consentRequest = AIConsentRequest(
             transcriptID: transcript.id,
             onRefuse: { settleRaw(transcript) },
+            onShow: { queue.offeredConsent.insert(transcript.id) },
             onAgree: { retryPolish(transcript) }
         )
     }

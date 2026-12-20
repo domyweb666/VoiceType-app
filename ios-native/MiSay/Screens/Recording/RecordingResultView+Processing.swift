@@ -6,10 +6,14 @@ import SwiftUI
 extension RecordingResultView {
     var processingStage: some View {
         let name = recordingURL.lastPathComponent
+        // 補錄接回還沒有文字稿的原篇之後，流水在整理的是原篇那一整篇。
+        let isWholeDraft = returningTo.map {
+            queue.activity == .polishing(recording: $0.uuidString)
+        } ?? false
         let activity = Self.ownActivity(
             queue.activity,
             recording: name,
-            transcriptID: polishingID
+            transcriptID: isWholeDraft ? returningTo : polishingID
         )
         let cells = Self.transcriptionCells(
             for: activity,
