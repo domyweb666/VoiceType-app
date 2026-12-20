@@ -15,7 +15,7 @@ struct RootView: View {
     /// 現在放著的旁邊那頁（文字稿、設定）：看得到或正在滑才放。
     @State var sidePages: Set<RootPage> = []
     /// 停在最外層的頁，推了別頁進去的不在裡面。
-    @State var rootPages: Set<RootPage> = []
+    @State var rootPages: Set<ShownRootPage> = []
     @State var dragStep: Int?
     @State var dragOffset: CGFloat = .zero
     @State var pageWidth: CGFloat = .zero
@@ -134,7 +134,7 @@ struct RootView: View {
     private var homeStack: some View {
         NavigationStack(path: $path) {
             HomeView(
-                isCurrentPage: page == .home,
+                currentPage: page,
                 isRecordingShown: $isRecordingShown,
                 onOpenTranscript: open,
                 onOpenSettings: openKeySettings,
@@ -219,27 +219,30 @@ struct RootView: View {
         }
         open(transcript)
     }
+}
 
+/// 換到哪一頁、要不要順便推進去。
+private extension RootView {
     /// 錄音頁的金鑰卡、沒金鑰結局的「去設定金鑰」、金鑰錯誤結局的「去設定」都走這裡（改版第 3 項）：
     /// 換到設定、直接打開金鑰頁，返回一次就是設定第一層。
-    private func openKeySettings() {
+    func openKeySettings() {
         openSettings([.apiKey])
     }
 
-    private func openSettings(_ route: [SettingsView.Route]) {
+    func openSettings(_ route: [SettingsView.Route]) {
         path = NavigationPath()
         settingsPath = route
         show(.settings)
     }
 
     /// 首頁頂上的「文字稿」：單純看清單，不帶要打開的那一篇。
-    private func openTranscripts() {
+    func openTranscripts() {
         openingTranscript = nil
         show(.transcripts)
     }
 
     /// 錄音面板「打開這篇」、點通知：換到文字稿，再推那一篇。
-    private func open(_ transcript: Transcript) {
+    func open(_ transcript: Transcript) {
         openingTranscript = transcript
         path = NavigationPath()
         isSelectingTranscripts = false
@@ -247,7 +250,7 @@ struct RootView: View {
     }
 
     /// 回到錄音頁（推進去的頁一起收掉）。
-    private func showHome() {
+    func showHome() {
         path = NavigationPath()
         show(.home)
     }

@@ -5,7 +5,9 @@ import SwiftUI
 extension RootView {
     /// 手勢停用的時候：這頁裡面還有推進去的頁（往右滑要留給「回上一頁」）、正在錄或錄音面板開著、正在選取要合併的篇。
     func canTurn(_ step: Int) -> Bool {
-        guard page.neighbor(step) != nil, rootPages.contains(page), pageWidth > 0 else {
+        guard page.neighbor(step) != nil, rootPages.contains(where: { $0.page == page }),
+              pageWidth > 0
+        else {
             return false
         }
         switch page {
@@ -106,15 +108,32 @@ extension RootView {
         guard !hidden.isEmpty else {
             return
         }
-        rootPages.subtract(hidden)
         sidePages.subtract(hidden)
+    }
+}
+
+/// 看得到的那一份最外層頁。動畫到一半又切回去時，SwiftUI 會先放新的一份、舊的晚一點才消失，
+/// 所以每份自己一個號碼，舊的消失只刪自己，不會把新的也刪掉（刪掉那頁就再也滑不動）。
+struct ShownRootPage: Hashable {
+    let page: RootPage
+    let id: UUID
+}
+
+private struct RootPageTracker: ViewModifier {
+    let page: RootPage
+    @Binding var shown: Set<ShownRootPage>
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { shown.insert(ShownRootPage(page: page, id: id)) }
+            .onDisappear { shown.remove(ShownRootPage(page: page, id: id)) }
     }
 }
 
 extension View {
     /// 這頁最外層看得到時才准左右滑：推了別頁進去就會消失，退回來又出現。
-    func tracksRootPage(_ page: RootPage, in shown: Binding<Set<RootPage>>) -> some View {
-        onAppear { shown.wrappedValue.insert(page) }
-            .onDisappear { shown.wrappedValue.remove(page) }
+    func tracksRootPage(_ page: RootPage, in shown: Binding<Set<ShownRootPage>>) -> some View {
+        modifier(RootPageTracker(page: page, shown: shown))
     }
 }

@@ -17,8 +17,8 @@ import SwiftUI
 /// 2026-12-10 米：「標題文字拿掉」「不需要底層選單」：大標「錄音」拿掉，底部分頁也拿掉，
 /// 頂上那行改成左「文字稿」、右「設定」兩顆鈕（待轉錄膠囊照舊在設定左邊）。
 struct HomeView: View {
-    /// 現在停在首頁（沒推進文字稿、設定）。從設定頁返回時要重看金鑰在不在。
-    let isCurrentPage: Bool
+    /// 現在停在三頁的哪一頁。回到首頁時要重看金鑰在不在。
+    let currentPage: RootPage
     /// 這頁現在是錄音那一套（錄音中、整理中、完成…），不是待機的大鈕。
     @Binding var isRecordingShown: Bool
     let onOpenTranscript: (Transcript) -> Void
@@ -80,9 +80,15 @@ struct HomeView: View {
         }
         // 2026-12-21 設定改成旁邊一頁，回來時這頁不會重新出現、上面的 .task 不會再跑：
         // 剛貼好金鑰要接著整理、剛清除所有資料要重算待轉錄，都在這裡補。
-        .onChange(of: isCurrentPage) { _, isShown in
-            if isShown {
+        // 從文字稿回來不重跑：剛按「取消」的那篇會被自動再送一次，多花一次錢。
+        .onChange(of: currentPage) { previous, current in
+            guard current == .home else {
+                return
+            }
+            if previous == .settings {
                 refresh()
+            } else {
+                reloadKey()
             }
         }
         .onChange(of: isRecordingShown) { _, shown in
