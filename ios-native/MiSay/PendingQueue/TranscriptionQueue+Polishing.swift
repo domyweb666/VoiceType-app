@@ -90,7 +90,7 @@ extension TranscriptionQueue {
     /// 存好之後：接著錄的那段接回原篇、發「文字稿好了」，再替這篇取標題。
     /// 通知不等標題：在背景時手機給的時間不多，等標題可能等到 App 被暫停，通知就發不出去。
     /// 併進原篇、還在等著併的那段不取：它會變成原篇的一部分，標題歸原篇。
-    private func finishPolished(_ polished: Transcript) async -> Outcome {
+    func finishPolished(_ polished: Transcript) async -> Outcome {
         settings.uncoverAIConsent(polished.id)
         let finished = mergeIntoAppendTarget(polished)
         postReadyNotice(for: finished, isPolished: true)

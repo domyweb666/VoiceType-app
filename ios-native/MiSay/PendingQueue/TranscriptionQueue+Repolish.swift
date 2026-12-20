@@ -30,26 +30,30 @@ extension TranscriptionQueue {
             finishInFlight(name)
         }
         let model = settings.polishModel
-        switch await polishInChunks(source, model: model, style: style) {
+        switch await polishInChunks(source, model: model, style: style, label: "再整理") {
         case let .success(draft):
             let usedModel = ModelCatalog().usable(model)
-            return saveRepolished(draft, over: current, model: usedModel, style: style)
+            return replaceStored(current) {
+                $0.applyRepolish(draft, model: usedModel, style: style)
+            }
         case let .failure(failure):
             return .polishFailed(current, failure)
         }
     }
 
     /// 做好的塊不另外存：這篇本來就有文字稿，半篇新半篇舊沒辦法給人看。失敗了下次整篇重送。
-    private func polishInChunks(
+    /// 有文字稿的篇從錄音重新轉錄也走這裡（`+Retranscribe`）；`label` 只寫進診斷紀錄。
+    func polishInChunks(
         _ text: String,
         model: String,
-        style: PolishStyle
+        style: PolishStyle,
+        label: String
     ) async -> Result<String, OpenAIClient.Failure> {
         let chunks = PolishChunks.split(text)
         var drafts: [String] = []
         for (index, chunk) in chunks.enumerated() {
-            let label = "再整理 \(model) \(style.rawValue) 第 \(index + 1)/\(chunks.count) 塊"
-            switch await polishChunk(chunk, model: model, style: style, label: label) {
+            let part = "\(label) \(model) \(style.rawValue) 第 \(index + 1)/\(chunks.count) 塊"
+            switch await polishChunk(chunk, model: model, style: style, label: part) {
             case let .success(draft):
                 drafts.append(draft)
             case let .failure(failure):
@@ -62,26 +66,25 @@ extension TranscriptionQueue {
     /// 照存檔裡最新的那份換：整理的這段時間人可能改了標題、標籤，換之前留的那一版也要照最新的留。
     /// 不走 `saveKeepingUserFields`：它的版本一律拿存檔裡的，沒手改過的那份會留不到。
     /// 這段時間被丟進垃圾桶的，換垃圾桶裡那份，不放回清單。
-    private func saveRepolished(
-        _ draft: String,
-        over current: Transcript,
-        model: String,
-        style: PolishStyle
+    /// 一次寫完整篇：寫成功之前存檔還是舊的那份，中途失敗、App 被殺都不會留下半套。
+    func replaceStored(
+        _ current: Transcript,
+        with change: (inout Transcript) -> Void
     ) -> Outcome {
         do {
             if var stored = try store.load(id: current.id) {
-                stored.applyRepolish(draft, model: model, style: style)
+                change(&stored)
                 try store.save(stored)
                 return .finished(stored)
             }
             guard var trashed = try store.loadFromTrash(id: current.id) else {
                 return .draftNotSaved(current)
             }
-            trashed.applyRepolish(draft, model: model, style: style)
+            change(&trashed)
             try store.saveInTrash(trashed)
             return .finished(trashed)
         } catch {
-            DiagnosticLog.shared.record("再整理好了但存不進去：\(type(of: error))")
+            DiagnosticLog.shared.record("整理好了但存不進去：\(type(of: error))")
             return .draftNotSaved(current)
         }
     }

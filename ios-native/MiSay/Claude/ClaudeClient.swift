@@ -21,10 +21,16 @@ struct ClaudeClient {
 
     private let session: URLSession
     private let keyStore = APIKeyStore(.claude)
+    private let onRegistered: @Sendable () -> Void
 
     /// 測試用假伺服器時傳自己的 session；App 裡用預設。
-    init(session: URLSession = .shared) {
+    /// `onRegistered` 也只給測試：請求登記好、送出前最後一次看同意之前叫，測得到剛好卡在這中間的收回。
+    init(
+        session: URLSession = .shared,
+        onRegistered: @escaping @Sendable () -> Void = {}
+    ) {
         self.session = session
+        self.onRegistered = onRegistered
     }
 
     /// 問 Anthropic「這把金鑰能用嗎」：打不收費的 `GET /v1/models`，成功時正文有 `data` 陣列。
@@ -154,6 +160,7 @@ struct ClaudeClient {
                     }
                 }
                 slot.withLock { $0 = task }
+                onRegistered()
                 let isWithheld = needsConsent && AIConsent.stored() != .granted
                 if isWithheld || Task.isCancelled {
                     task.cancel()

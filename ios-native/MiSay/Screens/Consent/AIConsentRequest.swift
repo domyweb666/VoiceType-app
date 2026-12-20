@@ -7,6 +7,8 @@ struct AIConsentRequest: Identifiable {
     var transcriptID: UUID?
     /// 按「先不要」、往下滑掉都會叫：這次不送，畫面要收尾。
     var onRefuse: () -> Void = {}
+    /// 這張頁真的升起來時叫。
+    var onShow: () -> Void = {}
     let onAgree: () -> Void
 
     /// 沒金鑰先不問：那時送不出去，畫面會先講金鑰，不連跳兩張。
@@ -21,14 +23,13 @@ struct AIConsentRequest: Identifiable {
     /// 不用問就直接做；要問就升起那張頁，同意了才做。
     static func ask(
         in request: Binding<AIConsentRequest?>,
-        for transcriptID: UUID? = nil,
         then action: @escaping () -> Void
     ) {
         guard isNeeded else {
             action()
             return
         }
-        request.wrappedValue = AIConsentRequest(transcriptID: transcriptID, onAgree: action)
+        request.wrappedValue = AIConsentRequest(onAgree: action)
     }
 }
 
@@ -55,7 +56,10 @@ private struct AIConsentPrompt: ViewModifier {
                     request = nil
                 }
             )
-            .onAppear { afterClosing = asked.onRefuse }
+            .onAppear {
+                afterClosing = asked.onRefuse
+                asked.onShow()
+            }
         }
     }
 

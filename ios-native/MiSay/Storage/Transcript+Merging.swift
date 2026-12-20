@@ -20,6 +20,19 @@ extension Transcript {
         }
     }
 
+    /// 兩邊都只有口語稿時在游標處插一段：插在口語稿裡，文字稿照樣空著。
+    /// 找不到位置就接在最後面，回 false。插在中間的話，做到一半的塊跟口語稿對不上了，從頭整理。
+    mutating func insertRaw(_ other: Transcript, at point: InsertionPoint) -> Bool {
+        let inserted = point.inserting(other.rawText, into: rawText)
+        append(other)
+        guard let inserted else {
+            return false
+        }
+        rawText = inserted
+        polishedChunks = nil
+        return true
+    }
+
     /// 時間對照表一段一列；接著錄過的沒有，照長度估。
     private var segmentCount: Int {
         let estimate = durationSeconds / Double(WAVSegmenter.targetSegmentSeconds)

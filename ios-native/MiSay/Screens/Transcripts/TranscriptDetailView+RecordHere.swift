@@ -202,9 +202,12 @@ extension TranscriptDetailView {
             return .refused
         }
         transcript = merged
-        draftEdit = merged.displayText
+        draftEdit = merged.draftText ?? ""
         land(added, from: before, to: merged.displayText, movedToEnd: movedToEnd)
-        reveal(EditHistory.changeEnd(from: before, to: merged.displayText))
+        // 還沒有文字稿的篇沒有編輯框可以捲。
+        if merged.draftText != nil {
+            reveal(EditHistory.changeEnd(from: before, to: merged.displayText))
+        }
         return .taken(merged)
     }
 

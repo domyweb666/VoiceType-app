@@ -135,6 +135,26 @@ final class AIConsentTests: XCTestCase {
         XCTAssertEqual(FakeOpenAIServer.requestCount, 2)
     }
 
+    func test請求登記好才收回_送出前再查一次_伺服器一個都沒收到() async {
+        settings.grantAIConsent()
+        let client = makeClient {
+            UserDefaults.standard.set(
+                AIConsent.declined.rawValue,
+                forKey: AIConsent.defaultsKey
+            )
+        }
+        await assertBlocked {
+            _ = try await client.send(
+                path: Polisher.endpointPath,
+                method: "POST",
+                body: Data("稿".utf8),
+                contentType: nil,
+                timeoutSeconds: 5
+            )
+        }
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 0, "只靠回來再查，字已經送出去了")
+    }
+
     func test收回同意_路上的文字請求真的被取消_問模型清單的不動() async {
         settings.grantAIConsent()
         FakeOpenAIServer.reply = .never
@@ -175,10 +195,12 @@ final class AIConsentTests: XCTestCase {
         text.cancel()
         list.cancel()
     }
+}
 
-    // MARK: - 工具
+// MARK: - 工具
 
-    private func assertBlocked(
+private extension AIConsentTests {
+    func assertBlocked(
         _ work: () async throws -> Void,
         line: UInt = #line
     ) async {
@@ -190,7 +212,7 @@ final class AIConsentTests: XCTestCase {
         }
     }
 
-    private func polish(_ text: String, with polisher: Polisher) async throws -> String {
+    func polish(_ text: String, with polisher: Polisher) async throws -> String {
         try await polisher.polish(
             rawText: text,
             model: Polisher.tidyModel,
@@ -199,19 +221,24 @@ final class AIConsentTests: XCTestCase {
         )
     }
 
-    private func makeDefaults() throws -> UserDefaults {
+    func makeDefaults() throws -> UserDefaults {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         return defaults
     }
 
-    private func makeClient() -> ClaudeClient {
+    func makeClient(
+        onRegistered: @escaping @Sendable () -> Void = {}
+    ) -> ClaudeClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        return ClaudeClient(session: URLSession(configuration: configuration))
+        return ClaudeClient(
+            session: URLSession(configuration: configuration),
+            onRegistered: onRegistered
+        )
     }
 
-    private func makePolisher() -> Polisher {
+    func makePolisher() -> Polisher {
         Polisher(client: makeClient(), retryBaseDelaySeconds: 0.01)
     }
 }
