@@ -12,4 +12,6 @@
 | `wiring.md` | Claude Code | 接線說明：改哪個檔、怎麼加 SEO、輸入輸出、測試要改什麼 |
 | `skill/yuyin-rewrite/SKILL.md` | 多米 | 同一套提示詞做成 Claude skill，在 Claude chat 或 Claude Code 也能用；由 `prompts/` 組出來，改提示詞時一起改 |
 
+研究的 Claude Doc 版（同內容，給多米讀）：https://claude.ai/artifact/4ZzHa5cWH6ULfQUV5MXGkd
+
 這次只放文件，沒有改程式。
