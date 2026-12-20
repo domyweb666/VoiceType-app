@@ -1,0 +1,111 @@
+name: 支援對話截圖（暫時）
+
+# 編一次、連跑三輪：一般、最大字級、系統深色（App 固定淺色，確認不會跟著變）。看完就刪。
+on:
+  push:
+    branches: [support-chat]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: support-check
+  cancel-in-progress: true
+
+env:
+  XCODEGEN_VERSION: "2.46.0"
+  XCODEGEN_SHA256: "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806"
+
+jobs:
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios-native
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 產生專案（介面測試只在這裡加，不進 repo 的專案設定）
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          mkdir UITests && cp ../.github/support-shots.swift UITests/SupportShots.swift
+          python3 - <<'PY'
+          text = open("project.yml", encoding="utf-8").read()
+          target = """
+            UITests:
+              type: bundle.ui-testing
+              platform: iOS
+              sources: [UITests]
+              dependencies:
+                - target: MiSay
+              settings:
+                base:
+                  GENERATE_INFOPLIST_FILE: YES
+                  PRODUCT_BUNDLE_IDENTIFIER: org.domyweb.misay.uitests
+          """
+          scheme = """
+            Shots:
+              build:
+                targets:
+                  MiSay: all
+                  UITests: [test]
+              test:
+                targets: [UITests]
+          """
+          assert text.count("\nschemes:\n") == 1
+          text = text.replace("\nschemes:\n", target.rstrip() + "\n\nschemes:\n", 1)
+          open("project.yml", "w", encoding="utf-8").write(text.rstrip() + "\n" + scheme.strip("\n") + "\n")
+          PY
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
+
+      - name: 備好模擬器
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          for i in $(seq 1 30); do
+            SIM=$(xcrun simctl list devices available | grep -m1 "iPhone 17 (" | grep -oE "[0-9A-F-]{36}" || true)
+            [ -n "$SIM" ] && break
+            sleep 10
+          done
+          test -n "$SIM"
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM" || true
+
+      - name: 編譯
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project MiSay.xcodeproj -scheme Shots -destination "id=$SIM" \
+            -derivedDataPath DD CODE_SIGN_IDENTITY=- > build.log 2>&1 \
+            || { grep -E "error:|fatal" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          grep -E "SupportChat.*warning:" build.log | sort -u || true
+          APP=DD/Build/Products/Debug-iphonesimulator/MiSay.app
+          test ! -e "$APP/README.md"
+          plutil -p "$APP/PrivacyInfo.xcprivacy" | grep DataType\"
+
+      - name: 三輪截圖
+        run: |
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" DD/Build/Products/Debug-iphonesimulator/MiSay.app
+          xcrun simctl privacy "$SIM" grant microphone org.domyweb.misay || true
+          for MODE in light large sysdark; do
+            xcrun simctl ui "$SIM" appearance light
+            xcrun simctl ui "$SIM" content_size large
+            [ "$MODE" = large ] && xcrun simctl ui "$SIM" content_size accessibility-extra-extra-extra-large
+            [ "$MODE" = sysdark ] && xcrun simctl ui "$SIM" appearance dark
+            xcodebuild test-without-building -project MiSay.xcodeproj -scheme Shots -destination "id=$SIM" \
+              -derivedDataPath DD -resultBundlePath "$MODE.xcresult" > "$MODE.log" 2>&1 \
+              && echo "$MODE PASS" || { echo "$MODE FAIL"; FAIL=1; }
+            grep -E "error:|Test Case.*(passed|failed)|SETTINGS_WHILE" "$MODE.log" | sort -u || true
+            xcrun xcresulttool export attachments --path "$MODE.xcresult" --output-path "shots/$MODE" || true
+          done
+          exit ${FAIL:-0}
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: ios-native/shots
+          retention-days: 3
