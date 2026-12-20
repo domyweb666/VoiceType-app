@@ -25,6 +25,7 @@ final class AppSettings {
         /// 2026-12-10 換了名字：以前選過 OpenAI 的也一起換到 iPhone 內建。
         static let transcriptionEngine = "transcriptionEngineV2"
         static let aiConsentGrantedAt = "aiConsentGrantedAt"
+        static let aiConsentCoveredIDs = "aiConsentCoveredIDs"
     }
 
     /// 自動加入的詞最多留幾個。2026-11-25 起詞彙不佔轉錄提示詞的 200 字，從 20 放寬；
@@ -39,14 +40,15 @@ final class AppSettings {
         liveTranscriptionWiFiOnly = defaults.bool(forKey: Key.liveTranscriptionWiFiOnly)
         keepsRecordingsForever = defaults.bool(forKey: Key.keepsRecordingsForever)
         vocabulary = defaults.stringArray(forKey: Key.vocabulary) ?? []
-        // 2026-11-18 預設換成「改得好讀」：已經錄過音（看過費用說明）卻沒選過的人，照舊用保留原聲，
-        // 而且寫進去，之後不會因為預設再換而跟著變。
+        // 2026-11-18 預設換成「改得好讀」：已經錄過音（看過費用說明）卻沒選過的人，照舊用保留原聲。
+        // 第一次打開就把當時該有的預設寫進去（2026-12-20）：只寫舊使用者的話，
+        // 新使用者錄過一次、下次打開會被當成舊使用者；之後預設再換，也不會跟著變。
         let storedStyle = defaults.string(forKey: Key.polishStyle) ?? ""
         let hasRecordedBefore = defaults.bool(forKey: Key.hasSeenCostNotice)
         let chosenStyle = PolishStyle(rawValue: storedStyle)
         let fallback: PolishStyle = hasRecordedBefore ? .existingUserStyle : .defaultStyle
         polishStyle = chosenStyle ?? fallback
-        if chosenStyle == nil, hasRecordedBefore {
+        if chosenStyle == nil {
             defaults.set(fallback.rawValue, forKey: Key.polishStyle)
         }
         hasSeenCostNotice = defaults.bool(forKey: Key.hasSeenCostNotice)
@@ -60,6 +62,7 @@ final class AppSettings {
         transcriptionEngine = TranscriptionEngine(rawValue: storedEngine) ?? .appleOnDevice
         aiConsent = AIConsent.stored(in: defaults)
         aiConsentGrantedAt = defaults.object(forKey: Key.aiConsentGrantedAt) as? Date
+        aiConsentCoveredIDs = defaults.stringArray(forKey: Key.aiConsentCoveredIDs) ?? []
     }
 
     // MARK: - 2026-12-20 同意把文字送給 Claude
@@ -74,11 +77,16 @@ final class AppSettings {
         didSet { defaults.set(aiConsentGrantedAt, forKey: Key.aiConsentGrantedAt) }
     }
 
-    func grantAIConsent(from date: Date = .now) {
+    /// 同意之前錄的、但使用者自己點名要整理的篇：中斷了可以接著做，其他舊的不跟著送。整理好就拿掉。
+    private(set) var aiConsentCoveredIDs: [String] {
+        didSet { defaults.set(aiConsentCoveredIDs, forKey: Key.aiConsentCoveredIDs) }
+    }
+
+    func grantAIConsent() {
         guard aiConsent != .granted else {
             return
         }
-        aiConsentGrantedAt = date
+        aiConsentGrantedAt = Date()
         aiConsent = .granted
     }
 
@@ -95,10 +103,11 @@ final class AppSettings {
     private func withholdAIConsent(_ consent: AIConsent) {
         aiConsent = consent
         aiConsentGrantedAt = nil
+        aiConsentCoveredIDs = []
         Task { await ClaudeClient().cancelTextRequests() }
     }
 
-    /// 錄音面板「整理中」那句費用說明只出現第一次（06-首次體驗 錄音面板「第一次」）。
+    /// 錄過音了。名字是以前那句費用說明留下來的，句子 2026-12-20 拿掉了；更新提示還在看它。
     var hasSeenCostNotice: Bool {
         didSet { defaults.set(hasSeenCostNotice, forKey: Key.hasSeenCostNotice) }
     }
@@ -212,5 +221,27 @@ final class AppSettings {
             autoAddedVocabulary.removeAll { $0 == word }
             rejectedVocabulary.append(word)
         }
+    }
+}
+
+/// 2026-12-20 使用者點名要整理的篇（`aiConsentCoveredIDs`）。
+extension AppSettings {
+    /// 沒同意時不記：點名不等於同意。
+    func coverWithAIConsent(_ id: UUID) {
+        guard aiConsent == .granted, !isCoveredByAIConsent(id) else {
+            return
+        }
+        aiConsentCoveredIDs.append(id.uuidString)
+    }
+
+    func uncoverAIConsent(_ id: UUID) {
+        guard isCoveredByAIConsent(id) else {
+            return
+        }
+        aiConsentCoveredIDs.removeAll { $0 == id.uuidString }
+    }
+
+    func isCoveredByAIConsent(_ id: UUID) -> Bool {
+        aiConsentCoveredIDs.contains(id.uuidString)
     }
 }
