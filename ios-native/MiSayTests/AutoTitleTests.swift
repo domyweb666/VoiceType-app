@@ -80,12 +80,13 @@ final class AutoTitleTests: XCTestCase {
     func test取標題_文字稿只在user_要嚴格JSON_長稿只送開頭() async throws {
         FakeOpenAIServer.reply = try reply(content: #"{"title":"「早起三個月」"}"#)
         let text = String(repeating: "早起。", count: AutoTitle.maxSourceCharacters)
-        let title = try await makePolisher().title(text: text, model: "m", vocabulary: ["DOMYWEB"])
+        let title = try await makePolisher().title(text: text, vocabulary: ["DOMYWEB"])
         XCTAssertEqual(title, "早起三個月")
 
         let body = try XCTUnwrap(FakeOpenAIServer.lastBody)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        XCTAssertEqual(json["model"] as? String, Polisher.tidyModel)
+        XCTAssertEqual(json["model"] as? String, "claude-haiku-5-5", "取標題用便宜的就夠")
+        XCTAssertNil(json["fallbacks"], "Haiku 沒有伺服器端換模型，不送")
         let outputConfig = try XCTUnwrap(json["output_config"] as? [String: Any])
         let format = try XCTUnwrap(outputConfig["format"] as? [String: Any])
         let schema = try XCTUnwrap(format["schema"] as? [String: Any])

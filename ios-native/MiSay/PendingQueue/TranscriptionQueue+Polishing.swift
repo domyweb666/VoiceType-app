@@ -67,25 +67,25 @@ extension TranscriptionQueue {
         } catch {
             return .draftNotSaved(working)
         }
-        return await finishPolished(polished, model: model)
+        return await finishPolished(polished)
     }
 
     /// 存好之後：接著錄的那段接回原篇、發「文字稿好了」，再替這篇取標題。
     /// 通知不等標題：在背景時手機給的時間不多，等標題可能等到 App 被暫停，通知就發不出去。
     /// 併進原篇、還在等著併的那段不取：它會變成原篇的一部分，標題歸原篇。
-    private func finishPolished(_ polished: Transcript, model: String) async -> Outcome {
+    private func finishPolished(_ polished: Transcript) async -> Outcome {
         let finished = mergeIntoAppendTarget(polished)
         postReadyNotice(for: finished)
         guard finished.id == polished.id, !isWaitingToAppend(polished.id) else {
             return .finished(finished)
         }
-        return await .finished(addingAutoTitle(to: finished, model: model))
+        return await .finished(addingAutoTitle(to: finished))
     }
 
     /// 2026-12-15 米：「你看了我的文稿後自己判斷標題該寫什麼，就幫我填寫上去」（`AutoTitle`）。
     /// 剛存的這份就是存檔裡最新的：人已經取了標題、整理到一半被丟進垃圾桶的都不送，不花這次錢。
     /// 取不到不算整理失敗：記一筆（只記錯在哪、等了幾秒），照常回整理好的那篇。重試交給 `Polisher`。
-    private func addingAutoTitle(to finished: Transcript, model: String) async -> Transcript {
+    private func addingAutoTitle(to finished: Transcript) async -> Transcript {
         guard finished.title == nil, finished.trashedAt == nil, let text = finished.draftText else {
             return finished
         }
@@ -93,14 +93,14 @@ extension TranscriptionQueue {
         let startedAt = Date()
         let title: String
         do {
-            title = try await polisher.title(text: text, model: model, vocabulary: vocabulary)
+            title = try await polisher.title(text: text, vocabulary: vocabulary)
         } catch {
             let waited = Int(Date().timeIntervalSince(startedAt))
             DiagnosticLog.shared.record("取標題失敗，等了 \(waited) 秒：\(error)")
             return finished
         }
         let waited = Int(Date().timeIntervalSince(startedAt))
-        DiagnosticLog.shared.record("取標題 \(model)，等了 \(waited) 秒，\(title.count) 字")
+        DiagnosticLog.shared.record("取標題 \(Polisher.titleModel)，等了 \(waited) 秒，\(title.count) 字")
         return saveAutoTitle(title, for: finished)
     }
 

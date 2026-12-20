@@ -15,9 +15,11 @@ struct Polisher {
         case refused
     }
 
-    /// 整理（錄完整理、錄音中邊錄邊整理、再整理）與自動取標題用的模型。
-    /// 2026-12-16 米：「取標題和「整理」換成Haiku 5.5」。設定裡的 `polishModel` 就是這個。
-    static let tidyModel = "claude-haiku-5-5"
+    /// 整理（錄完整理、錄音中邊錄邊整理、再整理）用的模型。設定裡的 `polishModel` 就是這個。
+    /// 2026-12-20 米兩篇盲測都選 Sonnet 5.5（原本 12-16 定 Haiku 5.5，會多寫沒講的話、改到意思）。
+    static let tidyModel = "claude-sonnet-5-5"
+    /// 自動取標題用的模型：只要一行字，用便宜的就夠。2026-12-16 米：「取標題…換成Haiku 5.5」。
+    static let titleModel = "claude-haiku-5-5"
     /// 改寫成、看整篇、拆成幾篇、潤飾這段用的模型。
     /// 2026-12-16 米：「改寫、看整篇、拆篇、潤飾這段用 Sonnet 5.5」。
     static let writingModel = "claude-sonnet-5-5"
@@ -144,12 +146,12 @@ struct Polisher {
 
     /// 整理好之後替這篇取標題（`AutoTitle`）：只送文字稿開頭，回來的先清過，清完是空的算失敗。
     /// 詞彙照帶，標題裡的人名品牌才寫得對。
-    func title(text: String, model: String, vocabulary: [String]) async throws -> String {
+    func title(text: String, vocabulary: [String]) async throws -> String {
         let opening = String(text.prefix(AutoTitle.maxSourceCharacters))
         let content = try await complete(
             system: Self.systemContent(prompt: AutoTitle.prompt, vocabulary: vocabulary),
             user: RewriteKind.userContent(text: opening),
-            model: model,
+            model: Self.titleModel,
             responseFormat: AutoTitle.responseFormat
         )
         return try AutoTitle.parse(content)
