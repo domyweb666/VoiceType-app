@@ -33,17 +33,19 @@ final class RecordHereTests: XCTestCase {
     func test那篇正在打字_先等_獨立那篇還在_收鍵盤才接() throws {
         let queue = makeQueue(at: nil)
         isTyping = true
-        queue.openEditor(
-            TranscriptionQueue.OpenEditor(token: UUID(), save: {}) { [self] added, insertion in
+        let editor = TranscriptionQueue.OpenEditor(
+            token: UUID(),
+            save: {},
+            takeIn: { [self] added, insertion in
                 guard !isTyping else {
                     return .busy
                 }
                 var updated = target
                 _ = TranscriptionQueue.append(added, to: &updated, at: insertion)
                 return (try? store.save(updated)) == nil ? .refused : .taken(updated)
-            },
-            for: target.id
+            }
         )
+        queue.openEditor(editor, for: target.id)
         XCTAssertEqual(queue.mergeIntoAppendTarget(added).id, added.id)
         XCTAssertTrue(queue.isWaitingToAppend(added.id))
         XCTAssertTrue(queue.hasUnfinishedAppend(to: target.id))
@@ -60,7 +62,8 @@ final class RecordHereTests: XCTestCase {
     func test等的時候離開那頁_改成直接接進存檔() throws {
         let queue = makeQueue(at: nil)
         let token = UUID()
-        queue.openEditor(.init(token: token) { _, _ in .busy }, for: target.id)
+        let editor = TranscriptionQueue.OpenEditor(token: token, save: {}, takeIn: { _, _ in .busy })
+        queue.openEditor(editor, for: target.id)
         XCTAssertEqual(queue.mergeIntoAppendTarget(added).id, added.id)
         queue.closeEditor(token: UUID(), for: target.id)
         XCTAssertTrue(queue.isEditorOpen(token: token, for: target.id), "不是自己登記的不准取消")
