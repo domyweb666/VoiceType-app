@@ -40,9 +40,8 @@ enum SupportChatImagePrep {
                 return nil
             }
             for quality in qualities {
-                if let encoded = image.jpegData(compressionQuality: quality),
-                   encoded.count <= maxBytes
-                {
+                let encoded = image.jpegData(compressionQuality: quality)
+                if let encoded, encoded.count <= maxBytes {
                     return encoded
                 }
             }
