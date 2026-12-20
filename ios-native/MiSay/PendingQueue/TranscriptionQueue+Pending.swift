@@ -57,16 +57,7 @@ extension TranscriptionQueue {
         defer { isProcessingPending = false }
         let loaded = try? store.loadAll()
         if let loaded {
-            let keepsForever = settings.keepsRecordingsForever
-            retained.purge(
-                loaded: loaded,
-                excluding: inFlight,
-                keepsForever: keepsForever,
-                declinedAt: settings.aiConsentDeclinedAt
-            )
-            if keepsForever {
-                await compressKeptRecordings(of: loaded.transcripts)
-            }
+            await tidyRetainedRecordings(of: loaded)
         }
         retryWaitingAppends()
         // 這輪真的整理了錄音，存檔裡就多了新的篇，補潤飾要重讀；沒有的話用開頭讀到的就好（性能檢查 H2）。
@@ -94,6 +85,20 @@ extension TranscriptionQueue {
             }
         }
         await resumeUnfinishedPolishing(loaded: processedAny ? nil : loaded)
+    }
+
+    /// 到期的留存錄音清掉；設了一直留著就改成壓小。
+    private func tidyRetainedRecordings(of loaded: TranscriptStore.LoadResult) async {
+        let keepsForever = settings.keepsRecordingsForever
+        retained.purge(
+            loaded: loaded,
+            excluding: inFlight,
+            keepsForever: keepsForever,
+            declinedAt: settings.aiConsentDeclinedAt
+        )
+        if keepsForever {
+            await compressKeptRecordings(of: loaded.transcripts)
+        }
     }
 
     /// K4：有文字稿的留存 WAV 一篇一篇壓成 m4a。正在用的篇（重轉、潤飾）跳過；
