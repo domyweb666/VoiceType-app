@@ -15,16 +15,34 @@ extension RecordingResultView {
             : "沒有送給 AI 整理，口語稿另外存成一篇，在文字稿清單裡。"
     }
 
-    /// 說過「先不要」的不再問，等他自己按「用 AI 整理」。
+    /// 說過「先不要」的不再問，等他自己按「用 AI 整理」。面板收起來了就沒有畫面可以問。
     func keepRaw(_ transcript: Transcript) {
-        status = .keptRaw(transcript)
-        guard transcript.id != returningTo else {
-            dismissIfReturned(transcript)
+        guard isShown, queue.takeConsentOffer(for: transcript.id) else {
+            settleRaw(transcript)
             return
         }
-        if isShown, AppSettings.shared.aiConsent == .notAsked {
-            askThenPolish(transcript)
+        status = .keptRaw(transcript)
+        askThenPolish(transcript)
+    }
+
+    /// 這次不整理：補錄的那段用口語稿接回原篇，不等以後。
+    private func settleRaw(_ transcript: Transcript) {
+        let kept = queue.mergeIntoAppendTarget(transcript)
+        status = .keptRaw(kept)
+        dismissIfReturned(kept)
+    }
+
+    /// 原篇在忙的時候會晚一點才接上，面板還開著，所以也看流水記的。
+    private func isBackInDraft(_ transcript: Transcript) -> Bool {
+        guard let returningTo else {
+            return false
         }
+        return transcript.id == returningTo || queue.mergedAppends[transcript.id] == returningTo
+    }
+
+    private func willGoBack(_ transcript: Transcript) -> Bool {
+        queue.appendTargetsByTranscript[transcript.id] != nil
+            || queue.isWaitingToAppend(transcript.id)
     }
 
     private func askThenPolish(_ transcript: Transcript) {
@@ -33,9 +51,8 @@ extension RecordingResultView {
             return
         }
         consentRequest = AIConsentRequest(
-            // 同意也算進剛錄好的這一篇；存檔只記到秒，往前讓一秒才對得上。
-            coversFrom: transcript.createdAt.addingTimeInterval(-1),
-            onDecline: { keepRaw(queue.mergeIntoAppendTarget(transcript)) },
+            transcriptID: transcript.id,
+            onRefuse: { settleRaw(transcript) },
             onAgree: { retryPolish(transcript) }
         )
     }
@@ -57,8 +74,8 @@ extension RecordingResultView {
             previewCard(PlainTextExport.opening(of: transcript.displayText))
             message(Self.keptRawMessage(
                 isInEditor: returningTo != nil,
-                isMerged: transcript.id == returningTo,
-                isWaiting: queue.isWaitingToAppend(transcript.id)
+                isMerged: isBackInDraft(transcript),
+                isWaiting: willGoBack(transcript)
             ))
         }
     }
@@ -69,7 +86,7 @@ extension RecordingResultView {
             Button("打開這篇") { onOpenTranscript(transcript) }
                 .buttonStyle(PrimaryButtonStyle())
         }
-        if transcript.id != returningTo {
+        if !isBackInDraft(transcript) {
             Button("用 AI 整理") { askThenPolish(transcript) }
                 .buttonStyle(TextButtonStyle())
         }

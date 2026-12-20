@@ -14,6 +14,8 @@ import Foundation
 ///    再拿存檔裡最新的那份接、存、換上畫面。同一篇同一時間只有一個人寫，誰也蓋不掉誰。
 /// 6. 那頁正在打字就先等（`waitingAppends`）：注音選到一半時換字，編輯框下一個字會拿
 ///    沒有接上去的那份蓋回來。收鍵盤或離開那頁時接。等的時候 App 被殺，就是獨立一篇。
+/// 7. 沒同意送 AI 的（2026-12-20）：問得到就先問，不同意、滑掉、沒有畫面可以問，就用口語稿照 4～6 接。
+///    等的那段自己正在整理就先不接，整理完接整理好的（`finishInFlight`）。
 extension TranscriptionQueue {
     enum TakeInResult: Equatable {
         /// 已經寫進存檔，這是寫進去的那份。
@@ -63,11 +65,26 @@ extension TranscriptionQueue {
 
     /// 這篇是接著錄錄的就接回去，回接好的原篇；接不上、還在等的回它自己。
     func mergeIntoAppendTarget(_ added: Transcript) -> Transcript {
-        guard let target = appendTargetsByTranscript.removeValue(forKey: added.id) else {
+        if let target = appendTargetsByTranscript.removeValue(forKey: added.id) {
+            waitingAppends.append(WaitingAppend(addedID: added.id, target: target))
+        }
+        guard let waiting = waitingAppends.first(where: { $0.addedID == added.id }) else {
             return added
         }
-        waitingAppends.append(WaitingAppend(addedID: added.id, target: target))
-        return mergeWaiting(into: target.transcriptID)[added.id] ?? added
+        let targetID = waiting.target.transcriptID
+        return mergeWaiting(into: targetID, finishing: added.id)[added.id] ?? added
+    }
+
+    /// 一篇整理完：等著接到這篇的那幾段，現在可以接了；這篇自己在等著接回去的，也再試一次。
+    func finishInFlight(_ key: String) {
+        inFlight.remove(key)
+        guard let id = UUID(uuidString: key) else {
+            return
+        }
+        mergeWaiting(into: id)
+        if let waiting = waitingAppends.first(where: { $0.addedID == id }) {
+            mergeWaiting(into: waiting.target.transcriptID)
+        }
     }
 
     /// 自動續轉每一輪開頭叫一次：上次存檔一時讀不到、又沒有人開著那篇的，在這裡再接。
@@ -78,16 +95,22 @@ extension TranscriptionQueue {
     }
 
     /// 照整理好的順序一段一段接；碰到還不能接就停，後面的不插隊。回接上去的：那段的 id → 接好的原篇。
+    /// `finishing` 是剛整理完、還沒離開 `inFlight` 的那段，只有它自己可以在這時候接。
     @discardableResult
-    func mergeWaiting(into transcriptID: UUID) -> [UUID: Transcript] {
+    func mergeWaiting(into transcriptID: UUID, finishing: UUID? = nil) -> [UUID: Transcript] {
         var merged: [UUID: Transcript] = [:]
         for waiting in waitingAppends where waiting.target.transcriptID == transcriptID {
+            let isPolishingIt = inFlight.contains(waiting.addedID.uuidString)
+            guard !isPolishingIt || waiting.addedID == finishing else {
+                break
+            }
             let result = merge(waiting)
             guard result != .busy else {
                 break
             }
             waitingAppends.removeAll { $0 == waiting }
             if case let .taken(target) = result {
+                mergedAppends[waiting.addedID] = target.id
                 merged[waiting.addedID] = target
             }
         }

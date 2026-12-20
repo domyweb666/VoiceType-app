@@ -87,36 +87,75 @@ extension TranscriptDetailView {
         guard transcript.draftText == nil else {
             return
         }
-        AIConsentRequest.ask(in: $consentRequest) {
+        // 這次已經為這篇問過：滑掉之後再打開，不再自己跳出來。
+        queue.offeredConsent.insert(transcript.id)
+        AIConsentRequest.ask(in: $consentRequest, for: transcript.id) {
             let source = transcript
-            runPolish { await queue.retryPolish(source) }
+            runPolish { await queue.polishOnRequest(source) }
         }
     }
 
     /// 從捷徑、控制中心錄的，或在背景轉好的，那時沒有畫面可以問：打開這篇時問一次。
-    /// 只問本來就會自動整理的那幾篇，說過「先不要」的不問。等推頁的動畫跑完，太早升起來會沒反應。
+    /// 只問本來就會自動整理的那幾篇；說過「先不要」的、這次用的時候為這篇問過的都不問。等推頁的動畫跑完，太早升起來會沒反應。
     func offerConsentIfWaiting() {
         let window = TranscriptionQueue.resumePolishWithinSeconds
         let cutoff = Date().addingTimeInterval(-window)
-        guard !hasOfferedConsent, AppSettings.shared.aiConsent == .notAsked,
-              AIConsentRequest.isNeeded, !queue.inFlight.contains(transcript.id.uuidString),
-              TranscriptionQueue.needsPolishResume(transcript, since: cutoff)
+        guard !queue.inFlight.contains(transcript.id.uuidString),
+              TranscriptionQueue.needsPolishResume(transcript, since: cutoff),
+              queue.takeConsentOffer(for: transcript.id)
         else {
             return
         }
-        hasOfferedConsent = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(Self.focusDelayMilliseconds))
             polishThis()
         }
     }
 
-    /// S2-5「⋯ → 錄音與原稿 → 從錄音重新轉錄」：確認框按了重新轉錄才會叫。
-    func retranscribe() {
+    static let retranscribeNeedsConsentNote = "沒有重新轉錄，文字稿沒動。"
+        + "重轉之後要送給 Claude 整理，這件事你還沒同意。"
+    static let retranscribeNeedsKeyNote = "沒有重新轉錄，文字稿沒動。"
+        + "重轉之後要送給 Claude 整理，先到設定貼上金鑰。"
+
+    /// 「⋯ → 錄音與原稿」收好才叫：兩張頁疊著，問同意的那張升不起來。
+    func sourceClosed() {
+        guard retranscribesAfterSource else {
+            return
+        }
+        retranscribesAfterSource = false
+        retranscribe()
+    }
+
+    /// S2-5「從錄音重新轉錄」：確認框按了重新轉錄才會叫。
+    /// 有文字稿的篇先問同意：沒同意就重轉，舊的會不見、新的又整理不出來。多久以前的篇都一樣問。
+    private func retranscribe() {
+        guard transcript.draftText != nil, AIConsentRequest.isNeeded else {
+            startRetranscribe()
+            return
+        }
+        consentRequest = AIConsentRequest(
+            transcriptID: transcript.id,
+            onRefuse: { repolishFailure = Self.retranscribeNeedsConsentNote },
+            onAgree: startRetranscribe
+        )
+    }
+
+    private func startRetranscribe() {
         flushAutosave()
         isEditing = false
         let source = transcript
-        runPolish { await queue.retranscribe(source) }
+        runPolish({ await queue.retranscribe(source) }, then: applyRetranscribe)
+    }
+
+    /// 沒有金鑰時不會問同意，流水一樣擋下來；轉到一半收回同意的也是。
+    private func applyRetranscribe(_ outcome: TranscriptionQueue.Outcome?) {
+        guard case let .awaitingConsent(kept) = outcome, kept.draftText != nil else {
+            apply(outcome)
+            return
+        }
+        repolishFailure = AIConsentRequest.isNeeded
+            ? Self.retranscribeNeedsConsentNote
+            : Self.retranscribeNeedsKeyNote
     }
 
     /// 2026-12-09 米：當初用保留原聲整理的篇，用改得更多的那一種再整理一次（`+Repolish`）。確認框按了才會叫。

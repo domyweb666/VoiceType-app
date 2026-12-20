@@ -75,8 +75,10 @@ extension TranscriptionQueue {
             processedAny = true
             let outcome = await process(recordingAt: recording.url)
             switch outcome {
-            case .finished, .awaitingConsent, .polishFailed, .draftNotSaved, .progressUnreadable,
-                 nil:
+            case let .awaitingConsent(kept):
+                // 自動續轉沒有畫面可以問：補錄的那段先用口語稿接回原篇。
+                _ = mergeIntoAppendTarget(kept)
+            case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, nil:
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)
@@ -133,17 +135,15 @@ extension TranscriptionQueue {
             return
         }
         let cutoff = Date().addingTimeInterval(-Self.resumePolishWithinSeconds)
-        // 同意之前錄的不自動送，要使用者自己按「整理這篇」。
-        let consentedAt = settings.aiConsentGrantedAt ?? .distantPast
         let candidates = loaded.transcripts.reversed().filter {
-            $0.createdAt >= consentedAt && Self.needsPolishResume($0, since: cutoff)
+            canResumePolish($0, since: cutoff)
         }
         for candidate in candidates {
             // 面板或詳情頁正在潤飾這篇：不重送，同一篇不同時花兩次錢。
             // 輪到它之前可能接過錄音、整理過、刪掉了：照存檔裡最新的再判一次。
             guard !inFlight.contains(candidate.id.uuidString),
                   let transcript = try? store.load(id: candidate.id),
-                  Self.needsPolishResume(transcript, since: cutoff)
+                  canResumePolish(transcript, since: cutoff)
             else {
                 continue
             }

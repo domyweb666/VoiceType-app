@@ -23,9 +23,9 @@ struct TranscriptDetailView: View {
     /// 2026-12-09：用更強的潤飾再整理一次（`+Repolish`）：確認框開著沒、沒成功時要講的那句。
     @State var isConfirmingRepolish = false
     @State var repolishFailure: String?
-    /// 2026-12-20：要用 AI 但還沒同意時記著要做什麼；這次打開這頁問過了沒。
+    /// 2026-12-20：要用 AI 但還沒同意時記著要做什麼；錄音與原稿那張頁收好之後要不要重新轉錄。
     @State var consentRequest: AIConsentRequest?
-    @State var hasOfferedConsent = false
+    @State var retranscribesAfterSource = false
     @State var isConfirmingDelete = false
     /// Y1：匯出那張頁。
     @State var showsExport = false
@@ -127,7 +127,7 @@ struct TranscriptDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
             .safeAreaInset(edge: .bottom) { bottomLine }
-            .sheet(isPresented: $showsSource) { sourceSheet }
+            .sheet(isPresented: $showsSource, onDismiss: sourceClosed) { sourceSheet }
             .sheet(isPresented: $showsAIPanel, onDismiss: runAIPanelChoice) { aiPanel }
             .sheet(isPresented: $showsRewrites, onDismiss: openPendingRelated) { rewritesSheet }
             .sheet(isPresented: $derived.showsThreadsParts) { threadsPartsSheet }

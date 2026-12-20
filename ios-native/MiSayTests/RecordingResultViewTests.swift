@@ -55,6 +55,35 @@ final class RecordingResultViewTests: XCTestCase {
         XCTAssertNil(RecordingResultView.segmentText(for: .idle, recording: name))
     }
 
+    func test同意後重送_流水報文稿id_一樣算這一筆在潤飾() {
+        let name = "20261101-120000.wav"
+        let id = UUID()
+        let resent = RecordingResultView.ownActivity(
+            .polishing(recording: id.uuidString),
+            recording: name,
+            transcriptID: id
+        )
+        XCTAssertTrue(RecordingResultView.isPolishing(resent, recording: name))
+        XCTAssertEqual(
+            RecordingResultView.transcriptionCells(for: resent, recording: name, knownTotal: 2),
+            [.done, .done]
+        )
+
+        let others: [TranscriptionQueue.Activity] = [
+            .idle,
+            .polishing(recording: UUID().uuidString),
+            .polishing(recording: name),
+        ]
+        for activity in others {
+            let shown = RecordingResultView.ownActivity(
+                activity,
+                recording: name,
+                transcriptID: id
+            )
+            XCTAssertEqual(shown, activity)
+        }
+    }
+
     func test整理中進度條轉到第幾段前面算轉好() {
         let name = "20261101-120000.wav"
         let second = TranscriptionQueue.Activity.transcribing(

@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// 只通到 Anthropic（Claude API）的那條線。2026-12-10 米：「文字潤飾編輯換成 Claude API」，
 /// 潤飾、改寫、改這段、看整篇、拆篇都走這裡；轉錄改用手機自己的（`AppleTranscriber`），不經過這裡。
@@ -81,7 +82,7 @@ struct ClaudeClient {
 
         let data: Data
         do {
-            data = try await receive(request)
+            data = try await receive(request, needsConsent: needsConsent)
         } catch {
             try Self.checkConsent(needsConsent)
             throw error
@@ -115,10 +116,10 @@ struct ClaudeClient {
         }
     }
 
-    private func receive(_ request: URLRequest) async throws -> Data {
+    private func receive(_ request: URLRequest, needsConsent: Bool) async throws -> Data {
         let result: (Data, URLResponse)
         do {
-            result = try await session.data(for: request)
+            result = try await exchange(request, needsConsent: needsConsent)
         } catch let error as URLError {
             throw Failure(urlError: error)
         } catch {
@@ -133,6 +134,37 @@ struct ClaudeClient {
             throw Self.failure(statusCode: http.statusCode)
         }
         return data
+    }
+
+    /// 不用 `session.data(for:)`：它建好請求就馬上送，中間插不進檢查。這裡先建好、登記進 session，
+    /// 再看最後一次同意才開始送。收回時先改設定再取消登記過的：看到舊設定的那個請求一定已經登記了，
+    /// 會被 `cancelTextRequests` 取消。剩下的空檔只有「開始送」到「被取消」之間，已經上路的字收不回來。
+    private func exchange(
+        _ request: URLRequest,
+        needsConsent: Bool
+    ) async throws -> (Data, URLResponse) {
+        let slot = OSAllocatedUnfairLock<URLSessionDataTask?>(initialState: nil)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = session.dataTask(with: request) { data, response, error in
+                    if let data, let response, error == nil {
+                        continuation.resume(returning: (data, response))
+                    } else {
+                        continuation.resume(throwing: error ?? URLError(.badServerResponse))
+                    }
+                }
+                slot.withLock { $0 = task }
+                let isWithheld = needsConsent && AIConsent.stored() != .granted
+                if isWithheld || Task.isCancelled {
+                    task.cancel()
+                }
+                // 取消過的不會真的送出去；照樣叫一次，上面才一定等得到結果。
+                task.resume()
+            }
+        } onCancel: {
+            let task = slot.withLock { $0 }
+            task?.cancel()
+        }
     }
 
     /// 照 Anthropic 官方錯誤碼分堆（2026-12 查證）：401、403 金鑰不能用；402 是帳單沒錢，等再久都一樣；

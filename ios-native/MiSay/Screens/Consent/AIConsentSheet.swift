@@ -10,8 +10,8 @@ struct AIConsentSheet: View {
     @ScaledMetric(relativeTo: .headline) private var circle = Token.Shape.reviewKindCircle
 
     static let title = "要把文字送給 Claude 整理嗎？"
-    static let sentNote = "整理、改寫、取標題時，會送口語稿、文字稿、自訂詞彙和你打的要求。"
-        + "錄音時也會一邊錄，一邊送轉好的字。"
+    static let sentNote = "整理、取標題、改寫、看整篇、拆成幾篇、潤飾這段，都會送。"
+        + "送的是口語稿、文字稿、自訂詞彙和你打的要求。錄音時也會一邊錄，一邊送轉好的字。"
     static let recipientNote = "Anthropic 公司的 Claude。從這支手機直接送過去，用你自己的金鑰，費用也算在那把金鑰上。"
     static let audioNote = "錄音在手機上轉成文字，檔案不會送給 Claude。"
     static let checkNote = "AI 會寫錯。稿子裡的事實、數字和人名，用之前自己查一次。"

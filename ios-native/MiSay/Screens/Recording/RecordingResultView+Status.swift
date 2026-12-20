@@ -46,6 +46,18 @@ extension RecordingResultView {
         }
     }
 
+    /// 重送整理（按「同意」「再試一次」）時，流水報的是文稿 id；換成錄音檔名，下面幾個才認得是這一筆。
+    static func ownActivity(
+        _ activity: TranscriptionQueue.Activity,
+        recording: String,
+        transcriptID: UUID?
+    ) -> TranscriptionQueue.Activity {
+        guard let transcriptID, activity == .polishing(recording: transcriptID.uuidString) else {
+            return activity
+        }
+        return .polishing(recording: recording)
+    }
+
     /// 「第 2／3 段」：只有這一筆在轉、而且切成兩段以上才說。
     static func segmentText(
         for activity: TranscriptionQueue.Activity,

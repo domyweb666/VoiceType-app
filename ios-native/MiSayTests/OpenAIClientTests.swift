@@ -190,6 +190,8 @@ final class FakeOpenAIServer: URLProtocol {
     enum Reply {
         case http(status: Int, body: String)
         case failure(URLError.Code)
+        /// 收了不回，等到被取消。
+        case never
     }
 
     nonisolated(unsafe) static var reply: Reply = .http(status: 200, body: "")
@@ -274,6 +276,8 @@ final class FakeOpenAIServer: URLProtocol {
             client?.urlProtocolDidFinishLoading(self)
         case let .failure(code):
             client?.urlProtocol(self, didFailWithError: URLError(code))
+        case .never:
+            break
         }
     }
 

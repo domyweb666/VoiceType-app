@@ -3,9 +3,10 @@ import SwiftUI
 /// 使用者按了要用 AI 的東西、但還沒同意：先記著他要做什麼，同意之後接著做，不用再按一次。
 struct AIConsentRequest: Identifiable {
     let id = UUID()
-    /// 同意算到哪一刻起錄的篇（`AppSettings.aiConsentGrantedAt`）。
-    var coversFrom = Date()
-    var onDecline: () -> Void = {}
+    /// 為哪一篇問的：同意那一刻就記下，之後中斷了，這一篇可以接著做（`AppSettings.coverWithAIConsent`）。
+    var transcriptID: UUID?
+    /// 按「先不要」、往下滑掉都會叫：這次不送，畫面要收尾。
+    var onRefuse: () -> Void = {}
     let onAgree: () -> Void
 
     /// 沒金鑰先不問：那時送不出去，畫面會先講金鑰，不連跳兩張。
@@ -20,13 +21,14 @@ struct AIConsentRequest: Identifiable {
     /// 不用問就直接做；要問就升起那張頁，同意了才做。
     static func ask(
         in request: Binding<AIConsentRequest?>,
+        for transcriptID: UUID? = nil,
         then action: @escaping () -> Void
     ) {
         guard isNeeded else {
             action()
             return
         }
-        request.wrappedValue = AIConsentRequest(onAgree: action)
+        request.wrappedValue = AIConsentRequest(transcriptID: transcriptID, onAgree: action)
     }
 }
 
@@ -37,29 +39,32 @@ extension View {
     }
 }
 
-/// 往下滑關掉是還沒決定：什麼都不記，這次不送。
+/// 往下滑關掉是還沒決定：設定裡什麼都不記，這次不送。
 private struct AIConsentPrompt: ViewModifier {
     @Binding var request: AIConsentRequest?
     /// 等這張收好才做：接下來可能要升起別張頁，兩張疊著會升不起來。
+    /// 一升起來先當成不同意，按了「同意」才換掉，滑掉也就收得了尾。
     @State private var afterClosing: (() -> Void)?
 
     func body(content: Content) -> some View {
         content.sheet(item: $request, onDismiss: finish) { asked in
             AIConsentSheet(
-                onAgree: {
-                    AppSettings.shared.grantAIConsent(from: asked.coversFrom)
-                    close(then: asked.onAgree)
-                },
+                onAgree: { agree(to: asked) },
                 onDecline: {
                     AppSettings.shared.declineAIConsent()
-                    close(then: asked.onDecline)
+                    request = nil
                 }
             )
+            .onAppear { afterClosing = asked.onRefuse }
         }
     }
 
-    private func close(then action: @escaping () -> Void) {
-        afterClosing = action
+    private func agree(to asked: AIConsentRequest) {
+        AppSettings.shared.grantAIConsent()
+        if let transcriptID = asked.transcriptID {
+            AppSettings.shared.coverWithAIConsent(transcriptID)
+        }
+        afterClosing = asked.onAgree
         request = nil
     }
 

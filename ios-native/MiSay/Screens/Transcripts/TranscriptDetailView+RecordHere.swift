@@ -5,9 +5,12 @@ import SwiftUI
 /// 只有這頁會寫這篇的存檔（`takeIn`）；接之前先讓編輯框把手上的字交出來，換字之後它才不會拿舊的蓋回來。
 extension TranscriptDetailView {
     static let waitingNote = "剛才錄的整理好了，按「完成」就放進來。"
+    /// 沒同意送 AI 的：接回來的是口語稿，不說「整理好」。
+    static let waitingRawNote = "剛才錄的轉成文字了，按「完成」就放進來。"
     static let takenInNote = "剛才錄的放進來了。"
     static let movedToEndNote = "剛才錄的那段找不到原本的位置（那附近改過了），接在最後面。"
     static let pendingNote = "整理好會放回這篇，可以先繼續寫。"
+    static let pendingRawNote = "轉成文字後會放回這篇，可以先繼續寫。"
 
     /// 面板、登記成「正開著」、鍵盤收起來時接上等著的那段。包在這裡，主檔的 body 不用再長。
     func withRecording(_ content: some View) -> some View {
@@ -147,7 +150,7 @@ extension TranscriptDetailView {
     /// 面板收起來，那段還在整理或等網路：講一聲會回到哪裡。已經接好的這時才看得到，現在播。
     private func recorderClosed() {
         if queue.hasUnfinishedAppend(to: transcript.id) {
-            showNote(Self.pendingNote)
+            showNote(AIConsentRequest.isNeeded ? Self.pendingRawNote : Self.pendingNote)
         }
         playLandings()
     }
@@ -172,7 +175,7 @@ extension TranscriptDetailView {
         at insertion: InsertionPoint?
     ) -> TranscriptionQueue.TakeInResult {
         guard !isEditing, !isLocked else {
-            showNote(Self.waitingNote)
+            showNote(added.draftText == nil ? Self.waitingRawNote : Self.waitingNote)
             return .busy
         }
         endTyping()

@@ -16,6 +16,10 @@ extension TranscriptionQueue {
         guard !inFlight.contains(name) else {
             return nil
         }
+        guard !wouldLoseDraft(transcript) else {
+            return .awaitingConsent(transcript)
+        }
+        settings.coverWithAIConsent(transcript.id)
         // 解碼之前就算在用：背景壓縮不會同時動這個檔（K 審查）。
         inFlight.insert(name)
         retranscribing.insert(transcript.id)
@@ -43,11 +47,24 @@ extension TranscriptionQueue {
         case let .failure(stopped):
             return stopped.value
         }
+        return await replaceAndPolish(transcript, with: rawText, job: job, url: url)
+    }
+
+    private func replaceAndPolish(
+        _ transcript: Transcript,
+        with rawText: String,
+        job: RecordingTranscriptionJob,
+        url: URL
+    ) async -> Outcome {
+        // 轉的時候收回了同意：舊的文字稿留著。
+        guard !wouldLoseDraft(transcript) else {
+            return .awaitingConsent(transcript)
+        }
         guard let updated = saveRetranscribed(rawText, of: transcript, job: job, url: url) else {
             return .storageFailed
         }
         job.cleanUp(recordingAt: url)
-        activity = .polishing(recording: name)
+        activity = .polishing(recording: transcript.id.uuidString)
         return await polishAndSave(updated)
     }
 

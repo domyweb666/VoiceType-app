@@ -7,4 +7,13 @@ final class TranscriptReadyNoticeTests: XCTestCase {
         XCTAssertEqual(TranscriptReadyNotice.body(durationSeconds: 20), "剛才那段整理好了，點開看。")
         XCTAssertEqual(TranscriptReadyNotice.body(durationSeconds: 61 * 60), "61 分鐘那段整理好了，點開看。")
     }
+
+    func test沒同意送AI的_通知講口語稿_不說整理好了() {
+        XCTAssertEqual(TranscriptReadyNotice.rawTitle, "口語稿好了")
+        XCTAssertEqual(TranscriptReadyNotice.rawBody(durationSeconds: 20), "剛才那段轉成文字了，點開看。")
+        XCTAssertEqual(
+            TranscriptReadyNotice.rawBody(durationSeconds: 61 * 60),
+            "61 分鐘那段轉成文字了，點開看。"
+        )
+    }
 }

@@ -4,9 +4,10 @@ import SwiftUI
 /// 關掉就擋住之後的請求，正在路上的也取消（`AppSettings.declineAIConsent`）。
 struct AIConsentSection: View {
     static let title = "用 AI 整理和改寫"
-    static let sentNote = "打開時，口語稿、文字稿、自訂詞彙和你打的要求，會從這支手機送到 Anthropic 公司的 Claude。"
+    static let sentNote = "打開時，整理、取標題、改寫、看整篇、拆成幾篇、潤飾這段，都會把文字送到 Anthropic 公司的 Claude。"
+        + "送的是口語稿、文字稿、自訂詞彙和你打的要求，從這支手機直接送。"
         + "錄音時也會一邊錄，一邊送轉好的字。錄音檔不會送。"
-    static let offNote = "關掉馬上停：錄音和轉文字照常，不再整理、改寫、取標題。已經送出去的收不回來。"
+    static let offNote = "關掉馬上停，上面那些都不做，錄音和轉文字照常。已經送出去的收不回來。"
 
     var body: some View {
         Section {

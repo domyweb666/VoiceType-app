@@ -76,7 +76,7 @@ extension TranscriptDetailView {
             transcript: transcript,
             recordingURL: RetainedRecordings().existingURL(for: transcript.id),
             queue: queue,
-            onRetranscribe: retranscribe
+            onRetranscribe: { retranscribesAfterSource = true }
         )
     }
 }

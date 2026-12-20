@@ -10,6 +10,11 @@ extension TranscriptionQueue {
         guard !inFlight.contains(name) else {
             return nil
         }
+        // 等的時候已經接回原篇：再整理會多存一篇重複的，直接回接好的那篇。
+        if let targetID = mergedAppends[transcript.id] {
+            let target = try? store.load(id: targetID)
+            return target.map { Outcome.finished($0) }
+        }
         // 手上那份可能是舊的：別處整理好了、接過錄音，就不用再送。
         // 存檔一時讀不到就不送：拿舊的去潤飾會白花錢，也可能蓋掉新的。
         let current: Transcript
@@ -73,7 +78,8 @@ extension TranscriptionQueue {
         return await finishPolished(polished)
     }
 
-    /// 說過不要的人，接著錄的那段直接用口語稿接回原篇。還沒決定的先留成獨立一篇，等他答。
+    /// 說過不要的人，接著錄的那段直接用口語稿接回原篇。還沒決定的先留成獨立一篇，由叫的人問；
+    /// 問不到（面板收了、滑掉、自動續轉）就叫 `mergeIntoAppendTarget` 用口語稿接。
     private func keepingRaw(_ transcript: Transcript) -> Outcome {
         guard AIConsent.stored() == .declined else {
             return .awaitingConsent(transcript)
@@ -85,8 +91,9 @@ extension TranscriptionQueue {
     /// 通知不等標題：在背景時手機給的時間不多，等標題可能等到 App 被暫停，通知就發不出去。
     /// 併進原篇、還在等著併的那段不取：它會變成原篇的一部分，標題歸原篇。
     private func finishPolished(_ polished: Transcript) async -> Outcome {
+        settings.uncoverAIConsent(polished.id)
         let finished = mergeIntoAppendTarget(polished)
-        postReadyNotice(for: finished)
+        postReadyNotice(for: finished, isPolished: true)
         guard finished.id == polished.id, !isWaitingToAppend(polished.id) else {
             return .finished(finished)
         }
@@ -166,18 +173,20 @@ extension TranscriptionQueue {
     }
 
     /// 還在等著接回去的那段，通知點下去要打開的是原本那篇：獨立那一篇等一下就併掉了。
-    private func postReadyNotice(for finished: Transcript) {
+    /// `isPolished` 是 false：沒同意送 AI，只轉成了口語稿。
+    func postReadyNotice(for finished: Transcript, isPolished: Bool) {
         // 整理到一半被丟進垃圾桶：點通知也打不開，不發。
         guard finished.trashedAt == nil else {
             return
         }
-        guard let waiting = waitingAppends.first(where: { $0.addedID == finished.id }) else {
-            TranscriptReadyNotice().post(for: finished)
+        let waiting = waitingAppends.first { $0.addedID == finished.id }?.target
+        guard let pendingTarget = waiting ?? appendTargetsByTranscript[finished.id] else {
+            TranscriptReadyNotice().post(for: finished, isPolished: isPolished)
             return
         }
         let stored = (try? store.loadAll())?.transcripts ?? []
-        let target = stored.first { $0.id == waiting.target.transcriptID }
-        TranscriptReadyNotice().post(for: target ?? finished)
+        let target = stored.first { $0.id == pendingTarget.transcriptID }
+        TranscriptReadyNotice().post(for: target ?? finished, isPolished: isPolished)
     }
 
     func polishChunk(

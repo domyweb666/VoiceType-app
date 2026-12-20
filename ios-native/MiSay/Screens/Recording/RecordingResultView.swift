@@ -39,6 +39,8 @@ struct RecordingResultView: View {
     @State var consentRequest: AIConsentRequest?
     /// 整理中進度條要畫幾格（這段錄音切成幾段）。
     @State var segmentTotal = 1
+    /// 重送整理的是哪一篇：那時流水報的是文稿 id，不是錄音檔名。
+    @State var polishingID: UUID?
 
     var body: some View {
         RecordingTrayLayout {
@@ -71,7 +73,9 @@ struct RecordingResultView: View {
     }
 
     /// 收起來：原地版回到待機，半頁面板收下去。
+    /// 先記下沒有畫面了：收起來的動畫還沒跑完就轉好，也不會再問同意。
     func close() {
+        isShown = false
         if let onClose {
             onClose()
         } else {
@@ -89,8 +93,9 @@ struct RecordingResultView: View {
 
     func retryPolish(_ transcript: Transcript) {
         status = .processing
+        polishingID = transcript.id
         Task { @MainActor in
-            let outcome = await queue.retryPolish(transcript)
+            let outcome = await queue.polishOnRequest(transcript)
             finish(outcome)
         }
     }
@@ -104,7 +109,7 @@ struct RecordingResultView: View {
         }
     }
 
-    /// 費用說明 2026-12-20 併進同意那張頁，這裡只剩「錄過音了」的記號，更新提示與潤飾方式的預設還在看它。
+    /// 費用說明 2026-12-20 併進同意那張頁，這裡只剩「錄過音了」的記號，更新提示還在看它。
     /// Apple 本機沒轉出來時不算。
     private func markCostNoticeSeen(after outcome: TranscriptionQueue.Outcome?) {
         guard let outcome, outcome != .noAPIKey, outcome != .progressUnreadable else {

@@ -6,7 +6,11 @@ import SwiftUI
 extension RecordingResultView {
     var processingStage: some View {
         let name = recordingURL.lastPathComponent
-        let activity = queue.activity
+        let activity = Self.ownActivity(
+            queue.activity,
+            recording: name,
+            transcriptID: polishingID
+        )
         let cells = Self.transcriptionCells(
             for: activity,
             recording: name,

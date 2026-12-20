@@ -16,6 +16,8 @@ struct PendingListView: View {
     @State private var isConfirmingDelete = false
     @State private var deleteCount = 0
     @State private var consentRequest: AIConsentRequest?
+    /// 轉到一半離開這頁，就沒有畫面可以問同意。
+    @State private var isShown = false
 
     var body: some View {
         List {
@@ -80,6 +82,8 @@ struct PendingListView: View {
         }
         .aiConsentPrompt($consentRequest)
         .task { reload() }
+        .onAppear { isShown = true }
+        .onDisappear { isShown = false }
     }
 
     private func processOne(_ recording: PendingRecordings.Recording) {
@@ -90,16 +94,26 @@ struct PendingListView: View {
             case .finished, .polishFailed, .draftNotSaved, nil:
                 break
             case let .awaitingConsent(transcript):
-                // 字已經轉好存好了，只差整理。
-                AIConsentRequest.ask(in: $consentRequest) {
-                    Task { _ = await queue.retryPolish(transcript) }
-                }
+                askToPolish(transcript)
             default:
                 processFailed = true
             }
             reload()
             onChange()
         }
+    }
+
+    /// 字已經轉好存好了，只差整理。還沒問過才問；說過「先不要」的照常留口語稿。
+    private func askToPolish(_ transcript: Transcript) {
+        guard isShown, queue.takeConsentOffer(for: transcript.id) else {
+            _ = queue.mergeIntoAppendTarget(transcript)
+            return
+        }
+        consentRequest = AIConsentRequest(
+            transcriptID: transcript.id,
+            onRefuse: { _ = queue.mergeIntoAppendTarget(transcript) },
+            onAgree: { Task { _ = await queue.polishOnRequest(transcript) } }
+        )
     }
 
     private func row(_ recording: PendingRecordings.Recording) -> some View {

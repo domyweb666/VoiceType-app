@@ -8,6 +8,7 @@ final class AIConsentTests: XCTestCase {
     private let keyStore = TestKeyStore()
     private let settings = AppSettings.shared
     private let suiteName = "AIConsentTests"
+    private var textFailure: OpenAIClient.Failure?
     private let reply = #"{"content":[{"type":"text","text":"稿。"}],"stop_reason":"end_turn"}"#
 
     override func setUp() async throws {
@@ -132,6 +133,47 @@ final class AIConsentTests: XCTestCase {
         }
         await assertBlocked { _ = try await self.polish("稿", with: polisher) }
         XCTAssertEqual(FakeOpenAIServer.requestCount, 2)
+    }
+
+    func test收回同意_路上的文字請求真的被取消_問模型清單的不動() async {
+        settings.grantAIConsent()
+        FakeOpenAIServer.reply = .never
+        let arrived = expectation(description: "兩個請求都到了")
+        arrived.expectedFulfillmentCount = 2
+        FakeOpenAIServer.onRequest = { arrived.fulfill() }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FakeOpenAIServer.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let client = ClaudeClient(session: session)
+
+        let ended = expectation(description: "文字請求停下來")
+        let text = Task {
+            do {
+                _ = try await client.send(
+                    path: Polisher.endpointPath,
+                    method: "POST",
+                    body: Data("稿".utf8),
+                    contentType: nil,
+                    timeoutSeconds: 60
+                )
+            } catch {
+                textFailure = error as? OpenAIClient.Failure
+            }
+            ended.fulfill()
+        }
+        let list = Task { try await client.listModels() }
+        await fulfillment(of: [arrived], timeout: 10)
+
+        // 假伺服器永遠不回，所以只有真的取消，文字那個才停得下來。
+        settings.declineAIConsent()
+        await client.cancelTextRequests()
+        await fulfillment(of: [ended], timeout: 10)
+        XCTAssertEqual(textFailure, .consentRequired)
+        let left = await session.allTasks.filter { $0.state == .running }
+        XCTAssertEqual(left.compactMap { $0.originalRequest?.url?.path }, ["/v1/models"])
+        text.cancel()
+        list.cancel()
     }
 
     // MARK: - 工具

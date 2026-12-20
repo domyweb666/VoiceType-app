@@ -73,6 +73,10 @@ final class TranscriptionQueue {
     /// 只記在記憶體：App 被殺的話，那段會變成獨立的一篇，字不會丟。
     var appendTargets: [String: AppendTarget] = [:]
     var appendTargetsByTranscript: [UUID: AppendTarget] = [:]
+    /// 已經接回原篇的那幾段（那段的 id → 原篇）：手上還拿著舊的那段時，不准再整理一次又存出來。
+    var mergedAppends: [UUID: UUID] = [:]
+    /// 自己跳出來問過同意的篇（`takeConsentOffer`）。
+    @ObservationIgnored var offeredConsent: Set<UUID> = []
     /// 打字時在游標處接著錄，等的時候那附近被改掉、只好接在最後面的篇；詳情頁打開時講一聲就拿掉。
     var insertionsMovedToEnd: Set<UUID> = []
     /// 正開在詳情頁的篇：往它接字要交給那頁自己接（存檔順序寫在 `TranscriptionQueue+Append.swift`）。
@@ -142,15 +146,7 @@ final class TranscriptionQueue {
         let polishKey = transcript.id.uuidString
         inFlight.insert(polishKey)
         defer { finishInFlight(polishKey) }
-        return await polishAndSave(transcript)
-    }
-
-    /// 一篇整理完：等著接到這篇的那幾段，現在可以接了。
-    func finishInFlight(_ key: String) {
-        inFlight.remove(key)
-        if let id = UUID(uuidString: key) {
-            mergeWaiting(into: id)
-        }
+        return await polishOrNotifyRaw(transcript)
     }
 
     /// 轉錄這一步。OpenAI 的錯原樣帶回；讀不到錄音是 `.recordingUnreadable`；被取消時不給結局。
