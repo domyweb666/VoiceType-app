@@ -45,7 +45,7 @@ final class AppleTranscriberTests: XCTestCase {
     func test本機轉錄失敗原因講人話() {
         XCTAssertEqual(
             RecordingResultView.reason(for: .unavailable),
-            "這支手機現在不能用 iPhone 內建轉錄，要 iOS 26 以上。"
+            "這支手機現在不能用 iPhone 內建轉錄。"
         )
         XCTAssertEqual(
             RecordingResultView.reason(for: .modelNotInstalled),

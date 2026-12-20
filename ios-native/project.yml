@@ -5,7 +5,7 @@ name: MiSay
 options:
   bundleIdPrefix: org.domyweb
   deploymentTarget:
-    iOS: "17.0" # 2026-10-31 米定：Tokens 的彈簧動畫與觸覺回饋是 iOS 17 的寫法
+    iOS: "26.0" # 2026-12-21 米定：從 17.0 提到 26.0；App、小工具擴充、測試都吃這一個值
 
 # 版號與 build 號放專案層：App 與小工具擴充要一致 App Store 才收，兩個 target 讀同一個值。
 # CI 從 tag 與流水號帶入（ios-release.yml），這裡只是佔位。

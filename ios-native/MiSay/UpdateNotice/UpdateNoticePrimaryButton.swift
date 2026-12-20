@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 模組自己的主要按鈕：系統的膠囊按鈕，iOS 26 是玻璃凸起樣式。
+/// 模組自己的主要按鈕：系統的膠囊按鈕，玻璃凸起樣式（iOS 26 起）。
 struct UpdateNoticePrimaryButton: View {
     let title: String
     let style: UpdateNoticeStyle
@@ -8,7 +8,7 @@ struct UpdateNoticePrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        let button = Button(action: action) {
+        Button(action: action) {
             Text(title)
                 .font(style.fonts.title)
                 .foregroundStyle(style.colors.onAccent)
@@ -17,11 +17,6 @@ struct UpdateNoticePrimaryButton: View {
         }
         .buttonBorderShape(.capsule)
         .tint(style.colors.accent)
-
-        if #available(iOS 26, *) {
-            button.buttonStyle(.glassProminent)
-        } else {
-            button.buttonStyle(.borderedProminent)
-        }
+        .buttonStyle(.glassProminent)
     }
 }

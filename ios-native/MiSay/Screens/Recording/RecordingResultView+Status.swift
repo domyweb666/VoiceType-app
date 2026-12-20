@@ -38,7 +38,7 @@ extension RecordingResultView {
     static func reason(for failure: AppleTranscriber.Failure) -> String {
         switch failure {
         case .unavailable:
-            "這支手機現在不能用 iPhone 內建轉錄，要 iOS 26 以上。"
+            "這支手機現在不能用 iPhone 內建轉錄。"
         case .modelNotInstalled:
             "Apple 的語音模型還沒下載好，連上網路後再試一次。"
         case .analysisFailed:

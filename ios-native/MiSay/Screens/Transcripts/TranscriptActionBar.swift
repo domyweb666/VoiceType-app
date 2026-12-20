@@ -7,8 +7,7 @@ import SwiftUI
 /// 2026-12-15 米：「圖1下方的選單排版我覺得很醜，你優化一下」：原本整條白底、上緣細線、四欄一樣寬，
 /// 每欄一顆粗膠囊，像 Android 的分頁列，四顆一樣重，看不出哪顆是主要的。改成浮在頁面上的兩顆：
 /// 左邊一顆工具膠囊裝三個工具（圖示在上、小字在下，沒有各自的底，像 iOS 26 的分頁列），
-/// 右邊分開一顆紅色「AI」，主要動作一眼就分得出來。工具膠囊在 iOS 26 用系統的玻璃，
-/// 舊系統用白底、細框、淡淡一層陰影（頁面本身是白的，沒有框跟陰影就看不出邊）。
+/// 右邊分開一顆紅色「AI」，主要動作一眼就分得出來。工具膠囊用系統的玻璃。
 struct TranscriptActionBar: View {
     let hasText: Bool
     /// 面板裡至少一項按得下去。
@@ -31,18 +30,17 @@ struct TranscriptActionBar: View {
     }
 
     private var toolCapsule: some View {
-        capsuleBackground(
-            HStack(spacing: .zero) {
-                tool("複製", systemImage: "doc.on.doc", action: onCopy)
-                    .disabled(!hasText)
-                    .accessibilityLabel("複製全文")
-                tool("匯出", systemImage: "square.and.arrow.up", action: onExport)
-                    .disabled(!hasText)
-                tool("接著錄", systemImage: "mic.badge.plus", action: onRecord)
-                    .disabled(!canRecord)
-            }
-            .padding(.horizontal, Token.Space.s)
-        )
+        HStack(spacing: .zero) {
+            tool("複製", systemImage: "doc.on.doc", action: onCopy)
+                .disabled(!hasText)
+                .accessibilityLabel("複製全文")
+            tool("匯出", systemImage: "square.and.arrow.up", action: onExport)
+                .disabled(!hasText)
+            tool("接著錄", systemImage: "mic.badge.plus", action: onRecord)
+                .disabled(!canRecord)
+        }
+        .padding(.horizontal, Token.Space.s)
+        .glassEffect(.regular, in: Capsule())
     }
 
     private var aiButton: some View {
@@ -63,28 +61,6 @@ struct TranscriptActionBar: View {
             ToolLabel(title: title, systemImage: systemImage)
         }
         .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private func capsuleBackground(_ tools: some View) -> some View {
-        if #available(iOS 26, *) {
-            tools.glassEffect(.regular, in: Capsule())
-        } else {
-            // 陰影掛在底下那顆膠囊上，不掛在整顆上：掛在整顆上連圖示和字都會有影子。
-            tools.background {
-                Capsule()
-                    .fill(Token.Colors.rowBackground)
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(Token.Colors.separator, lineWidth: Token.Shape.hairline)
-                    }
-                    .shadow(
-                        color: Token.Colors.shadow.opacity(Token.Elevation.actionBarShadowOpacity),
-                        radius: Token.Elevation.actionBarShadowRadius,
-                        y: Token.Elevation.actionBarShadowY
-                    )
-            }
-        }
     }
 }
 
@@ -113,7 +89,7 @@ private struct ToolLabel: View {
     }
 }
 
-/// 右邊分開的紅色主要按鈕，每個系統版本都是紅膠囊白字。高度由外面撐成跟工具膠囊一樣。
+/// 右邊分開的紅色主要按鈕，紅膠囊白字。高度由外面撐成跟工具膠囊一樣。
 private struct AIButtonLabel: View {
     @Environment(\.isEnabled) private var isEnabled
 

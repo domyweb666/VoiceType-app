@@ -41,7 +41,6 @@ extension TranscriptDetailView {
     }
 
     /// 鍵盤上方多一排：格式（`FormatBar`）、在這裡接著錄、選一段叫 AI 改（W4）。
-    /// 用舊的編輯框而且是 iOS 17 的，拿不到選取範圍，只能打字。
     var editor: some View {
         Group {
             if usesPlainEditor {
@@ -53,7 +52,7 @@ extension TranscriptDetailView {
                     jump: $jumpTarget,
                     handle: editorHandle
                 )
-            } else if #available(iOS 18, *) {
+            } else {
                 DraftEditor(
                     text: $draftEdit,
                     canRecordHere: !isLocked,
@@ -61,10 +60,6 @@ extension TranscriptDetailView {
                     isEditing: isEditing,
                     jump: $jumpTarget
                 )
-            } else {
-                TextEditor(text: $draftEdit)
-                    .accessibilityLabel("文字稿正文")
-                    .padding(.horizontal, Token.Space.editorSide)
             }
         }
         .font(Token.Fonts.body)

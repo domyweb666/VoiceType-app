@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// 用系統 TextEditor 的編輯框（iOS 18 起）。2026-11-24 起是退路，設定 → 進階「用舊的編輯框」打開才用。鍵盤上方一排：
+/// 用系統 TextEditor 的編輯框。2026-11-24 起是退路，設定 → 進階「用舊的編輯框」打開才用。鍵盤上方一排：
 /// - 格式：共用的 `FormatBar`，只插 Markdown 記號，文字稿還是純文字。
 /// - 2026-11-09 在這裡接著錄：記下游標位置，錄好、整理好就插回這裡（米：中間要補內容，不是只能接在最後）。
 /// - W4「改這段」：選一段叫 AI 縮短、講清楚一點、改口語、改書面；改好升起 `PassagePreviewSheet`，按「換上」才換。
 ///   在 `DraftEditor+Passage.swift`。
-/// 選取範圍要 iOS 18 的 `TextEditor(text:selection:)`；iOS 17 照舊只用一般編輯框，沒有這一排。
+/// 選取範圍靠 `TextEditor(text:selection:)`。
 /// 2026-11-10：v0.2.7 換成 UIKit 編輯框（邊打邊變樣）後，米真機打開文字稿一片白，退回系統的 TextEditor；
 /// 那版在 commit 6e0a31a（`MarkdownTextView`、`MarkdownStyler`），找到原因再接回來。
 @available(iOS 18, *)
