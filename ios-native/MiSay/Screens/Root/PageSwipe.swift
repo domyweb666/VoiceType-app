@@ -41,6 +41,35 @@ final class PageSwipeAnchor: UIView {
     }
 }
 
+/// 手停住以後系統回報的速度還是停住前的舊值，所以自己記手指最後一次真的在動是什麼時候。
+/// 每次拖都從新的一份開始。
+struct PageSwipePace {
+    /// 停超過這麼久才放手，就當成沒有在甩。
+    static let stillSeconds: TimeInterval = 0.1
+    /// 手指按著不動也會一直回報很小的移動，離上次記的位置不到這麼遠就不算在動。
+    static let smallestMove: CGFloat = 1
+
+    private var position: CGFloat = 0
+    private var movedAt: TimeInterval
+
+    init(startedAt time: TimeInterval) {
+        movedAt = time
+    }
+
+    mutating func move(to translation: CGFloat, at time: TimeInterval) {
+        guard abs(translation - position) >= Self.smallestMove else {
+            return
+        }
+        position = translation
+        movedAt = time
+    }
+
+    /// 放手時該用的速度：剛動完照系統給的，停過就是零。
+    func releaseVelocity(_ velocity: CGFloat, at time: TimeInterval) -> CGFloat {
+        time - movedAt > Self.stillSeconds ? 0 : velocity
+    }
+}
+
 @MainActor
 final class PageSwipeHandler: NSObject, UIGestureRecognizerDelegate {
     /// 橫的要比直的多這麼多倍才算換頁，斜著捲清單不會誤認。
@@ -49,6 +78,9 @@ final class PageSwipeHandler: NSObject, UIGestureRecognizerDelegate {
     let pan = UIPanGestureRecognizer()
     var swipe: PageSwipe
     private weak var touchedView: UIView?
+    private weak var latestTouch: UITouch?
+    private weak var dragTouch: UITouch?
+    private var pace = PageSwipePace(startedAt: 0)
 
     init(swipe: PageSwipe) {
         self.swipe = swipe
@@ -63,6 +95,7 @@ final class PageSwipeHandler: NSObject, UIGestureRecognizerDelegate {
         shouldReceive touch: UITouch
     ) -> Bool {
         touchedView = touch.view
+        latestTouch = touch
         return true
     }
 
@@ -94,17 +127,26 @@ final class PageSwipeHandler: NSObject, UIGestureRecognizerDelegate {
         return false
     }
 
+    /// 手指這一下發生的時間。不用「現在」，不然畫面卡一下會把快甩誤認成停住。兩個都是從開機算起的秒數。
+    private var touchTime: TimeInterval {
+        dragTouch?.timestamp ?? CACurrentMediaTime()
+    }
+
     @objc private func panned() {
         let moved = pan.translation(in: pan.view).x
         switch pan.state {
         case .began:
             // 認出手勢之前手指已經走了一小段，從零算起畫面才不會跳一下。
             pan.setTranslation(.zero, in: pan.view)
+            dragTouch = latestTouch
+            pace = PageSwipePace(startedAt: touchTime)
             swipe.onBegan(Self.step(for: pan.velocity(in: pan.view).x))
         case .changed:
+            pace.move(to: moved, at: touchTime)
             swipe.onMoved(moved)
         case .ended:
-            swipe.onEnded(moved, pan.velocity(in: pan.view).x)
+            let velocity = pan.velocity(in: pan.view).x
+            swipe.onEnded(moved, pace.releaseVelocity(velocity, at: touchTime))
         case .cancelled, .failed:
             swipe.onEnded(.zero, .zero)
         default:
