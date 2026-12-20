@@ -1,0 +1,144 @@
+@testable import MiSay
+import XCTest
+
+/// 2026-12-20 同意：整理流水那一半。沒同意時錄音中不先送、口語稿留著、不算失敗，同意了接著做。
+/// 只准在模擬器跑：會存假金鑰、寫進歷史資料夾、改 App 的同意設定，測完清掉。
+@MainActor
+final class AIConsentQueueTests: XCTestCase {
+    private let keyStore = TestKeyStore()
+    private let store = TranscriptStore()
+    private let settings = AppSettings.shared
+    private let suiteName = "AIConsentQueueTests"
+    private let reply = #"{"content":[{"type":"text","text":"稿。"}],"stop_reason":"end_turn"}"#
+    private let title = #"{"content":[{"type":"text","text":"{\"title\":\"早起\"}"}],"#
+        + #""stop_reason":"end_turn"}"#
+    private var savedIDs: [UUID] = []
+
+    override func setUp() async throws {
+        try keyStore.save("sk-test-假金鑰-同意用")
+        settings.resetAIConsent()
+        FakeOpenAIServer.reset()
+        FakeOpenAIServer.reply = .http(status: 200, body: reply)
+        savedIDs = []
+    }
+
+    override func tearDown() async throws {
+        try keyStore.delete()
+        FakeOpenAIServer.reset()
+        UserDefaults().removePersistentDomain(forName: suiteName)
+        for id in savedIDs {
+            try? store.delete(id: id)
+        }
+    }
+
+    func test錄音中先整理_還沒問和收回後都不送_同意了才送() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let recording = directory.appending(path: "live.wav")
+        let job = RecordingTranscriptionJob()
+        var progress = RecordingTranscriptionJob.Progress()
+        let sentence = String(repeating: "字", count: 999) + "。"
+        progress.segmentTexts[0] = String(repeating: sentence, count: 3)
+        try job.saveProgress(progress, for: recording)
+        let queue = try makeQueue()
+
+        await queue.polishFinishedChunks(job: job, progressAt: recording)
+        settings.grantAIConsent()
+        settings.declineAIConsent()
+        await queue.polishFinishedChunks(job: job, progressAt: recording)
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 0)
+
+        settings.grantAIConsent()
+        await queue.polishFinishedChunks(job: job, progressAt: recording)
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 1, "最後一塊還會變長，只送第一塊")
+    }
+
+    func test不同意_口語稿留著_不算失敗_同意後接著整理() async throws {
+        let transcript = try saved(Transcript(durationSeconds: 60, rawText: "口語稿。"))
+        settings.declineAIConsent()
+        let queue = try makeQueue()
+        let outcome = await queue.retryPolish(transcript)
+        guard case let .awaitingConsent(kept) = outcome else {
+            return XCTFail("應該是留口語稿，拿到 \(String(describing: outcome))")
+        }
+        XCTAssertEqual(kept.id, transcript.id)
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 0)
+        XCTAssertEqual(try store.load(id: transcript.id)?.rawText, "口語稿。")
+        XCTAssertEqual(
+            RecordingResultView.feedback(for: .keptRaw(kept)),
+            RecordingResultView.feedback(for: .finished(kept, isCopied: false)),
+            "不准震失敗那一下"
+        )
+
+        settings.grantAIConsent()
+        guard case .finished = await queue.retryPolish(transcript) else {
+            return XCTFail("同意後應該整理得完")
+        }
+        XCTAssertEqual(try store.load(id: transcript.id)?.draftText, "稿。")
+    }
+
+    func test取標題送到一半收回_標題不填_整理好的留著() async throws {
+        let transcript = try saved(Transcript(durationSeconds: 60, rawText: "口語稿。"))
+        settings.grantAIConsent()
+        FakeOpenAIServer.queuedReplies = [
+            .http(status: 200, body: reply),
+            .http(status: 200, body: title),
+        ]
+        FakeOpenAIServer.onRequest = {
+            if FakeOpenAIServer.requestCount == 2 {
+                UserDefaults.standard.set(
+                    AIConsent.declined.rawValue,
+                    forKey: AIConsent.defaultsKey
+                )
+            }
+        }
+        guard case let .finished(done) = try await makeQueue().retryPolish(transcript) else {
+            return XCTFail("整理在收回之前就做完了")
+        }
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 2)
+        XCTAssertEqual(done.draftText, "稿。")
+        XCTAssertNil(try store.load(id: transcript.id)?.title)
+    }
+
+    func test不同意_接著錄的那段用口語稿接回原篇_還沒問就先留著() async throws {
+        let target = try saved(Transcript(durationSeconds: 60, rawText: "原", draftText: "原篇。"))
+        let added = try saved(Transcript(durationSeconds: 30, rawText: "補錄口語。"))
+        let queue = try makeQueue()
+        queue.appendTargetsByTranscript[added.id] = TranscriptionQueue.AppendTarget(
+            transcriptID: target.id,
+            insertion: nil
+        )
+        _ = await queue.retryPolish(added)
+        XCTAssertNotNil(try store.load(id: added.id), "還沒決定，先留成獨立一篇")
+
+        settings.declineAIConsent()
+        guard case let .awaitingConsent(merged) = await queue.retryPolish(added) else {
+            return XCTFail("應該接回原篇")
+        }
+        XCTAssertEqual(merged.id, target.id)
+        XCTAssertEqual(try store.load(id: target.id)?.draftText, "原篇。\n\n補錄口語。")
+        XCTAssertNil(try store.load(id: added.id))
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 0)
+    }
+
+    // MARK: - 工具
+
+    private func saved(_ transcript: Transcript) throws -> Transcript {
+        try store.save(transcript)
+        savedIDs.append(transcript.id)
+        return transcript
+    }
+
+    private func makeQueue() throws -> TranscriptionQueue {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FakeOpenAIServer.self]
+        let client = ClaudeClient(session: URLSession(configuration: configuration))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        return TranscriptionQueue(
+            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
+            settings: AppSettings(defaults: defaults)
+        )
+    }
+}

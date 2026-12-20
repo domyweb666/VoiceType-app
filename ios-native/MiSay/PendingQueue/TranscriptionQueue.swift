@@ -24,6 +24,8 @@ final class TranscriptionQueue {
         case onDeviceTranscriptionFailed(AppleTranscriber.Failure)
         case polishFailed(Transcript, OpenAIClient.Failure)
         case finished(Transcript)
+        /// 使用者沒同意把文字送給 Claude：口語稿存好了、沒有送，不算失敗。
+        case awaitingConsent(Transcript)
         /// 口語稿存不進歷史：錄音檔還在待轉錄（沒動）。
         case storageFailed
         /// 潤飾回來了但存不進去：口語稿那一版還在歷史裡，錄音檔已刪。

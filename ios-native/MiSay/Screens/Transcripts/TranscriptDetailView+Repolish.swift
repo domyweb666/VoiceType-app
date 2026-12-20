@@ -16,6 +16,7 @@ extension TranscriptDetailView {
     /// 包在這裡，主檔的 body 不用再長：按下去先問一次，沒成功用要按「好」才收的框講。
     func withRepolish(_ content: some View) -> some View {
         content
+            .aiConsentPrompt($consentRequest)
             .confirmationDialog(
                 Self.repolishQuestion(transcript.strongerPolishStyle ?? .heavy),
                 isPresented: $isConfirmingRepolish,

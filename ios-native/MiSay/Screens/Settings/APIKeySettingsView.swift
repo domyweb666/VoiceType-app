@@ -17,6 +17,8 @@ struct APIKeySettingsView: View {
     @State var health = APIKeyHealth.Status.notSet
     @State var lastSucceededAt: Date?
     @State var isConfirmingDelete = false
+    @State var oldOpenAIKey = OldOpenAIKey()
+    @State var isConfirmingOldKeyDelete = false
 
     var body: some View {
         Form {
@@ -36,12 +38,18 @@ struct APIKeySettingsView: View {
             if savedKey != nil {
                 deleteSection
             }
+            if oldOpenAIKey.isStored {
+                oldOpenAIKeySection
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Token.Colors.groupedBackground)
         .navigationTitle("Claude 金鑰（API Key）")
         .navigationBarTitleDisplayMode(.inline)
-        .task { loadKey() }
+        .task {
+            loadKey()
+            oldOpenAIKey.reload()
+        }
     }
 
     /// 預設點點；眼睛按一下換成看得到的欄。兩個欄共用同一個字串，切換不會掉字。

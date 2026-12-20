@@ -5,6 +5,7 @@ import Foundation
 /// 做的事跟 `OpenAIClient` 一樣：從 Keychain 拿金鑰帶在請求上、等太久就放棄、把回應分成「可以再試／再試也沒用」。
 /// 錯誤沿用 `OpenAIClient.Failure` 那一套分類：畫面上「沒金鑰、金鑰錯、額度用完、忙、沒網路」的說法不用跟著分兩份。
 /// 錯誤正文一律不往外帶（安全標準一）。
+/// 2026-12-20：使用者沒同意，帶文字的請求在 `send` 就擋下來，畫面與流水不用各擋各的。
 struct ClaudeClient {
     typealias Failure = OpenAIClient.Failure
 
@@ -14,6 +15,8 @@ struct ClaudeClient {
     static let apiVersion = "2026-10-21"
     /// 被安全分類擋下時由伺服器換模型再答；請求正文要配 `fallbacks: "default"`。Haiku 的請求不帶。
     static let fallbackBeta = "server-side-fallback-2026-07-01"
+
+    private static let modelListPath = "/v1/models?limit=1000"
 
     private let session: URLSession
     private let keyStore = APIKeyStore(.claude)
@@ -31,7 +34,7 @@ struct ClaudeClient {
     /// 現在有哪些模型，新的在前。一頁就拿完（官方一頁最多 1000 個）。
     func listModels() async throws -> [ClaudeModel] {
         let data = try await send(
-            path: "/v1/models?limit=1000",
+            path: Self.modelListPath,
             method: "GET",
             body: nil,
             contentType: nil,
@@ -44,6 +47,7 @@ struct ClaudeClient {
     }
 
     /// 帶金鑰送一個請求到 Anthropic，回成功時的正文；失敗一律拋 `Failure`。
+    /// 先看金鑰再看同意：沒金鑰的人照舊先聽到金鑰的事。等的時候收回同意，回來的字也不收。
     /// `beta` 有值才帶 `anthropic-beta` 標頭：由送正文的那邊照模型決定（`Polisher.usesFallbacks`）。
     func send(
         path: String,
@@ -56,6 +60,8 @@ struct ClaudeClient {
         guard let apiKey = try keyStore.read() else {
             throw Failure.missingAPIKey
         }
+        let needsConsent = !Self.isModelList(path: path, method: method, body: body)
+        try Self.checkConsent(needsConsent)
         guard let url = URL(string: Self.baseURL + path) else {
             throw Failure.invalidPath
         }
@@ -73,6 +79,43 @@ struct ClaudeClient {
         }
         request.httpBody = body
 
+        let data: Data
+        do {
+            data = try await receive(request)
+        } catch {
+            try Self.checkConsent(needsConsent)
+            throw error
+        }
+        try Self.checkConsent(needsConsent)
+        return data
+    }
+
+    /// 收回同意時叫：正在路上的文字請求全部取消。問模型清單的不動。
+    func cancelTextRequests() async {
+        for task in await session.allTasks where Self.isTextRequest(task.originalRequest) {
+            task.cancel()
+        }
+    }
+
+    /// 唯一不用同意的請求：問模型清單（驗證金鑰也是它），不帶使用者的字。其他的、以後新加的，預設都要同意。
+    private static func isModelList(path: String, method: String, body: Data?) -> Bool {
+        path == modelListPath && method == "GET" && body == nil
+    }
+
+    private static func isTextRequest(_ request: URLRequest?) -> Bool {
+        guard let address = request?.url?.absoluteString, address.hasPrefix(baseURL) else {
+            return false
+        }
+        return address != baseURL + modelListPath
+    }
+
+    private static func checkConsent(_ isNeeded: Bool) throws {
+        if isNeeded, AIConsent.stored() != .granted {
+            throw Failure.consentRequired
+        }
+    }
+
+    private func receive(_ request: URLRequest) async throws -> Data {
         let result: (Data, URLResponse)
         do {
             result = try await session.data(for: request)

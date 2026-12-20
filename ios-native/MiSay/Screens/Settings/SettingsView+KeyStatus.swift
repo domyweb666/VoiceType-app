@@ -40,7 +40,9 @@ extension SettingsView {
                 self = .offline
             case .missingAPIKey:
                 self = .loadFailed
-            case .rateLimited, .serverError, .rejected, .malformedResponse, .invalidPath:
+            case .rateLimited, .serverError, .rejected, .malformedResponse, .invalidPath,
+                 .consentRequired:
+                // 驗證金鑰不用同意，走不到 `consentRequired`。
                 self = .openAIBusy
             }
         }

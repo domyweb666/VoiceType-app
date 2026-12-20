@@ -31,7 +31,7 @@ extension TranscriptDetailView {
         aiPanelChoice = nil
         switch choice {
         case let .rewrite(kind):
-            rewriteFromPanel(kind)
+            AIConsentRequest.ask(in: $consentRequest) { rewriteFromPanel(kind) }
         case .rewrites:
             openRewrites()
         case .review:
@@ -39,7 +39,7 @@ extension TranscriptDetailView {
         case .split:
             openSplit()
         case .repolish:
-            isConfirmingRepolish = true
+            AIConsentRequest.ask(in: $consentRequest) { isConfirmingRepolish = true }
         }
     }
 

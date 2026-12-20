@@ -15,6 +15,7 @@ struct PendingListView: View {
     @State private var recordingToDelete: PendingRecordings.Recording?
     @State private var isConfirmingDelete = false
     @State private var deleteCount = 0
+    @State private var consentRequest: AIConsentRequest?
 
     var body: some View {
         List {
@@ -77,6 +78,7 @@ struct PendingListView: View {
             }
             Button("取消", role: .cancel) {}
         }
+        .aiConsentPrompt($consentRequest)
         .task { reload() }
     }
 
@@ -87,6 +89,11 @@ struct PendingListView: View {
             switch outcome {
             case .finished, .polishFailed, .draftNotSaved, nil:
                 break
+            case let .awaitingConsent(transcript):
+                // 字已經轉好存好了，只差整理。
+                AIConsentRequest.ask(in: $consentRequest) {
+                    Task { _ = await queue.retryPolish(transcript) }
+                }
             default:
                 processFailed = true
             }

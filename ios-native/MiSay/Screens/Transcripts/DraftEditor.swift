@@ -25,6 +25,7 @@ struct DraftEditor: View {
     /// `DraftEditor+Passage.swift` 要用，所以這兩個不加 private。
     @State var request: PassagePreviewSheet.Request?
     @State var task: Task<Void, Never>?
+    @State var consentRequest: AIConsentRequest?
     @State private var linkRequest: LinkSheet.Request?
 
     var body: some View {
@@ -55,6 +56,7 @@ struct DraftEditor: View {
                     self.request = nil
                 }
             }
+            .aiConsentPrompt($consentRequest)
             .sheet(item: $linkRequest) { request in
                 LinkSheet { url in addLink(url, for: request) }
             }

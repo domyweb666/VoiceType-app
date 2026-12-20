@@ -26,24 +26,7 @@ extension RecordingResultView {
                 gapLine
             }
             progressCard(cells: cells, segment: segment, isPolishing: isPolishing)
-            if showsCostNotice {
-                costNotice
-            }
         }
-    }
-
-    /// 第一次整理才出現：灰底小字，不搶「整理中」的版面。
-    private var costNotice: some View {
-        Text("錄音在 iPhone 上轉成文字，潤飾用 Claude，費用算在你的金鑰上")
-            .font(Token.Fonts.footnote)
-            .foregroundStyle(Token.Colors.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Token.Space.l)
-            .padding(.vertical, Token.Space.m)
-            .background(
-                Token.Colors.sunkenBackground,
-                in: RoundedRectangle(cornerRadius: Token.Shape.radiusField, style: .continuous)
-            )
     }
 
     private func progressCard(

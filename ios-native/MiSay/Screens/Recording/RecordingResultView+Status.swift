@@ -5,7 +5,7 @@ extension RecordingResultView {
     /// 手感參數表：整理好一下成功；失敗一下警告。
     static func feedback(for status: Status) -> SensoryFeedback? {
         switch status {
-        case .finished:
+        case .finished, .keptRaw:
             Token.Haptics.transcriptReady
         case .noAPIKey, .transcriptionFailed, .storageFailed, .progressUnreadable, .polishFailed,
              .draftNotSaved, .recordingNotDeleted:
@@ -28,7 +28,8 @@ extension RecordingResultView {
             .transcriptionFailed(reason: "OpenAI 說額度用完了，到 OpenAI 後台處理。", needsNewKey: false)
         case .rateLimited, .serverError:
             .transcriptionFailed(reason: "OpenAI 現在忙，等一下再按重試。", needsNewKey: false)
-        case .rejected, .malformedResponse, .invalidPath:
+        case .rejected, .malformedResponse, .invalidPath, .consentRequired:
+            // 同意只管送文字給 Claude，轉錄走不到 `consentRequired`。
             .transcriptionFailed(reason: "OpenAI 沒有收下這段錄音，再試一次。", needsNewKey: false)
         }
     }

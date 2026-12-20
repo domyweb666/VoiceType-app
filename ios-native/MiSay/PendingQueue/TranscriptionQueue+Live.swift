@@ -54,6 +54,7 @@ extension TranscriptionQueue {
 
     /// 錄音中也先潤飾（方案 D「停止時只剩最後一段和最後一塊」）：一小時的稿潤飾要 8 塊、約 80 秒，
     /// 全留到停止後，收進口袋 30 秒就被系統暫停了。最後一塊還會變長，不送。失敗就等下一輪。
+    /// 還沒同意、收回同意時，`ClaudeClient` 會擋下來，一塊都不送，錄音也不打斷。
     func polishFinishedChunks(job: RecordingTranscriptionJob, progressAt finalURL: URL) async {
         guard var progress = try? job.loadProgress(for: finalURL) else {
             return

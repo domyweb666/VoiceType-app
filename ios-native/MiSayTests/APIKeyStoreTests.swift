@@ -53,6 +53,25 @@ final class APIKeyStoreTests: XCTestCase {
         XCTAssertNil(try store.read())
     }
 
+    func test舊的OpenAI金鑰真的存著才出現_刪掉就消失_Claude那把不動() throws {
+        let oldStore = APIKeyStore(.openAI)
+        try oldStore.delete()
+        try store.save(fakeKey)
+        var oldKey = OldOpenAIKey()
+        oldKey.reload()
+        XCTAssertFalse(oldKey.isStored)
+
+        try oldStore.save(anotherFakeKey)
+        oldKey.reload()
+        XCTAssertTrue(oldKey.isStored)
+
+        oldKey.delete()
+        XCTAssertFalse(oldKey.isStored)
+        XCTAssertFalse(oldKey.deleteFailed)
+        XCTAssertNil(try oldStore.read())
+        XCTAssertEqual(try store.read(), fakeKey)
+    }
+
     func test金鑰存空字串會被拒絕() {
         XCTAssertThrowsError(try store.save("  \n ")) { error in
             XCTAssertEqual(error as? APIKeyStore.Failure, .emptyKey)

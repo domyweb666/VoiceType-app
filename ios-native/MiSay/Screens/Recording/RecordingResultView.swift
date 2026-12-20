@@ -15,6 +15,8 @@ struct RecordingResultView: View {
         case draftNotSaved(Transcript)
         case recordingNotDeleted(Transcript)
         case finished(Transcript, isCopied: Bool)
+        /// 沒同意把文字送給 Claude：口語稿存好了，這樣也是做完（`+KeptRaw`）。
+        case keptRaw(Transcript)
     }
 
     /// 完成面板預覽幾行（03-線框）。
@@ -31,11 +33,10 @@ struct RecordingResultView: View {
     var onClose: (() -> Void)?
 
     @Environment(\.dismiss) var dismiss
-    @State private var status = Status.processing
+    @State var status = Status.processing
     @State private var hasStarted = false
-    @State private var isShown = true
-    /// 第一次整理才出現的費用說明；開始時記下來，不然一設成看過就馬上消失。
-    @State var showsCostNotice = !AppSettings.shared.hasSeenCostNotice
+    @State var isShown = true
+    @State var consentRequest: AIConsentRequest?
     /// 整理中進度條要畫幾格（這段錄音切成幾段）。
     @State var segmentTotal = 1
 
@@ -49,6 +50,7 @@ struct RecordingResultView: View {
         .sensoryFeedbackIfEnabled(trigger: status) { _, new in
             Self.feedback(for: new)
         }
+        .aiConsentPrompt($consentRequest)
         .onAppear {
             guard !hasStarted else {
                 return
@@ -81,7 +83,7 @@ struct RecordingResultView: View {
         status = .processing
         Task { @MainActor in
             let outcome = await queue.process(recordingAt: recordingURL)
-            apply(outcome)
+            finish(outcome)
         }
     }
 
@@ -89,12 +91,21 @@ struct RecordingResultView: View {
         status = .processing
         Task { @MainActor in
             let outcome = await queue.retryPolish(transcript)
+            finish(outcome)
+        }
+    }
+
+    private func finish(_ outcome: TranscriptionQueue.Outcome?) {
+        markCostNoticeSeen(after: outcome)
+        if case let .awaitingConsent(transcript) = outcome {
+            keepRaw(transcript)
+        } else {
             apply(outcome)
         }
     }
 
-    /// 費用說明要等真的送出去過才算看過：沒金鑰時面板一閃就換掉，不能算；
-    /// Apple 本機沒轉出來時什麼都沒送出去，也不算。
+    /// 費用說明 2026-12-20 併進同意那張頁，這裡只剩「錄過音了」的記號，更新提示與潤飾方式的預設還在看它。
+    /// Apple 本機沒轉出來時不算。
     private func markCostNoticeSeen(after outcome: TranscriptionQueue.Outcome?) {
         guard let outcome, outcome != .noAPIKey, outcome != .progressUnreadable else {
             return
@@ -106,10 +117,10 @@ struct RecordingResultView: View {
     }
 
     private func apply(_ outcome: TranscriptionQueue.Outcome?) {
-        markCostNoticeSeen(after: outcome)
         switch outcome {
-        case nil:
+        case nil, .awaitingConsent:
             // 背景那一輪已經在整理這一筆，交給它；面板收起，好了會出現在文字稿。
+            // 等同意的在 `finish` 就接走了，走不到這裡。
             close()
         case .noAPIKey:
             status = .noAPIKey
@@ -134,7 +145,7 @@ struct RecordingResultView: View {
     }
 
     /// 字已經回到底下那一頁，面板自己收；中間斷過的要留著給人看。
-    private func dismissIfReturned(_ transcript: Transcript) {
+    func dismissIfReturned(_ transcript: Transcript) {
         if transcript.id == returningTo, captureGaps.times == 0, isShown {
             close()
         }
@@ -179,6 +190,8 @@ extension RecordingResultView {
             )
         case let .finished(transcript, isCopied):
             finishedStage(transcript, isCopied: isCopied)
+        case let .keptRaw(transcript):
+            keptRawStage(transcript)
         }
     }
 
@@ -200,6 +213,8 @@ extension RecordingResultView {
             recordingNotDeletedTray(transcript)
         case let .finished(transcript, _):
             finishedTray(transcript)
+        case let .keptRaw(transcript):
+            keptRawTray(transcript)
         }
     }
 

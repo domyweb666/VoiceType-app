@@ -76,7 +76,7 @@ struct APIKeyHealth {
             defaults.set(Status.unusable.rawValue, forKey: Key.status)
         case .quotaExhausted:
             defaults.set(Status.quotaExhausted.rawValue, forKey: Key.status)
-        case .missingAPIKey, .invalidPath, .rateLimited, .serverError:
+        case .missingAPIKey, .consentRequired, .invalidPath, .rateLimited, .serverError:
             break
         case .rejected, .malformedResponse, .timedOut, .transport:
             break

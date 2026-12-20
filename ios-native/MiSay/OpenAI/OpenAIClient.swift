@@ -8,6 +8,8 @@ struct OpenAIClient {
     enum Failure: Error, Equatable {
         /// Keychain 裡沒有金鑰；請求根本沒送出去。
         case missingAPIKey
+        /// 使用者還沒同意把文字送給 Claude，或收回了（只有 `ClaudeClient` 會拋）。不是出錯，重送也沒用。
+        case consentRequired
         /// 路徑拼不成合法網址：是程式自己寫錯，不是網路的事。
         case invalidPath
         /// 401、403：金鑰錯、被撤銷、或地區不支援。換金鑰才會好。
@@ -34,7 +36,8 @@ struct OpenAIClient {
                 true
             case let .transport(code):
                 Self.retryableTransportCodes.contains(code)
-            case .missingAPIKey, .invalidPath, .invalidAPIKey, .quotaExhausted:
+            case .missingAPIKey, .consentRequired, .invalidPath, .invalidAPIKey,
+                 .quotaExhausted:
                 false
             case .rejected, .malformedResponse:
                 false

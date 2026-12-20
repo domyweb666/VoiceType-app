@@ -47,6 +47,8 @@ extension TranscriptionQueue {
             switch await polishChunk(chunks[index], model: model, style: style, label: label) {
             case let .success(draft):
                 drafts.append(draft)
+            case .failure(.consentRequired):
+                return keepingRaw(working)
             case let .failure(failure):
                 return .polishFailed(working, failure)
             }
@@ -69,6 +71,14 @@ extension TranscriptionQueue {
             return .draftNotSaved(working)
         }
         return await finishPolished(polished)
+    }
+
+    /// 說過不要的人，接著錄的那段直接用口語稿接回原篇。還沒決定的先留成獨立一篇，等他答。
+    private func keepingRaw(_ transcript: Transcript) -> Outcome {
+        guard AIConsent.stored() == .declined else {
+            return .awaitingConsent(transcript)
+        }
+        return .awaitingConsent(mergeIntoAppendTarget(transcript))
     }
 
     /// 存好之後：接著錄的那段接回原篇、發「文字稿好了」，再替這篇取標題。
@@ -191,6 +201,9 @@ extension TranscriptionQueue {
             // U3b：潤飾的結果記給設定頁，看得出 Claude 金鑰能不能用。
             APIKeyHealth().recordTranscribed()
             return .success(draft)
+        } catch OpenAIClient.Failure.consentRequired {
+            // 沒同意不是出錯，錄音中每 15 秒會走到一次，不記。
+            return .failure(.consentRequired)
         } catch let failure as OpenAIClient.Failure {
             logPolishFailure(failure, label: label, startedAt: startedAt)
             return .failure(APIKeyHealth.noted(failure))

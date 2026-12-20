@@ -42,6 +42,7 @@ struct SettingsView: View {
                 }
             }
             .listRowBackground(Token.Colors.rowBackground)
+            AIConsentSection()
             polishSection
             Section {
                 NavigationLink("進階") {

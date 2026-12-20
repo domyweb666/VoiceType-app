@@ -198,6 +198,8 @@ extension TranscriptDetailView {
         switch failure {
         case .missingAPIKey:
             "還沒設定 Claude 金鑰，到設定貼上。"
+        case .consentRequired:
+            "設定裡的「\(AIConsentSection.title)」沒有打開，這次沒有做。"
         case .invalidAPIKey:
             "金鑰沒有用，到設定換一把。"
         case .quotaExhausted:

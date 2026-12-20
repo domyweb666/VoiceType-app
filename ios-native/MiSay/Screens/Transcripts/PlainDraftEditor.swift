@@ -19,6 +19,7 @@ struct PlainDraftEditor: View {
     @State var scrollToken = 0
     @State var request: PassagePreviewSheet.Request?
     @State var task: Task<Void, Never>?
+    @State var consentRequest: AIConsentRequest?
     @State private var linkRequest: LinkSheet.Request?
 
     var body: some View {
@@ -58,6 +59,7 @@ struct PlainDraftEditor: View {
                 self.request = nil
             }
         }
+        .aiConsentPrompt($consentRequest)
         .sheet(item: $linkRequest) { request in
             LinkSheet { url in addLink(url, for: request) }
         }

@@ -24,6 +24,7 @@ final class AppSettings {
         static let reducesNoise = "reducesNoise"
         /// 2026-12-10 換了名字：以前選過 OpenAI 的也一起換到 iPhone 內建。
         static let transcriptionEngine = "transcriptionEngineV2"
+        static let aiConsentGrantedAt = "aiConsentGrantedAt"
     }
 
     /// 自動加入的詞最多留幾個。2026-11-25 起詞彙不佔轉錄提示詞的 200 字，從 20 放寬；
@@ -57,6 +58,44 @@ final class AppSettings {
         reducesNoise = defaults.object(forKey: Key.reducesNoise) as? Bool ?? true
         let storedEngine = defaults.string(forKey: Key.transcriptionEngine) ?? ""
         transcriptionEngine = TranscriptionEngine(rawValue: storedEngine) ?? .appleOnDevice
+        aiConsent = AIConsent.stored(in: defaults)
+        aiConsentGrantedAt = defaults.object(forKey: Key.aiConsentGrantedAt) as? Date
+    }
+
+    // MARK: - 2026-12-20 同意把文字送給 Claude
+
+    /// 真正的擋在 `ClaudeClient.send`，它讀的是這裡存起來的那份。
+    private(set) var aiConsent: AIConsent {
+        didSet { defaults.set(aiConsent.rawValue, forKey: AIConsent.defaultsKey) }
+    }
+
+    /// 從什麼時候起的篇可以自動補整理：不同意那段時間錄的，不會因為之後同意了就自己送出去。
+    private(set) var aiConsentGrantedAt: Date? {
+        didSet { defaults.set(aiConsentGrantedAt, forKey: Key.aiConsentGrantedAt) }
+    }
+
+    func grantAIConsent(from date: Date = .now) {
+        guard aiConsent != .granted else {
+            return
+        }
+        aiConsentGrantedAt = date
+        aiConsent = .granted
+    }
+
+    func declineAIConsent() {
+        withholdAIConsent(.declined)
+    }
+
+    /// 回到「還沒問」，清除所有資料時用。
+    func resetAIConsent() {
+        withholdAIConsent(.notAsked)
+    }
+
+    /// 先記下，之後的請求就送不出去；再取消正在路上的。
+    private func withholdAIConsent(_ consent: AIConsent) {
+        aiConsent = consent
+        aiConsentGrantedAt = nil
+        Task { await ClaudeClient().cancelTextRequests() }
     }
 
     /// 錄音面板「整理中」那句費用說明只出現第一次（06-首次體驗 錄音面板「第一次」）。

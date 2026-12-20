@@ -87,8 +87,28 @@ extension TranscriptDetailView {
         guard transcript.draftText == nil else {
             return
         }
-        let source = transcript
-        runPolish { await queue.retryPolish(source) }
+        AIConsentRequest.ask(in: $consentRequest) {
+            let source = transcript
+            runPolish { await queue.retryPolish(source) }
+        }
+    }
+
+    /// 從捷徑、控制中心錄的，或在背景轉好的，那時沒有畫面可以問：打開這篇時問一次。
+    /// 只問本來就會自動整理的那幾篇，說過「先不要」的不問。等推頁的動畫跑完，太早升起來會沒反應。
+    func offerConsentIfWaiting() {
+        let window = TranscriptionQueue.resumePolishWithinSeconds
+        let cutoff = Date().addingTimeInterval(-window)
+        guard !hasOfferedConsent, AppSettings.shared.aiConsent == .notAsked,
+              AIConsentRequest.isNeeded, !queue.inFlight.contains(transcript.id.uuidString),
+              TranscriptionQueue.needsPolishResume(transcript, since: cutoff)
+        else {
+            return
+        }
+        hasOfferedConsent = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Self.focusDelayMilliseconds))
+            polishThis()
+        }
     }
 
     /// S2-5「⋯ → 錄音與原稿 → 從錄音重新轉錄」：確認框按了重新轉錄才會叫。
@@ -143,17 +163,24 @@ extension TranscriptDetailView {
             draftEdit = updated.draftText ?? ""
             recapPolish(of: updated)
         case let .polishFailed(updated, _), let .draftNotSaved(updated):
-            // 整理的時候可能取了標題：流水手上那份是開始時的，換成存檔裡最新的。一時讀不到就不換。
-            if let latest = try? queue.latest(of: updated) {
-                transcript = latest
-                draftEdit = latest.draftText ?? draftEdit
-            }
+            showLatest(of: updated)
             polishFailed = true
+        case let .awaitingConsent(kept):
+            showLatest(of: kept)
+            offerConsentIfWaiting()
         case nil:
             break
         case .noAPIKey, .transcriptionFailed, .onDeviceTranscriptionFailed, .storageFailed,
              .recordingUnreadable, .progressUnreadable, .recordingNotDeleted:
             polishFailed = true
+        }
+    }
+
+    /// 整理的時候可能取了標題：流水手上那份是開始時的，換成存檔裡最新的。一時讀不到就不換。
+    private func showLatest(of updated: Transcript) {
+        if let latest = try? queue.latest(of: updated) {
+            transcript = latest
+            draftEdit = latest.draftText ?? draftEdit
         }
     }
 

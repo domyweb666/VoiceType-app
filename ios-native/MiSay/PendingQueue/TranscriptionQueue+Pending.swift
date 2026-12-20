@@ -75,7 +75,8 @@ extension TranscriptionQueue {
             processedAny = true
             let outcome = await process(recordingAt: recording.url)
             switch outcome {
-            case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, nil:
+            case .finished, .awaitingConsent, .polishFailed, .draftNotSaved, .progressUnreadable,
+                 nil:
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)
@@ -126,12 +127,16 @@ extension TranscriptionQueue {
     /// 從最舊的開始補；哪一篇失敗就停（跟錄音同一條規矩），下次回到前景再來。
     /// `loaded` 是這輪開頭讀到的；nil 就重讀。候選篇輪到時還會各自再讀一次最新的，所以舊一點也不會送錯。
     private func resumeUnfinishedPolishing(loaded earlier: TranscriptStore.LoadResult?) async {
-        guard let loaded = earlier ?? (try? store.loadAll()) else {
+        guard AIConsent.stored() == .granted,
+              let loaded = earlier ?? (try? store.loadAll())
+        else {
             return
         }
         let cutoff = Date().addingTimeInterval(-Self.resumePolishWithinSeconds)
+        // 同意之前錄的不自動送，要使用者自己按「整理這篇」。
+        let consentedAt = settings.aiConsentGrantedAt ?? .distantPast
         let candidates = loaded.transcripts.reversed().filter {
-            Self.needsPolishResume($0, since: cutoff)
+            $0.createdAt >= consentedAt && Self.needsPolishResume($0, since: cutoff)
         }
         for candidate in candidates {
             // 面板或詳情頁正在潤飾這篇：不重送，同一篇不同時花兩次錢。

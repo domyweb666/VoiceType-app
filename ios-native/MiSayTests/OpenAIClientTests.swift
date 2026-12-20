@@ -198,6 +198,8 @@ final class FakeOpenAIServer: URLProtocol {
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var lastBody: Data?
     nonisolated(unsafe) static var requestCount = 0
+    /// 收到請求、還沒回答的那一刻要做的事（例如在等的時候收回同意）。
+    nonisolated(unsafe) static var onRequest: (() -> Void)?
 
     static func reset() {
         reply = .http(status: 200, body: "")
@@ -205,6 +207,7 @@ final class FakeOpenAIServer: URLProtocol {
         lastRequest = nil
         lastBody = nil
         requestCount = 0
+        onRequest = nil
     }
 
     private static func nextReply() -> Reply {
@@ -249,6 +252,7 @@ final class FakeOpenAIServer: URLProtocol {
         Self.lastRequest = request
         Self.lastBody = Self.body(of: request)
         Self.requestCount += 1
+        Self.onRequest?()
         switch Self.nextReply() {
         case let .http(status, body):
             guard let url = request.url else {

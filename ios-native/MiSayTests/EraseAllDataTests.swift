@@ -48,6 +48,14 @@ final class EraseAllDataTests: XCTestCase {
         }
     }
 
+    func test清除所有資料_同意回到還沒問() throws {
+        AppSettings.shared.grantAIConsent()
+        try EraseAllDataSection.eraseAll()
+        XCTAssertEqual(AppSettings.shared.aiConsent, .notAsked)
+        XCTAssertEqual(AIConsent.stored(), .notAsked, "擋請求的地方讀的是存起來的那份")
+        XCTAssertNil(AppSettings.shared.aiConsentGrantedAt)
+    }
+
     func test沒有舊金鑰也刪得乾淨_有舊金鑰會一起刪() throws {
         let legacyKeyStore = TranscriptEncryptionKeyStore()
         try legacyKeyStore.deleteForTesting()

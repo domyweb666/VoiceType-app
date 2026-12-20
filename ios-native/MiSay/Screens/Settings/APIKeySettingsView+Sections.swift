@@ -81,6 +81,38 @@ extension APIKeySettingsView {
         .listRowBackground(Token.Colors.rowBackground)
     }
 
+    /// 舊版留下的 OpenAI 金鑰，真的存著才出現，刪完就消失。
+    var oldOpenAIKeySection: some View {
+        Section {
+            Button("刪除以前的 OpenAI 金鑰", role: .destructive) {
+                isConfirmingOldKeyDelete = true
+            }
+            .font(Token.Fonts.body)
+            .tint(Token.Colors.danger)
+            .confirmationDialog(
+                "刪除以前的 OpenAI 金鑰？",
+                isPresented: $isConfirmingOldKeyDelete,
+                titleVisibility: .visible
+            ) {
+                Button("刪除金鑰", role: .destructive) { oldOpenAIKey.delete() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("只刪掉這支手機上存的。要讓這把金鑰失效，到 OpenAI 後台撤銷。")
+            }
+        } footer: {
+            if oldOpenAIKey.deleteFailed {
+                Text("沒刪掉，金鑰還在這支手機上。再按一次試試。")
+                    .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Colors.danger)
+            } else {
+                Text("舊版留下的，芋音現在用不到。")
+                    .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Colors.textSecondary)
+            }
+        }
+        .listRowBackground(Token.Colors.rowBackground)
+    }
+
     /// 「上次整理成功：今天 11:33」。日子照文字稿清單右上角的寫法（今天、週二、11/17），後面接時間。
     static func lastSucceededText(
         _ date: Date,

@@ -21,6 +21,7 @@ struct RewritesSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State var deleteCount = 0
+    @State private var consentRequest: AIConsentRequest?
 
     var body: some View {
         NavigationStack {
@@ -65,6 +66,7 @@ struct RewritesSheet: View {
         }
         .presentationDetents([.large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
+        .aiConsentPrompt($consentRequest)
     }
 
     @ToolbarContentBuilder
@@ -84,7 +86,9 @@ struct RewritesSheet: View {
     /// 改寫中那一種右邊轉圈，其他種先按不下去（一次只改寫一種）。
     private func kindRow(_ kind: RewriteKind) -> some View {
         Button {
-            onRewrite(kind, RewriteKind.cleanedInstruction(instruction))
+            AIConsentRequest.ask(in: $consentRequest) {
+                onRewrite(kind, RewriteKind.cleanedInstruction(instruction))
+            }
         } label: {
             HStack(spacing: Token.Space.m) {
                 VStack(alignment: .leading, spacing: Token.Space.xs) {

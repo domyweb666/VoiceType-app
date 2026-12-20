@@ -8,11 +8,13 @@ final class ClaudeClientTests: XCTestCase {
 
     override func setUpWithError() throws {
         try keyStore.save(fakeKey)
+        AppSettings.shared.grantAIConsent()
         FakeOpenAIServer.reset()
     }
 
     override func tearDownWithError() throws {
         try keyStore.delete()
+        AppSettings.shared.resetAIConsent()
         FakeOpenAIServer.reset()
     }
 
