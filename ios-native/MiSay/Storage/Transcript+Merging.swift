@@ -40,6 +40,7 @@ extension Transcript {
         publishedAt = stored.publishedAt
         rewrites = stored.rewrites
         mergedRecordings = stored.mergedRecordings
+        recordingsUncountedAt = stored.recordingsUncountedAt
         trashedAt = stored.trashedAt
         versions = kept.versions
     }
