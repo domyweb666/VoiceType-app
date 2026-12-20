@@ -34,7 +34,7 @@ final class RecordHereTests: XCTestCase {
         let queue = makeQueue(at: nil)
         isTyping = true
         queue.openEditor(
-            TranscriptionQueue.OpenEditor(token: UUID()) { [self] added, insertion in
+            TranscriptionQueue.OpenEditor(token: UUID(), save: {}) { [self] added, insertion in
                 guard !isTyping else {
                     return .busy
                 }

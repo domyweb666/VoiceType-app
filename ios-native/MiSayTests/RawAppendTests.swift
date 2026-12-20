@@ -132,7 +132,7 @@ final class RawAppendTests: XCTestCase {
         let queue = try makeQueue()
         let id = UUID()
         let page = UUID()
-        let editor = TranscriptionQueue.OpenEditor(token: page) { _, _ in .busy }
+        let editor = TranscriptionQueue.OpenEditor(token: page, save: {}, takeIn: { _, _ in .busy })
         queue.openEditor(editor, for: id)
         XCTAssertTrue(queue.canOfferConsent(for: id, onPage: page))
         queue.closeEditor(token: page, for: id)

@@ -133,6 +133,8 @@ struct TranscriptListView: View {
         .navigationDestination(item: $openedTranscript) { detail(of: $0) }
         .navigationDestination(isPresented: $showsTrash) { TrashView(onChange: reload) }
         .task {
+            // 從詳情頁返回時那頁還沒收尾，先請它把字存好再讀。
+            queue.saveOpenEditors()
             reload()
             openInitialTranscriptOnce()
         }
@@ -150,7 +152,7 @@ struct TranscriptListView: View {
     }
 
     private func detail(of transcript: Transcript) -> some View {
-        // 返回時清單的 `.task` 比這頁存檔早，離開後要再補讀；只讀那一篇，不多讀一次全部（性能檢查 H2）。
+        // 返回時清單的 `.task` 比這頁收尾早（空白的還沒丟、補錄還沒接），離開後要再補讀；只讀那一篇，不多讀一次全部（性能檢查 H2）。
         TranscriptDetailView(
             transcript: transcript,
             onDelete: softDelete,

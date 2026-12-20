@@ -51,10 +51,22 @@ extension TranscriptDetailView {
     }
 
     func registerEditor() {
-        let editor = TranscriptionQueue.OpenEditor(token: editorToken) { added, insertion in
-            takeIn(added, at: insertion)
-        }
+        let editor = TranscriptionQueue.OpenEditor(
+            token: editorToken,
+            save: saveHand,
+            takeIn: { added, insertion in takeIn(added, at: insertion) }
+        )
         queue.openEditor(editor, for: transcript.id)
+    }
+
+    /// 只存，不收鍵盤也不取消登記：右滑返回滑到一半可能又放回來，人還在這頁。
+    /// 整理中不存（跟自動存同一條規矩），離開時 `leaveEditor` 會再收一次尾。
+    private func saveHand() {
+        guard !isLocked else {
+            return
+        }
+        flushAutosave()
+        flushTitle()
     }
 
     /// 離開這頁：編輯框交出最後的字、存好、登記取消，才把等著的那段直接接進存檔。順序不能換。

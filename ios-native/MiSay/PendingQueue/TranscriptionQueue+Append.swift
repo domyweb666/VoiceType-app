@@ -29,6 +29,8 @@ extension TranscriptionQueue {
     /// 正開在詳情頁的一篇。`token` 認是哪一頁：同一篇重開時，新的那頁會比舊的那頁早一步登記。
     struct OpenEditor {
         let token: UUID
+        /// 把手上還沒存的字存起來（`saveOpenEditors`）。
+        let save: @MainActor () -> Void
         let takeIn: @MainActor (Transcript, InsertionPoint?) -> TakeInResult
     }
 
@@ -45,6 +47,13 @@ extension TranscriptionQueue {
     func closeEditor(token: UUID, for transcriptID: UUID) {
         if isEditorOpen(token: token, for: transcriptID) {
             openEditors[transcriptID] = nil
+        }
+    }
+
+    /// 清單要重讀之前叫：詳情頁等退場動畫跑完才收尾，不先存的話清單會讀到上一份，閃一下「沒有字」。
+    func saveOpenEditors() {
+        for editor in openEditors.values {
+            editor.save()
         }
     }
 

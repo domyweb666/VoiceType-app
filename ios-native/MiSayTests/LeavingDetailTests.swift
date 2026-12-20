@@ -9,6 +9,7 @@ import XCTest
 final class LeavingDetailTests: XCTestCase {
     private let store = TranscriptStore()
     private let router = LeavingRouter()
+    private lazy var queue = TranscriptionQueue()
     private var window: UIWindow?
     private var savedIDs: [UUID] = []
     private var leftID: UUID?
@@ -42,6 +43,21 @@ final class LeavingDetailTests: XCTestCase {
         XCTAssertEqual(textOnLeave, "剛打好的字")
         let refreshed = try TranscriptListView.refreshed([blank], afterLeaving: blank.id)
         XCTAssertEqual(refreshed.map(\.draftText), ["剛打好的字"])
+    }
+
+    /// 清單回到畫面就重讀，那時詳情頁還在退場：先請它存好，才不會閃一下「沒有字」。
+    func test清單重讀前先請開著的那頁存好_讀到的就是剛打的字() async throws {
+        let blank = Transcript.blankDraft()
+        try save(blank)
+        let textView = try await open(blank)
+        type("剛打好的字", in: textView)
+        queue.saveOpenEditors()
+        XCTAssertEqual(try store.load(id: blank.id)?.draftText, "剛打好的字")
+        XCTAssertNotNil(queue.openEditors[blank.id], "只是先存，人可能還在這頁")
+
+        type("剛打好的字，又多打幾個", in: textView)
+        try await goBack()
+        XCTAssertEqual(try store.load(id: blank.id)?.draftText, "剛打好的字，又多打幾個")
     }
 
     func test清單手上是空的_點進去是真的字_離開也不會蓋掉或刪掉() async throws {
@@ -111,7 +127,6 @@ private extension LeavingDetailTests {
     /// 推進去，等編輯框出現、那頁讀完存檔（讀完才會登記成正開著）。
     func open(_ transcript: Transcript) async throws -> ManuscriptTextView {
         router.path = [transcript.id]
-        let queue = TranscriptionQueue()
         let pages = LeavingPages(router: router, transcript: transcript) { id in
             self.leftID = id
             self.textOnLeave = (try? self.store.load(id: id))?.draftText
