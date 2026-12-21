@@ -120,7 +120,7 @@ struct TranscriptListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // 2026-12-16 米：「維持原樣右上三顆」。2026-12-22 米：左上「‹ 錄音」拿掉，標題才放得下；
-            // 回錄音頁用右滑，開著旁白或切換控制的人滑不了，才把那顆鈕放回來。
+            // 回錄音頁用左滑，開著旁白或切換控制的人滑不了，才把那顆鈕放回來。
             ToolbarItem(placement: .topBarLeading) { AssistiveHomeBackButton(action: onOpenHome) }
             ToolbarItem(placement: .topBarTrailing) { newDraftButton }
             ToolbarItem(placement: .topBarTrailing) {

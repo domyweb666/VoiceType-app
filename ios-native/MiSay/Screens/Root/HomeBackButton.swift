@@ -17,7 +17,7 @@ struct HomeBackButton: View {
     }
 }
 
-/// 文字稿頁用：平常不出現（右滑就回錄音頁），開著旁白或切換控制時才出現，不然那頁出不去。
+/// 文字稿頁用：平常不出現（往左滑就回錄音頁），開著旁白或切換控制時才出現，不然那頁出不去。
 struct AssistiveHomeBackButton: View {
     let action: () -> Void
 
