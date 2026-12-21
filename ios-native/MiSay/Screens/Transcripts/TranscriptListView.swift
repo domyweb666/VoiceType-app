@@ -119,8 +119,9 @@ struct TranscriptListView: View {
         // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // 2026-12-16 米：「維持原樣右上三顆」。這頁在錄音頁左邊，回錄音頁的鈕放左上最前面。
-            ToolbarItem(placement: .topBarLeading) { HomeBackButton(action: onOpenHome) }
+            // 2026-12-16 米：「維持原樣右上三顆」。2026-12-22 米：左上「‹ 錄音」拿掉，標題才放得下；
+            // 回錄音頁用右滑，開著旁白或切換控制的人滑不了，才把那顆鈕放回來。
+            ToolbarItem(placement: .topBarLeading) { AssistiveHomeBackButton(action: onOpenHome) }
             ToolbarItem(placement: .topBarTrailing) { newDraftButton }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("匯入音檔", systemImage: "square.and.arrow.down") {
