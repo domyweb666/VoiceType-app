@@ -86,7 +86,7 @@ custom_rules:
   no_insecure_http:
     name: "只准 https"
     regex: '"http://'
-    message: "只連 https://api.openai.com（安全標準三）"
+    message: "只連 api.openai.com、api.anthropic.com、itunes.apple.com，全部 https（安全標準三）"
     severity: error
   # 以下四條：畫面寫死數值檢查（.uiux/05-設計代號/使用規則.md 最後一節）。Tokens.swift 是唯一例外。
   no_hardcoded_color:

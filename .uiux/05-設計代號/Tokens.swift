@@ -21,7 +21,7 @@ import SwiftUI
 /// v2.0（2026-11-07）：統一風格，爆米花底、快門式錄音鈕。v1.1（2026-10-31）：排版。
 ///
 /// ⚠️ 會過時：@ScaledMetric、.sensoryFeedback、彈簧的 duration/bounce 寫法、
-/// 系統文字樣式名稱，引用前查證（書的查證日期 2026-10）。需要 iOS 17。
+/// 系統文字樣式名稱，引用前查證（書的查證日期 2026-10）。最低 iOS 26。
 enum Token {
     /// 顏色（值放在 Assets.xcassets，每色淺色／深色／增加對比各一組；色碼見 contrast-pairs.json）
     enum Colors {
@@ -163,10 +163,6 @@ enum Token {
         static let trayShadowOpacity = DomyTokens.Elevation.level1.opacity
         static let trayShadowRadius = DomyTokens.Elevation.level1.radius
         static let trayShadowY = DomyTokens.Elevation.level1.y
-        /// 文字稿頁底下的工具膠囊（iOS 17～25；iOS 26 用系統的玻璃）：頁面是白的，淡淡一層看得出浮在稿子上就好
-        static let actionBarShadowOpacity = DomyTokens.Elevation.level1.opacity
-        static let actionBarShadowRadius = DomyTokens.Elevation.level1.radius
-        static let actionBarShadowY = DomyTokens.Elevation.level1.y
     }
 
     /// 動態（事件命名；每個都有減少動態版，是替換不是關掉）

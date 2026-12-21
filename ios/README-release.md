@@ -32,7 +32,7 @@
 | 描述檔名稱 | `MiSay App Store` | `ios-native/project.yml`、`ios-native/ExportOptions.plist`、`ios-release.yml` |
 | 擴充的 Bundle ID | `org.domyweb.misay.widgets` | 同上 |
 | 擴充的描述檔名稱 | `MiSay Widgets App Store` | 同上 |
-| 最低 iOS 版本 | 17.0 | `ios-native/project.yml` |
+| 最低 iOS 版本 | 26.0 | `ios-native/project.yml` |
 | App Group | `group.org.domyweb.misay` | 沒用到，小工具擴充也不需要 |
 | iCloud container | `iCloud.org.domyweb.misay` | 還沒用到，第 5 階段的同步要 |
 
