@@ -125,7 +125,11 @@ final class PassageRewriteTests: XCTestCase {
             }
             XCTAssertFalse(prompt.contains("這份稿子還缺"), "\(kind.title)：那一行會被換進正文")
         }
-        XCTAssertTrue(PassageRewriteKind.expand.prompt.contains("不准加新的事實"))
+        let expand = PassageRewriteKind.expand.prompt
+        XCTAssertTrue(expand.contains("不准加新的事實"))
+        XCTAssertTrue(expand.contains("把前後文講過、這段省略的部分補回來"))
+        XCTAssertTrue(expand.contains("不要替他解釋為什麼"))
+        XCTAssertFalse(expand.contains("推理步驟"))
     }
 
     private func makePolisher() -> Polisher {
