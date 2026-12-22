@@ -212,6 +212,13 @@ extension TranscriptListView {
         selectedCount < Transcript.minimumMergeCount ? "選兩篇以上來合併" : "合併成一篇（\(selectedCount) 篇）"
     }
 
+    /// 離開這頁就不選了，不然回來時分頁列還收著。
+    func stopSelecting() {
+        isSelecting = false
+        selectedIDs = []
+        mergeFailed = false
+    }
+
     /// 存好新的那篇才離開選取模式、打開它；存不進去就留在選取模式，說一聲。
     func mergeSelected() {
         let chosen = transcripts.filter { selectedIDs.contains($0.id) }
@@ -224,9 +231,7 @@ extension TranscriptListView {
             mergeFailed = true
             return
         }
-        mergeFailed = false
-        isSelecting = false
-        selectedIDs = []
+        stopSelecting()
         reload()
         openedTranscript = merged
     }

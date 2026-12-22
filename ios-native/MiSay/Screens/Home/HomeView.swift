@@ -16,18 +16,18 @@ import SwiftUI
 /// 錄音鈕縮小收進底部托盤（`RecordingTrayLayout`）；待轉錄改成大標右邊的膠囊。系統導覽列藏起來，大標自己畫。
 /// 2026-12-10 米：「標題文字拿掉」「不需要底層選單」：大標「錄音」拿掉，底部分頁也拿掉，
 /// 頂上那行改成左「文字稿」、右「設定」兩顆鈕（待轉錄膠囊照舊在設定左邊）。
+/// 2026-12-22 米：「介面還是改為ios原生選單」：兩顆鈕換成底部分頁列，頂上只剩待轉錄膠囊；錄音那一套在畫面上時分頁列收起來。
 struct HomeView: View {
-    /// 現在停在三頁的哪一頁。回到首頁時要重看金鑰在不在。
-    let currentPage: RootPage
+    /// 剛從哪一頁切回來；剛打開、從待轉錄退回來是 nil。看完就清掉。
+    @Binding var arrivedFrom: RootPage?
     /// 這頁現在是錄音那一套（錄音中、整理中、完成…），不是待機的大鈕。
     @Binding var isRecordingShown: Bool
+    /// 待轉錄清單推進來了沒。放外層管：有人要開錄時要能把它收掉，不然錄音畫面會被它蓋住。
+    @Binding var isPendingShown: Bool
     let onOpenTranscript: (Transcript) -> Void
     let onOpenSettings: () -> Void
     /// 有人要開錄，面板要從首頁升起來，先切過來。
     let onShowHome: () -> Void
-    /// 頂上那兩顆鈕：換到文字稿、設定。
-    let onOpenTranscripts: () -> Void
-    let onOpenSettingsPage: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -35,6 +35,9 @@ struct HomeView: View {
     @Environment(Recorder.self) private var recorder
     @State private var pendingCount = 0
     @State private var hasAPIKey = true
+    /// 底部被分頁列佔掉多高：現在的、待機時的。
+    @State private var bottomInset: CGFloat = .zero
+    @State private var idleBottomInset: CGFloat = .zero
 
     var body: some View {
         ZStack {
@@ -46,6 +49,8 @@ struct HomeView: View {
                     onOpenSettings: openSettingsFromSheet,
                     onClose: { isRecordingShown = false }
                 )
+                // 分頁列收起來後底下多一截，補回去，停止鈕才會在剛剛按開始的位置。
+                .padding(.bottom, max(idleBottomInset - bottomInset, .zero))
                 .transition(.opacity)
             } else {
                 idleContent
@@ -57,7 +62,19 @@ struct HomeView: View {
             value: isRecordingShown
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.safeAreaInsets.bottom
+        } action: { inset in
+            bottomInset = inset
+            if !isRecordingShown {
+                idleBottomInset = inset
+            }
+        }
         .background(Token.Colors.groupedBackground)
+        .toolbarVisibility(isRecordingShown ? .hidden : .automatic, for: .tabBar)
+        .navigationDestination(isPresented: $isPendingShown) {
+            PendingListView(onChange: reloadPending)
+        }
         // 大標「錄音」和待轉錄膠囊同一行，系統的導覽列只會多空一塊；推進待轉錄清單時那頁有自己的導覽列。
         .toolbar(.hidden, for: .navigationBar)
         // K1：捷徑、Siri、控制中心丟來的開錄請求（接著錄走文字稿頁自己的面板）。冷啟動時請求在畫面出來前就到了，onAppear 補。
@@ -65,9 +82,8 @@ struct HomeView: View {
         .onChange(of: RecordingLauncher.shared.request) { _, _ in takeRecordingRequest() }
         // 留著的請求，等開著的錄音面板（首頁的、文字稿頁的）收掉才開。
         .onChange(of: RecordingLauncher.shared.hasOpenPanel) { _, _ in takeRecordingRequest() }
-        .task {
-            refresh()
-        }
+        // 剛打開、從待轉錄退回來、切分頁回來都會跑。
+        .task { refreshOnAppear() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 queue.noteBackgrounded()
@@ -77,19 +93,6 @@ struct HomeView: View {
             }
             reloadKey()
             queue.returnedToForeground()
-        }
-        // 2026-12-21 設定改成旁邊一頁，回來時這頁不會重新出現、上面的 .task 不會再跑：
-        // 剛貼好金鑰要接著整理、剛清除所有資料要重算待轉錄，都在這裡補。
-        // 從文字稿回來不重跑：剛按「取消」的那篇會被自動再送一次，多花一次錢。
-        .onChange(of: currentPage) { previous, current in
-            guard current == .home else {
-                return
-            }
-            if previous == .settings {
-                refresh()
-            } else {
-                reloadKey()
-            }
         }
         .onChange(of: isRecordingShown) { _, shown in
             if !shown {
@@ -106,9 +109,15 @@ struct HomeView: View {
         }
     }
 
-    private func refresh() {
-        recoverThenReloadPending()
+    private func refreshOnAppear() {
+        let origin = arrivedFrom
+        arrivedFrom = nil
         reloadKey()
+        guard origin?.restartsPendingRunOnReturn ?? true else {
+            reloadPending()
+            return
+        }
+        recoverThenReloadPending()
         queue.startPendingRun()
         CorrectedWordsRunner.start()
     }
@@ -182,33 +191,15 @@ private extension HomeView {
         }
     }
 
+    /// 沒有待轉錄時也留著這行的高度，計時才不會上下跳。
     var titleRow: some View {
-        HStack(spacing: Token.Space.s) {
-            topButton("文字稿", systemImage: "doc.text", action: onOpenTranscripts)
-                .accessibilityIdentifier("home-transcripts")
-            Spacer(minLength: Token.Space.s)
+        HStack {
+            Spacer(minLength: .zero)
             if pendingCount > 0 {
                 pendingCapsule
             }
-            topButton("設定", systemImage: "gearshape", action: onOpenSettingsPage)
-                .accessibilityIdentifier("home-settings")
         }
-    }
-
-    /// 頂上的鈕：圖示配字，紅字，點擊範圍至少 44。
-    func topButton(
-        _ title: String,
-        systemImage: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(Token.Fonts.rowTitle)
-                .foregroundStyle(Token.Colors.link)
-                .frame(minHeight: Token.Shape.minTap)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .frame(minHeight: Token.Shape.minTap)
     }
 
     @ViewBuilder
@@ -261,8 +252,8 @@ private extension HomeView {
 
     /// 待轉錄（03-線框首頁 D；B1 改成大標右邊的淡金膠囊）：0 個時不出現，點了推入待轉錄清單。
     var pendingCapsule: some View {
-        NavigationLink {
-            PendingListView(onChange: reloadPending)
+        Button {
+            isPendingShown = true
         } label: {
             AccentCapsule {
                 Text("待轉錄 \(pendingCount) 個")
@@ -274,7 +265,7 @@ private extension HomeView {
             .frame(minHeight: Token.Shape.minTap)
             .contentShape(Rectangle())
         }
-        // iOS 26 會替 NavigationLink 套一層灰色的系統按鈕底（2026-11-02 米真機截圖），膠囊自己有底，關掉系統那層。
+        // 膠囊自己有底，不要系統那層灰色按鈕底（2026-11-02 米真機截圖）。
         .buttonStyle(.plain)
     }
 }

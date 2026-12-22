@@ -126,6 +126,8 @@ struct TranscriptDetailView: View {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
+            // 底下有自己的動作列和鍵盤，分頁列讓開。
+            .toolbarVisibility(.hidden, for: .tabBar)
             .safeAreaInset(edge: .bottom) { bottomLine }
             .sheet(isPresented: $showsSource, onDismiss: sourceClosed) { sourceSheet }
             .sheet(isPresented: $showsAIPanel, onDismiss: runAIPanelChoice) { aiPanel }

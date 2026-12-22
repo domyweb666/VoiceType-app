@@ -49,8 +49,8 @@ struct TranscriptListView: View {
     @State var showsTrash = false
     /// W6：只看這個標籤的篇；nil 是全部。
     @State var selectedTag: String?
-    /// W6：選取模式，點列是勾起來，不是打開。外層也要知道：選取中不給左右滑換頁。
-    @Binding var isSelecting: Bool
+    /// W6：選取模式，點列是勾起來，不是打開。
+    @State var isSelecting = false
     @State var selectedIDs: Set<UUID> = []
     @State var mergeFailed = false
     /// 2026-11-15：新文稿存不進去。
@@ -60,13 +60,8 @@ struct TranscriptListView: View {
     /// 2026-12-09：剛自動加進詞彙的詞，底下講一聲就收（`+Deletion` 的 `noteLearned`）。
     @State var learnedNote: String?
 
-    init(
-        opening transcript: Transcript?,
-        isSelecting: Binding<Bool>,
-        onOpenHome: @escaping () -> Void
-    ) {
+    init(opening transcript: Transcript?, onOpenHome: @escaping () -> Void) {
         openingTranscript = transcript
-        _isSelecting = isSelecting
         self.onOpenHome = onOpenHome
     }
 
@@ -84,7 +79,10 @@ struct TranscriptListView: View {
                             selectableRow(transcript, group: group.title)
                         } else {
                             openableRow(transcript, group: group.title)
-                                // 2026-12-21 左右滑讓給換頁，標成已發布改成長按。
+                                // 2026-12-22 換頁改回分頁列，左滑放回來；長按也留著。
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    publishButton(transcript).tint(Token.Colors.link)
+                                }
                                 .contextMenu { publishButton(transcript) }
                         }
                     }
@@ -119,9 +117,7 @@ struct TranscriptListView: View {
         // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // 2026-12-16 米：「維持原樣右上三顆」。2026-12-22 米：左上「‹ 錄音」拿掉，標題才放得下；
-            // 回錄音頁用左滑，開著旁白或切換控制的人滑不了，才把那顆鈕放回來。
-            ToolbarItem(placement: .topBarLeading) { AssistiveHomeBackButton(action: onOpenHome) }
+            // 2026-12-16 米：「維持原樣右上三顆」。
             ToolbarItem(placement: .topBarTrailing) { newDraftButton }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("匯入音檔", systemImage: "square.and.arrow.down") {
@@ -140,7 +136,12 @@ struct TranscriptListView: View {
             openInitialTranscriptOnce()
         }
         .task(id: query) { await settleSearchKeyword() }
-        .onDisappear { commitDeletionNow() }
+        // 底下換成合併鈕時，分頁列讓開。
+        .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
+        .onDisappear {
+            commitDeletionNow()
+            stopSelecting()
+        }
         .onChange(of: AppSettings.shared.autoAddedVocabulary) { old, new in
             noteLearned(new.filter { !old.contains($0) })
         }

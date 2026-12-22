@@ -1,36 +1,29 @@
 import SwiftUI
 
-/// 2026-12-10 米：「或許不需要底層選單」：底部三個分頁拿掉。錄音當首頁（`HomeView`），
-/// 文字稿和設定改成首頁頂上的兩顆鈕，按了推進去，返回就回錄音。整個 App 一個 NavigationStack。
-/// 以前（2026-11-02 左右滑、11-08 起原生底部分頁列）的經過見 git 紀錄。
-/// 2026-12-16 米選做法一（`.vibe/換頁方向方案-2026-12-16.md`）：左到右是文字稿｜錄音｜設定，
-/// 文字稿不再推進來（推頁一律從右邊來），改成從左邊蓋上一層，這層自己帶一疊頁面。
-/// 2026-12-21 米：「想改成左右滑換頁」：三頁排成一橫排，手指滑和按鈕都能換（`RootView+Paging`），
-/// 設定也改成自己一疊。只有每頁的最外層能滑，推進去的頁往右滑是回上一頁。
+/// App 最外層：底部 iOS 原生分頁列，文字稿｜錄音｜設定，打開停在錄音。每頁自己一疊 NavigationStack。
+/// 2026-12-22 米：「介面還是改為ios原生選單」。以前試過左右滑、自畫膠囊、頂上兩顆鈕，經過見 git 紀錄。
+/// 錄音中、打開一篇稿子、選取要合併的篇時分頁列收起來，由那幾頁自己寫（`toolbarVisibility`）。
 struct RootView: View {
-    /// 錄音頁推進去的頁（待轉錄）。
-    @State private var path = NavigationPath()
-    @State var settingsPath: [SettingsView.Route] = []
-    @State var page = RootPage.home
-    /// 現在放著的旁邊那頁（文字稿、設定）：看得到或正在滑才放。
-    @State var sidePages: Set<RootPage> = []
-    /// 停在最外層的頁，推了別頁進去的不在裡面。
-    @State var rootPages: Set<ShownRootPage> = []
-    @State var dragStep: Int?
-    @State var dragOffset: CGFloat = .zero
-    @State var pageWidth: CGFloat = .zero
-    @State var isSelectingTranscripts = false
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
-    /// 錄音面板「打開這篇」要推的那一篇。換一篇就重建清單頁（`.id`），讓它照 `opening` 推進去。
-    @State var openingTranscript: Transcript?
+    @State private var page = RootPage.home
+    /// 剛從哪一頁切回錄音頁，錄音頁看完就清掉。
+    @State private var arrivedFrom: RootPage?
+    /// 錄音頁推進去的待轉錄清單。
+    @State private var isPendingShown = false
+    @State private var settingsPath: [SettingsView.Route] = []
+    /// 換一個就整疊重建：停在「進階」這種子頁時去設定金鑰，不會疊在它上面。
+    @State private var settingsStackID = UUID()
+    /// 錄音面板「打開這篇」要推的那一篇。
+    @State private var openingTranscript: Transcript?
+    /// 換一個就重建清單頁，讓它照 `openingTranscript` 推進去；同一篇連開兩次也推得進去。
+    @State private var transcriptsStackID = UUID()
     @Environment(TranscriptionQueue.self) private var queue
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(Recorder.self) var recorder
+    @Environment(Recorder.self) private var recorder
     /// K7：從語音備忘錄分享進來之後要講的那句。
     @State private var importMessage: String?
     @State private var isImporting = false
     /// 首頁正換成錄音那一套。放這層是因為開錄那一刻錄音面板還沒報到，更新提示要先知道讓路。
-    @State var isRecordingShown = false
+    @State private var isRecordingShown = false
 
     var body: some View {
         pages
@@ -98,90 +91,56 @@ struct RootView: View {
     }
 
     private var pages: some View {
-        ZStack {
-            homeStack
-                .offset(x: offset(of: .home))
-                .accessibilityHidden(page != .home)
-            if sidePages.contains(.transcripts) {
+        TabView(selection: Binding(get: { page }, set: select)) {
+            Tab("文字稿", systemImage: "doc.text", value: RootPage.transcripts) {
                 transcriptsStack
-                    .offset(x: offset(of: .transcripts))
-                    .accessibilityHidden(page != .transcripts)
-                    .transition(sideTransition(from: .leading))
-                    .zIndex(1)
             }
-            if sidePages.contains(.settings) {
+            Tab("錄音", systemImage: "mic", value: RootPage.home) {
+                homeStack
+            }
+            Tab("設定", systemImage: "gearshape", value: RootPage.settings) {
                 settingsStack
-                    .offset(x: offset(of: .settings))
-                    .accessibilityHidden(page != .settings)
-                    .transition(sideTransition(from: .trailing))
-                    .zIndex(1)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { width in
-            pageWidth = width
-        }
-        .background {
-            PageSwipe(
-                canTurn: canTurn,
-                onBegan: beginDrag,
-                onMoved: drag,
-                onEnded: endDrag
-            )
-        }
+        .tint(Token.Colors.link)
     }
 
     private var homeStack: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             HomeView(
-                currentPage: page,
+                arrivedFrom: $arrivedFrom,
                 isRecordingShown: $isRecordingShown,
+                isPendingShown: $isPendingShown,
                 onOpenTranscript: open,
                 onOpenSettings: openKeySettings,
-                onShowHome: showHome,
-                onOpenTranscripts: openTranscripts,
-                onOpenSettingsPage: { openSettings([]) }
+                onShowHome: showHome
             )
             // 2026-12-10 成就：錄音頁頂上的解鎖提示，點了先進設定再進成就頁（返回會回到設定）。
             .achievementToast { openSettings([.achievements]) }
-            .tracksRootPage(.home, in: $rootPages)
         }
-        .tint(Token.Colors.link)
     }
 
     private var settingsStack: some View {
         NavigationStack(path: $settingsPath) {
-            SettingsView(
-                onOpenHome: showHome,
-                onOpenAchievements: { settingsPath.append(.achievements) }
-            )
-            .tracksRootPage(.settings, in: $rootPages)
-            // U3a：「去設定金鑰」一次到金鑰頁，目的地要登記在最外層才接得到。
-            .navigationDestination(for: SettingsView.Route.self) { route in
-                switch route {
-                case .apiKey:
-                    APIKeySettingsView()
-                case .achievements:
-                    AchievementsView()
+            SettingsView(onOpenAchievements: { settingsPath.append(.achievements) })
+                // U3a：「去設定金鑰」一次到金鑰頁，目的地要登記在最外層才接得到。
+                .navigationDestination(for: SettingsView.Route.self) { route in
+                    switch route {
+                    case .apiKey:
+                        APIKeySettingsView()
+                    case .achievements:
+                        AchievementsView()
+                    }
                 }
-            }
         }
-        .tint(Token.Colors.link)
+        .id(settingsStackID)
     }
 
-    /// 文字稿清單。換一篇要打開就整層重建（`.id`），讓清單照 `opening` 推進那一篇。
     private var transcriptsStack: some View {
         NavigationStack {
-            TranscriptListView(
-                opening: openingTranscript,
-                isSelecting: $isSelectingTranscripts,
-                onOpenHome: showHome
-            )
-            .tracksRootPage(.transcripts, in: $rootPages)
+            TranscriptListView(opening: openingTranscript, onOpenHome: showHome)
         }
-        .tint(Token.Colors.link)
-        .id(openingTranscript?.id)
+        .id(transcriptsStackID)
     }
 
     private func showHomeIfRequested() {
@@ -224,6 +183,17 @@ struct RootView: View {
 
 /// 換到哪一頁、要不要順便推進去。
 private extension RootView {
+    /// 點分頁列和程式自己換頁都走這裡。
+    func select(_ target: RootPage) {
+        guard target != page else {
+            return
+        }
+        if target == .home {
+            arrivedFrom = page
+        }
+        page = target
+    }
+
     /// 錄音頁的金鑰卡、沒金鑰結局的「去設定金鑰」、金鑰錯誤結局的「去設定」都走這裡（改版第 3 項）：
     /// 換到設定、直接打開金鑰頁，返回一次就是設定第一層。
     func openKeySettings() {
@@ -231,28 +201,33 @@ private extension RootView {
     }
 
     func openSettings(_ route: [SettingsView.Route]) {
-        path = NavigationPath()
+        isPendingShown = false
+        settingsStackID = UUID()
         settingsPath = route
-        show(.settings)
-    }
-
-    /// 首頁頂上的「文字稿」：單純看清單，不帶要打開的那一篇。
-    func openTranscripts() {
-        openingTranscript = nil
-        show(.transcripts)
+        select(.settings)
     }
 
     /// 錄音面板「打開這篇」、點通知：換到文字稿，再推那一篇。
     func open(_ transcript: Transcript) {
-        openingTranscript = transcript
-        path = NavigationPath()
-        isSelectingTranscripts = false
-        show(.transcripts)
+        isPendingShown = false
+        rebuildTranscripts(opening: transcript)
+        select(.transcripts)
     }
 
-    /// 回到錄音頁（推進去的頁一起收掉）。
+    /// 要開錄、分享音檔進來時回到錄音頁，推進去的頁一起收掉。
+    /// 文字稿那邊開著的稿子也收掉：留著的話，之後在設定清除所有資料，切回來還看得到那篇的字。
     func showHome() {
-        path = NavigationPath()
-        show(.home)
+        isPendingShown = false
+        if page == .transcripts {
+            rebuildTranscripts(opening: nil)
+        }
+        select(.home)
+    }
+
+    /// 開著的稿子會跟著收掉，先請它把手上的字存好。
+    func rebuildTranscripts(opening transcript: Transcript?) {
+        queue.saveOpenEditors()
+        openingTranscript = transcript
+        transcriptsStackID = UUID()
     }
 }

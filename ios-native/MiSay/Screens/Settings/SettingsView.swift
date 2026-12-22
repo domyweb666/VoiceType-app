@@ -16,7 +16,6 @@ struct SettingsView: View {
         case achievements
     }
 
-    let onOpenHome: () -> Void
     /// 成就卡最下面的「所有成就」：推成就頁（路徑在 `RootView`）。
     let onOpenAchievements: () -> Void
 
@@ -74,11 +73,8 @@ struct SettingsView: View {
         .contentMargins(.horizontal, Token.Space.screen, for: .scrollContent)
         .background(Token.Colors.groupedBackground)
         .navigationTitle("設定")
-        // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
+        // 2026-12-10 米：「標題文字拿掉」：不出大標，只留導覽列上一行小字。
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) { HomeBackButton(action: onOpenHome) }
-        }
         // 換到這頁、從子頁返回都會跑：剛存好金鑰、剛錄完一篇，回來就看得到。
         .onAppear { reload() }
         // 看完那張回來：「新」要拿掉。
