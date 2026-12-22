@@ -14,10 +14,8 @@ extension DraftEditor {
                 }
             }
         } label: {
-            Label("改這段", systemImage: "pencil.line")
-                .labelStyle(.titleAndIcon)
+            AIPassageLabel()
         }
-        .tint(Token.Colors.link)
         .disabled(selectedRange == nil)
     }
 
@@ -38,13 +36,19 @@ extension DraftEditor {
         }
         let offset = text.distance(from: text.startIndex, to: range.lowerBound)
         let length = text.distance(from: range.lowerBound, to: range.upperBound)
-        request = PassagePreviewSheet.Request(
+        let built = PassagePreviewSheet.Request(
             kind: kind,
             in: text,
             offset: offset,
             length: length
         )
-        if kind != .custom {
+        // 自己講怎麼改的在那張頁上按送出才問；太長的只講原因、不送，不用問。
+        guard kind != .custom, let built, !built.isTooLong else {
+            request = built
+            return
+        }
+        AIConsentRequest.ask(in: $consentRequest) {
+            request = built
             send(nil)
         }
     }

@@ -41,7 +41,6 @@ extension TranscriptDetailView {
     }
 
     /// 鍵盤上方多一排：格式（`FormatBar`）、在這裡接著錄、選一段叫 AI 改（W4）。
-    /// 用舊的編輯框而且是 iOS 17 的，拿不到選取範圍，只能打字。
     var editor: some View {
         Group {
             if usesPlainEditor {
@@ -53,7 +52,7 @@ extension TranscriptDetailView {
                     jump: $jumpTarget,
                     handle: editorHandle
                 )
-            } else if #available(iOS 18, *) {
+            } else {
                 DraftEditor(
                     text: $draftEdit,
                     canRecordHere: !isLocked,
@@ -61,10 +60,6 @@ extension TranscriptDetailView {
                     isEditing: isEditing,
                     jump: $jumpTarget
                 )
-            } else {
-                TextEditor(text: $draftEdit)
-                    .accessibilityLabel("文字稿正文")
-                    .padding(.horizontal, Token.Space.editorSide)
             }
         }
         .font(Token.Fonts.body)
@@ -91,7 +86,7 @@ extension TranscriptDetailView {
                     .lineSpacing(Token.Space.lineSpacing)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if !isPolishing {
+                if !isLocked {
                     Button("整理這篇", action: polishThis)
                         .buttonStyle(TextButtonStyle())
                 }
@@ -110,16 +105,6 @@ extension TranscriptDetailView {
             try? await Task.sleep(for: .milliseconds(Self.focusDelayMilliseconds))
             isEditing = true
         }
-    }
-
-    /// 打字時頂上那顆（2026-11-26 起「⋯」裡不再放，選單太長）。
-    var outlineButton: some View {
-        Button {
-            showsOutline = true
-        } label: {
-            Image(systemName: "list.bullet.indent")
-        }
-        .accessibilityLabel("大綱與尋找")
     }
 
     var outlineSheet: some View {
@@ -157,12 +142,7 @@ extension TranscriptDetailView {
             label.foregroundStyle(Token.Colors.textSecondary)
         } else {
             Menu {
-                Picker("字數目標", selection: goalBinding) {
-                    Text("不設").tag(Int?.none)
-                    ForEach(Self.goalOptions, id: \.self) { goal in
-                        Text("\(goal.formatted()) 字").tag(Int?.some(goal))
-                    }
-                }
+                goalPicker
             } label: {
                 label.foregroundStyle(Token.Colors.link)
                     .frame(minHeight: Token.Shape.minTap)
@@ -172,7 +152,7 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 「⋯ → 其他」裡的版本紀錄。只有已經有文字稿的篇有。
+    /// 「⋯」裡的版本紀錄。只有已經有文字稿的篇有。
     /// 大綱與尋找 2026-11-26 拿掉（米：選單太複雜），打字時右上那顆照樣開得到。
     @ViewBuilder
     var writingMenuItems: some View {
@@ -184,6 +164,28 @@ extension TranscriptDetailView {
                     Self.versionMenuTitle(count: transcript.versions?.count ?? 0),
                     systemImage: "clock.arrow.circlepath"
                 )
+            }
+        }
+    }
+
+    /// 2026-12-15 米選 V2：「⋯」裡也放字數目標（不打字時頂上看不到字數）。跟打字時點字數那個是同一份。
+    @ViewBuilder
+    var goalMenuItem: some View {
+        if transcript.draftText != nil {
+            Menu {
+                goalPicker
+            } label: {
+                Label(Self.goalMenuTitle(transcript.goalCharacters), systemImage: "target")
+            }
+        }
+    }
+
+    /// 標題下面那條（`GoalBar`）也用這一份，所以不加 private。
+    var goalPicker: some View {
+        Picker("字數目標", selection: goalBinding) {
+            Text("不設").tag(Int?.none)
+            ForEach(Self.goalOptions, id: \.self) { goal in
+                Text("\(goal.formatted()) 字").tag(Int?.some(goal))
             }
         }
     }

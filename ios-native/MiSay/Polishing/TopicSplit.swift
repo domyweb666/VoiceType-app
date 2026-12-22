@@ -6,6 +6,8 @@ struct TopicSplit: Equatable {
     static let maxTopics = 8
     static let maxTitleCharacters = 60
     static let maxSummaryCharacters = 120
+    /// 超過這麼多字不送，約兩小時的錄音。只回標題、摘要、段號，送得長也來得及答；改寫的上限低得多（`RewriteKind`）。
+    static let maxSourceCharacters = 30000
 
     let topics: [SplitTopic]
     /// 有幾段沒有全部歸進某一件事（原稿的段，不是送出去的單位）。

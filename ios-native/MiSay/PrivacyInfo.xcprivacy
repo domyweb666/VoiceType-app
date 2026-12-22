@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  R1 Privacy Manifest（2026-11-09）。理由代碼照 Apple「NSPrivacyAccessedAPITypeReasons」文件查證：
+  R1 Privacy Manifest（2026-11-09；2026-12-20 照 Claude 版的程式重對）。理由代碼照 Apple「NSPrivacyAccessedAPITypeReasons」文件查證：
   C617.1 讀 App 自己資料夾裡檔案的時間與大小（待轉錄清單的錄音時間、長度）；
   DDA9.1 把檔案時間顯示給使用者（待轉錄清單的「什麼時候錄的」）；
   E174.1 看空間夠不夠寫檔、空間不夠時刪留存錄音；85F4.1 把還能錄幾分鐘顯示給使用者；
   CA92.1 只讀寫 App 自己的設定。
-  錄音會送到 OpenAI 轉成文字（用使用者自己的金鑰），不追蹤、不跟其他資料連結。
+  錄音在 iPhone 上轉成文字，聲音不離開手機，所以不報 AudioData。
+  送出去的是文字（口語稿、文字稿、自訂詞彙、改寫要求），手機直連 Anthropic，Anthropic 會留一段時間，報 OtherUserContent。
+  Linked 報 true：請求帶著使用者自己的 Claude 金鑰，Anthropic 認得出是哪個帳號。
+  不追蹤。改走芋音伺服器的訂閱版要多報的項目還沒加，等伺服器上線那一版再加。
 -->
 <plist version="1.0">
 <dict>
@@ -17,9 +20,9 @@
     <array>
         <dict>
             <key>NSPrivacyCollectedDataType</key>
-            <string>NSPrivacyCollectedDataTypeAudioData</string>
+            <string>NSPrivacyCollectedDataTypeOtherUserContent</string>
             <key>NSPrivacyCollectedDataTypeLinked</key>
-            <false/>
+            <true/>
             <key>NSPrivacyCollectedDataTypeTracking</key>
             <false/>
             <key>NSPrivacyCollectedDataTypePurposes</key>

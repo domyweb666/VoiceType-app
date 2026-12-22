@@ -197,9 +197,8 @@ private extension VocabularyView {
     }
 
     /// 這頁唯一的主要動作，跟 `PrimaryButtonStyle` 同一套（domy：金棕底白字），只是圓的；長相交給系統按鈕。
-    @ViewBuilder
     var addButton: some View {
-        let button = Button {
+        Button {
             newWord = ""
             isAdding = true
         } label: {
@@ -213,11 +212,6 @@ private extension VocabularyView {
         .tint(Token.Colors.accent)
         .accessibilityLabel("新增詞彙")
         .padding(Token.Space.l)
-
-        if #available(iOS 26, *) {
-            button.buttonStyle(.glassProminent)
-        } else {
-            button.buttonStyle(.borderedProminent)
-        }
+        .buttonStyle(.glassProminent)
     }
 }

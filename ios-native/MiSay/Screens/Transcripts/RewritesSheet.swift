@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// W1「改寫成其他格式」那張頁（2026-11-09）：上面五種格式，按一種就改寫；下面是改寫好的。
+/// W1「改寫成其他格式」那張頁（2026-11-09）：上面六種格式，按一種就改寫；下面是改寫好的。
 /// Y5：改寫好的是自己的一篇，點了收起這張頁、打開那篇去改（列在 `RewritesSheet+Finished`）。
 /// 送出與存檔在詳情頁（`TranscriptDetailView+Rewrite`），這張頁收起來改寫照樣做完、存好。
 /// W2：最上面一格補充要求，可以不填，只用在這次改寫。
@@ -21,6 +21,7 @@ struct RewritesSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State var deleteCount = 0
+    @State private var consentRequest: AIConsentRequest?
 
     var body: some View {
         NavigationStack {
@@ -65,6 +66,7 @@ struct RewritesSheet: View {
         }
         .presentationDetents([.large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
+        .aiConsentPrompt($consentRequest)
     }
 
     @ToolbarContentBuilder
@@ -84,7 +86,9 @@ struct RewritesSheet: View {
     /// 改寫中那一種右邊轉圈，其他種先按不下去（一次只改寫一種）。
     private func kindRow(_ kind: RewriteKind) -> some View {
         Button {
-            onRewrite(kind, RewriteKind.cleanedInstruction(instruction))
+            AIConsentRequest.ask(in: $consentRequest) {
+                onRewrite(kind, RewriteKind.cleanedInstruction(instruction))
+            }
         } label: {
             HStack(spacing: Token.Space.m) {
                 VStack(alignment: .leading, spacing: Token.Space.xs) {
@@ -109,7 +113,7 @@ struct RewritesSheet: View {
             .maxInstructionCharacters
     }
 
-    /// 太長時講現在幾個字，五種先按不下去；平常講清楚只管這一次。
+    /// 太長時講現在幾個字，六種先按不下去；平常講清楚只管這一次。
     private var instructionFooter: some View {
         Text(Self
             .instructionNote(characters: instruction.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -133,7 +137,7 @@ struct RewritesSheet: View {
                 Text(failure)
                     .foregroundStyle(Token.Colors.danger)
             }
-            Text("改寫會另外存成一篇，你的文字稿不會動。每改寫一次，會用到一點 OpenAI 的費用。")
+            Text("改寫會另外存成一篇，你的文字稿不會動。每改寫一次，會用到一點 Claude 的費用。")
                 .foregroundStyle(Token.Colors.textSecondary)
         }
         .font(Token.Fonts.footnote)

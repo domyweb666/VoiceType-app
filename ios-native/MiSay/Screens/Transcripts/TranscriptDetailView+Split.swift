@@ -1,19 +1,8 @@
 import SwiftUI
 
-/// 「⋯ → 其他 → 拆成幾篇」（片 J3）：送出、收結果、存成幾篇、失敗翻成人話。
+/// 「AI → 拆成幾篇」（片 J3；2026-12-15 從「⋯ → 其他」搬到底下「AI」的面板）：送出、收結果、存成幾篇、失敗翻成人話。
 /// 按了才送；結果不存，離開這頁就沒了。存的字從文字稿照搬，這篇不動。
 extension TranscriptDetailView {
-    /// 還沒有文字稿的篇沒有稿可以拆。
-    @ViewBuilder
-    var splitMenuItem: some View {
-        if transcript.draftText != nil {
-            Button(action: openSplit) {
-                Label("拆成幾篇", systemImage: "scissors")
-            }
-            .disabled(isPolishing || currentText.isEmpty)
-        }
-    }
-
     /// 包在這裡，主檔的 body 不用再長。收好了才開點的那篇，跟改寫那張頁一樣。
     func withSplit(_ content: some View) -> some View {
         content
@@ -36,7 +25,7 @@ extension TranscriptDetailView {
     private static let loadFailureNote = "拆出來的那幾篇讀不到，關掉這頁再打開一次。"
 
     /// 拆出來的在別頁可能改過、刪過，打開前重讀。
-    private func openSplit() {
+    func openSplit() {
         loadPieces()
         showsSplit = true
     }
@@ -62,7 +51,7 @@ extension TranscriptDetailView {
             split.failure = "這篇沒有字可以拆。"
             return
         }
-        guard source.count <= RewriteKind.maxSourceCharacters else {
+        guard source.count <= TopicSplit.maxSourceCharacters else {
             split.failure = "這篇超過 3 萬字，太長了，沒有送出去。"
             return
         }
@@ -78,7 +67,7 @@ extension TranscriptDetailView {
         do {
             let result = try await Polisher().splitTopics(
                 text: source,
-                model: AppSettings.shared.polishModel,
+                model: Polisher.writingModel,
                 vocabulary: AppSettings.shared.vocabulary
             )
             guard !Task.isCancelled else {
@@ -88,7 +77,7 @@ extension TranscriptDetailView {
             loadPieces()
             split.show(result, from: source, hasEarlierPieces: !derived.pieces.isEmpty)
             if !showsSplit {
-                showNote("分好了，在「⋯ → 其他 → 拆成幾篇」裡。")
+                showNote("分好了，在「AI → 拆成幾篇」裡。")
             }
         } catch {
             guard !Task.isCancelled else {
@@ -134,7 +123,7 @@ extension TranscriptDetailView {
         case Polisher.Failure.incomplete:
             "回到一半被截掉了，再按一次試試。"
         case is Polisher.Failure:
-            "OpenAI 回來的看不懂，再按一次試試。"
+            "Claude 回來的看不懂，再按一次試試。"
         default:
             "沒有分成，再按一次試試。"
         }

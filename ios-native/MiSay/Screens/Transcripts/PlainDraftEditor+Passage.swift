@@ -13,8 +13,7 @@ extension PlainDraftEditor {
                 }
             }
         } label: {
-            Label("改這段", systemImage: "pencil.line")
-                .labelStyle(.titleAndIcon)
+            AIPassageLabel()
         }
         .disabled(selectionOffsets.isEmpty)
     }
@@ -23,13 +22,19 @@ extension PlainDraftEditor {
     private func startPassage(_ kind: PassageRewriteKind) {
         handle.commitComposing()
         let offsets = selectionOffsets
-        request = PassagePreviewSheet.Request(
+        let built = PassagePreviewSheet.Request(
             kind: kind,
             in: text,
             offset: offsets.lowerBound,
             length: offsets.count
         )
-        if kind != .custom {
+        // 自己講怎麼改的在那張頁上按送出才問；太長的只講原因、不送，不用問。
+        guard kind != .custom, let built, !built.isTooLong else {
+            request = built
+            return
+        }
+        AIConsentRequest.ask(in: $consentRequest) {
+            request = built
             sendPassage(nil)
         }
     }

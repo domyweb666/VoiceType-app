@@ -23,7 +23,7 @@ struct TranscriptListView: View {
 
     /// 「已刪除・復原」留多久（PRD：5 秒內可復原）。
     static let undoWindowSeconds: Double = 5
-    /// 「記住了…」停多久：詞要讀得完，比「已複製」的 2 秒長一點。
+    /// 「芋音學會了…」停多久：詞要讀得完，比「已複製」的 2 秒長一點。
     static let learnedNoteSeconds: Double = 4
 
     private let openingTranscript: Transcript?
@@ -49,17 +49,24 @@ struct TranscriptListView: View {
     @State var showsTrash = false
     /// W6：只看這個標籤的篇；nil 是全部。
     @State var selectedTag: String?
-    /// W6：選取模式，點列是勾起來，不是打開。
-    @State var isSelecting = false
+    /// W6：選取模式，點列是勾起來，不是打開。外層也要知道：選取中不給左右滑換頁。
+    @Binding var isSelecting: Bool
     @State var selectedIDs: Set<UUID> = []
     @State var mergeFailed = false
     /// 2026-11-15：新文稿存不進去。
     @State var newDraftFailed = false
+    /// 右上「匯入音檔」按了沒（選檔畫面掛在這頁上）。
+    @State var isImportingAudio = false
     /// 2026-12-09：剛自動加進詞彙的詞，底下講一聲就收（`+Deletion` 的 `noteLearned`）。
     @State var learnedNote: String?
 
-    init(opening transcript: Transcript? = nil, onOpenHome: @escaping () -> Void = {}) {
+    init(
+        opening transcript: Transcript?,
+        isSelecting: Binding<Bool>,
+        onOpenHome: @escaping () -> Void
+    ) {
         openingTranscript = transcript
+        _isSelecting = isSelecting
         self.onOpenHome = onOpenHome
     }
 
@@ -77,9 +84,8 @@ struct TranscriptListView: View {
                             selectableRow(transcript, group: group.title)
                         } else {
                             openableRow(transcript, group: group.title)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    publishButton(transcript)
-                                }
+                                // 2026-12-21 左右滑讓給換頁，標成已發布改成長按。
+                                .contextMenu { publishButton(transcript) }
                         }
                     }
                     // 設計稿 A：列不放白卡，直接在底色上，左右貼齊大標題，中間一條細線。
@@ -110,14 +116,26 @@ struct TranscriptListView: View {
         }
         .sensoryFeedbackIfEnabled(Token.Haptics.deleted, trigger: deleteCount)
         .navigationTitle(pageTitle)
+        // 2026-12-10 米：「標題文字拿掉」：不出大標，導覽列上一行小字跟返回鈕在一起。
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // 2026-12-16 米：「維持原樣右上三顆」。2026-12-22 米：左上「‹ 錄音」拿掉，標題才放得下；
+            // 回錄音頁用左滑，開著旁白或切換控制的人滑不了，才把那顆鈕放回來。
+            ToolbarItem(placement: .topBarLeading) { AssistiveHomeBackButton(action: onOpenHome) }
             ToolbarItem(placement: .topBarTrailing) { newDraftButton }
-            ToolbarItem(placement: .topBarTrailing) { ImportAudioButton() }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("匯入音檔", systemImage: "square.and.arrow.down") {
+                    isImportingAudio = true
+                }
+            }
             organizeToolbar
         }
+        .modifier(ImportAudioImporter(isPresented: $isImportingAudio))
         .navigationDestination(item: $openedTranscript) { detail(of: $0) }
         .navigationDestination(isPresented: $showsTrash) { TrashView(onChange: reload) }
         .task {
+            // 從詳情頁返回時那頁還沒收尾，先請它把字存好再讀。
+            queue.saveOpenEditors()
             reload()
             openInitialTranscriptOnce()
         }
@@ -135,8 +153,12 @@ struct TranscriptListView: View {
     }
 
     private func detail(of transcript: Transcript) -> some View {
-        // 返回時清單的 `.task` 會重讀，這裡不再多讀一次（性能檢查 H2）。
-        TranscriptDetailView(transcript: transcript, onDelete: softDelete)
+        // 返回時清單的 `.task` 比這頁收尾早（空白的還沒丟、補錄還沒接），離開後要再補讀；只讀那一篇，不多讀一次全部（性能檢查 H2）。
+        TranscriptDetailView(
+            transcript: transcript,
+            onDelete: softDelete,
+            onLeave: refresh(afterLeaving:)
+        )
     }
 
     /// `.task` 每次回到這頁都會跑，所以要記住已經推過，不然從詳情返回又被推回去。
@@ -252,7 +274,7 @@ private extension TranscriptListView {
                     CornIllustration()
                 }
             } description: {
-                Text("到「錄音」分頁按中間的鈕，說一段話。說完的字會排在這裡，最新的在最上面。")
+                Text("回錄音頁按下面的紅色鈕，說一段話。說完的字會排在這裡，最新的在最上面。")
             } actions: {
                 Button("去錄音") {
                     onOpenHome()

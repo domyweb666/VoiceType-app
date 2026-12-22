@@ -3,7 +3,8 @@ import Foundation
 /// 2026-11-09 米：打字時在游標的位置接著錄（中間要補內容，不是只能接在最後面）。
 /// 錄音、整理要一段時間，這段時間字可能被改過，所以除了第幾個字，也記住游標前後各一小段字。
 /// 插回去時先看原本的位置對不對得上，對不上就照前後文找；找不到或找到好幾處不猜，交給呼叫的接在最後面。
-struct InsertionPoint: Equatable {
+/// 2026-12-20 起也拿來記「上次停在這裡」（`Transcript.lastEditPoint`），跟著文字稿存檔，所以要 Codable。
+struct InsertionPoint: Codable, Hashable {
     /// 第幾個字（Character）。
     let offset: Int
     let before: String
@@ -40,6 +41,15 @@ struct InsertionPoint: Equatable {
             matches(beforeCharacters, afterCharacters, at: $0, in: characters)
         }
         return candidates.count == 1 ? candidates.first : nil
+    }
+
+    /// 中間插進一段字之後，這個位置改記在哪。前後文還連在一起就照舊；被剛插進來的那段拆開了，
+    /// 就記在那段的後面，不然下次找不到。本來就找不到的不動。
+    func movedPast(insertionFrom old: String, to new: String) -> InsertionPoint {
+        guard resolvedOffset(in: new) == nil, resolvedOffset(in: old) != nil else {
+            return self
+        }
+        return InsertionPoint(offset: EditHistory.changeEnd(from: old, to: new), in: new)
     }
 
     /// 把一段字插在這個位置，前後跟原本的字各隔一個空行（已經有換行就補到一個空行為止）。

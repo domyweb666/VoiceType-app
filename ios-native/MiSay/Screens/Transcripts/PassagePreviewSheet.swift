@@ -11,6 +11,7 @@ struct PassagePreviewSheet: View {
     let onDiscard: () -> Void
 
     @State private var instruction = ""
+    @State private var consentRequest: AIConsentRequest?
     @FocusState private var isInstructionFocused: Bool
 
     var body: some View {
@@ -36,6 +37,7 @@ struct PassagePreviewSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
+        .aiConsentPrompt($consentRequest)
         .onAppear { isInstructionFocused = asksInstruction }
     }
 
@@ -124,7 +126,7 @@ struct PassagePreviewSheet: View {
             return
         }
         isInstructionFocused = false
-        onSend(cleaned)
+        AIConsentRequest.ask(in: $consentRequest) { onSend(cleaned) }
     }
 
     private func passage(_ title: String, text: String, color: Color) -> some View {

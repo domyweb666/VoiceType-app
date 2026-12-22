@@ -8,8 +8,8 @@ extension VeggieConfig {
     static let misay = VeggieConfig(
         name: "芋音",
         slug: "misay",
-        // 分享給朋友時跟著送出。照核心動作卡的一句話任務縮短，米還沒定（App Store 副標定了再換成同一句）
-        tagline: "說一段話，得到可以直接貼的乾淨文字",
+        // 分享給朋友時跟著送出。用上架文案推薦的副標 A（2026-12-20），副標改了這裡跟著換
+        tagline: "講很久的想法，整理成能接著改的草稿",
         // Apple ID 還沒填：填了「在 App Store 給我們評分」那列才出現，分享的字也會換成下載連結
         appStoreID: nil,
         // VeggieKit README 的範例信箱，全家共用一個

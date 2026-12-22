@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// 文字稿詳情（片 E1～E5）。2026-11-08 米：米說是讓人錄很長、再簡單修飾的，這頁改成備忘錄式編輯器。
-/// 整頁白紙就是正文；頂上返回、匯出、複製、「⋯」，打字時右上多一顆玉米黃的勾（完成）。
+/// 整頁白紙就是正文。2026-12-10 米：「文字頁面真的得大改」「不夠簡潔」：頂上只留返回和「⋯」，
+/// 常用的四件事（複製、匯出、AI 改寫、接著錄）搬到底下自製的動作列（`TranscriptActionBar`）；
+/// 打字時動作列收掉，右上換成完成的勾。2026-12-15 米選 V2：改寫那顆改叫「AI」，開面板（`TranscriptAIPanel`）。
 /// 口語稿與錄音收進「⋯ → 錄音與原稿」，從下面升起一張唯讀的頁。改字停下來 1 秒就存（E2）；刪除走「⋯」（E3）。
 /// 重新潤飾拿掉了（會把改好的字整篇蓋掉）；只剩還沒有文字稿的那篇有「整理這篇」。
 /// 改字、整理、複製那些動作在 `TranscriptDetailView+Editing.swift`，所以狀態不加 private。
@@ -21,6 +23,9 @@ struct TranscriptDetailView: View {
     /// 2026-12-09：用更強的潤飾再整理一次（`+Repolish`）：確認框開著沒、沒成功時要講的那句。
     @State var isConfirmingRepolish = false
     @State var repolishFailure: String?
+    /// 2026-12-20：要用 AI 但還沒同意時記著要做什麼；錄音與原稿那張頁收好之後要不要重新轉錄。
+    @State var consentRequest: AIConsentRequest?
+    @State var retranscribesAfterSource = false
     @State var isConfirmingDelete = false
     /// Y1：匯出那張頁。
     @State var showsExport = false
@@ -29,8 +34,15 @@ struct TranscriptDetailView: View {
     @State var rewritingKind: RewriteKind?
     @State var rewriteTask: Task<Void, Never>?
     @State var rewriteFailure: String?
+    /// 2026-12-15 V2：底下「AI」那張面板，與在面板上點了哪一項（面板收好才做）。
+    @State var showsAIPanel = false
+    @State var aiPanelChoice: TranscriptAIPanel.Choice?
     /// Y5：改寫好的那幾篇、要開哪一篇、逐篇複製那張頁。
     @State var derived = DerivedPages()
+    /// 2026-12-20：「這篇一路長大」那張頁（`+Growth`）。
+    @State var showsGrowth = false
+    /// 2026-12-20：補錄卡進去、這次的小結、字數目標、上次停在這裡（`+Manuscript`）。
+    @State var feel = ManuscriptFeel()
     /// 請 AI 看整篇那張頁，與這次打開問到的意見（離開這頁就不留）。
     @State var showsReview = false
     @State var review = ReviewSheet.Session()
@@ -77,8 +89,8 @@ struct TranscriptDetailView: View {
     /// 刪除交給清單處理（它要顯示「已刪除・復原」）。
     let onDelete: (Transcript) -> Void
     /// 離開這頁、該存該丟的都做完之後叫一次。清單靠它重讀：它自己回到畫面時讀的那次比這裡早，
-    /// 空白新文稿還沒丟、最後幾個字還沒存（2026-11-16 模擬器上看到空白那篇留在清單）。
-    let onLeave: () -> Void
+    /// 空白新文稿還沒丟、最後幾個字還沒存（2026-11-16 模擬器上看到空白那篇留在清單）。給的是離開的那篇。
+    let onLeave: (UUID) -> Void
 
     /// 秒數照設計檔「草稿每次停止打字 1 秒就存」。
     static let autosaveDelaySeconds: Double = 1
@@ -95,7 +107,7 @@ struct TranscriptDetailView: View {
         transcript: Transcript,
         openedFrom: UUID? = nil,
         onDelete: @escaping (Transcript) -> Void,
-        onLeave: @escaping () -> Void = {}
+        onLeave: @escaping (UUID) -> Void = { _ in }
     ) {
         _transcript = State(initialValue: transcript)
         _draftEdit = State(initialValue: transcript.draftText ?? "")
@@ -108,14 +120,15 @@ struct TranscriptDetailView: View {
     }
 
     var body: some View {
-        withRepolish(withSplit(withRecording(page)))
+        withHedges(withGrowth(withRepolish(withSplit(withRecording(withManuscript(page))))))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Token.Colors.rowBackground)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
             .safeAreaInset(edge: .bottom) { bottomLine }
-            .sheet(isPresented: $showsSource) { sourceSheet }
+            .sheet(isPresented: $showsSource, onDismiss: sourceClosed) { sourceSheet }
+            .sheet(isPresented: $showsAIPanel, onDismiss: runAIPanelChoice) { aiPanel }
             .sheet(isPresented: $showsRewrites, onDismiss: openPendingRelated) { rewritesSheet }
             .sheet(isPresented: $derived.showsThreadsParts) { threadsPartsSheet }
             .navigationDestination(isPresented: $derived.showsOpened) { relatedPage }
@@ -149,7 +162,7 @@ struct TranscriptDetailView: View {
                 // 這次改對的詞加進自訂詞彙（開關關著就不跑）。
                 // 只看這一篇，不為了一篇把全部文字稿讀一次（性能檢查 H2）。
                 CorrectedWordsRunner.start(only: transcript.id)
-                onLeave()
+                onLeave(transcript.id)
             }
     }
 
@@ -164,6 +177,7 @@ private extension TranscriptDetailView {
     var page: some View {
         VStack(alignment: .leading, spacing: Token.Space.xs) {
             titleField
+            goalBar
             if transcript.draftText == nil {
                 unpolishedPage
             } else {
@@ -176,7 +190,9 @@ private extension TranscriptDetailView {
     @ViewBuilder
     var dateTitle: some View {
         if isTyping {
-            progressMenu
+            if !showsGoalBar {
+                progressMenu
+            }
         } else {
             Text(TranscriptListView.subtitle(for: transcript))
                 .font(Token.Fonts.footnote)
@@ -189,24 +205,16 @@ private extension TranscriptDetailView {
     @ToolbarContentBuilder
     var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .principal) { dateTitle }
-        if isTyping {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                outlineButton
+        ToolbarItem(placement: .topBarTrailing) {
+            if isTyping {
                 doneButton
-            }
-        } else {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                exportButton
-                Button(action: copy) {
-                    Image(systemName: "doc.on.doc")
-                }
-                .accessibilityLabel("複製全文")
+            } else {
                 moreMenu
             }
         }
     }
 
-    /// 這頁唯一的主要按鈕（domy：金棕底白字）：打字時才出現，按了收鍵盤（字早就自動存了）。
+    /// 這頁唯一的主要按鈕（紅底白字）：打字時才出現，按了收鍵盤（字早就自動存了）。
     var doneButton: some View {
         Button {
             isEditing = false
@@ -222,30 +230,23 @@ private extension TranscriptDetailView {
         .accessibilityLabel("完成")
     }
 
-    /// 底下一行：有狀態就講狀態（一次一件），沒有就在不打字時顯示字數。
-    @ViewBuilder
+    /// 底下：有狀態就先講狀態（一次一件），不打字時再加動作列。
     var bottomLine: some View {
-        if statusKind != .hidden {
-            TranscriptStatusStrip(kind: statusKind, onCancel: cancelPolish, onRetry: polishThis)
-                .padding(.horizontal, Token.Space.screen)
-                .padding(.bottom, Token.Space.s)
-        } else if !isTyping, !currentText.isEmpty {
-            progressMenu
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, Token.Space.screen)
+        VStack(spacing: .zero) {
+            statusStrip
+            if !isTyping {
+                rewriteCards
+                TranscriptActionBar(
+                    hasText: !currentText.isEmpty,
+                    canUseAI: aiPanel.hasEnabledItem,
+                    canRecord: !isLocked,
+                    onCopy: copy,
+                    onExport: openExport,
+                    onAI: openAIPanel,
+                    onRecord: appendRecording
+                )
+            }
         }
-    }
-
-    var statusKind: TranscriptStatusStrip.Kind {
-        TranscriptStatusStrip.kind(
-            isPolishing: isPolishing,
-            polishFailed: polishFailed,
-            saveFailed: saveFailed,
-            titleSaveFailed: titleSaveFailed,
-            isEmpty: currentText.isEmpty && !transcript.isWritten && !transcript.isDerived,
-            showsCopied: showsCopied,
-            note: note,
-            possiblyMissing: transcript.possiblyMissingSegments ?? []
-        )
+        .stripSlides(on: statusKind)
     }
 }

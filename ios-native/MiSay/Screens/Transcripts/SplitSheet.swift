@@ -70,9 +70,10 @@ struct SplitSheet: View {
     let onOpen: (Transcript) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var consentRequest: AIConsentRequest?
 
     static let costNote = "AI 只分哪幾段是哪件事，存的字從你的文字稿照搬，這篇不會動。"
-        + "每按一次，會用到一點 OpenAI 的費用。離開這篇，分好的結果不會留。"
+        + "每按一次，會用到一點 Claude 的費用。離開這篇，分好的結果不會留。"
 
     var body: some View {
         NavigationStack {
@@ -101,6 +102,7 @@ struct SplitSheet: View {
         }
         .presentationDetents([.large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
+        .aiConsentPrompt($consentRequest)
     }
 
     @ToolbarContentBuilder
@@ -118,7 +120,9 @@ struct SplitSheet: View {
     }
 
     private var startRow: some View {
-        Button(action: onStart) {
+        Button {
+            AIConsentRequest.ask(in: $consentRequest, then: onStart)
+        } label: {
             HStack(spacing: Token.Space.m) {
                 VStack(alignment: .leading, spacing: Token.Space.xs) {
                     Text(session.result == nil ? "分出這趟講的事" : "重新分一次")

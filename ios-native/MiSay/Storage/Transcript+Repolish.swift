@@ -21,10 +21,15 @@ extension Transcript {
         style: PolishStyle,
         now: Date = Date()
     ) {
+        keepReplacedDraft(now: now)
+        applyPolish(draft, model: model, style: style)
+    }
+
+    /// 整篇要換成新整理的之前叫：現在這份一定留一版，跟 AI 剛整理好的那份一樣也留（`keepVersion` 不留那種）。
+    mutating func keepReplacedDraft(now: Date = Date()) {
         if let text = draftText, !Self.isBlank(text), text != versions?.last?.text {
             let kept = (versions ?? []) + [DraftVersion(savedAt: now, text: text)]
             versions = Self.prunedVersions(kept)
         }
-        applyPolish(draft, model: model, style: style)
     }
 }

@@ -1,21 +1,8 @@
 import SwiftUI
 
-/// 「⋯ → 請 AI 看整篇」（2026-11-24 主力編輯器）：送出、收意見、把標題設給這篇、失敗翻成人話。
+/// 「AI → 請 AI 看整篇」（2026-11-24 主力編輯器；2026-12-15 從「⋯」搬到底下「AI」的面板）：送出、收意見、把標題設給這篇、失敗翻成人話。
 /// 三種各自按了才送，一次只看一種；只給意見，不改稿。意見不存，離開這頁就沒了。
 extension TranscriptDetailView {
-    /// 還沒有文字稿的篇沒有稿可以看。
-    @ViewBuilder
-    var reviewMenuItem: some View {
-        if transcript.draftText != nil {
-            Button {
-                showsReview = true
-            } label: {
-                Label("請 AI 看整篇", systemImage: "text.magnifyingglass")
-            }
-            .disabled(isPolishing || currentText.isEmpty)
-        }
-    }
-
     var reviewSheet: some View {
         ReviewSheet(
             session: review,
@@ -37,7 +24,7 @@ extension TranscriptDetailView {
             review.failure = "這篇沒有字可以看。"
             return
         }
-        guard source.count <= RewriteKind.maxSourceCharacters else {
+        guard source.count <= ReviewKind.maxSourceCharacters else {
             review.failure = "這篇超過 3 萬字，太長了，沒有送出去。"
             return
         }
@@ -54,7 +41,7 @@ extension TranscriptDetailView {
             let result = try await Polisher().review(
                 text: source,
                 kind: kind,
-                model: AppSettings.shared.polishModel,
+                model: Polisher.writingModel,
                 vocabulary: AppSettings.shared.vocabulary
             )
             guard !Task.isCancelled else {
@@ -63,7 +50,7 @@ extension TranscriptDetailView {
             finishReview()
             review.add(result)
             if !showsReview {
-                showNote("看好了：\(kind.title)，在「⋯ → 請 AI 看整篇」裡。")
+                showNote("看好了：\(kind.title)，在「AI → 請 AI 看整篇」裡。")
             }
         } catch {
             guard !Task.isCancelled else {
@@ -108,7 +95,7 @@ extension TranscriptDetailView {
         case Polisher.Failure.incomplete:
             "意見回到一半被截掉了，再按一次試試。"
         case is Polisher.Failure:
-            "OpenAI 回來的意見看不懂，再按一次試試。"
+            "Claude 回來的意見看不懂，再按一次試試。"
         default:
             "沒有看成，再按一次試試。"
         }

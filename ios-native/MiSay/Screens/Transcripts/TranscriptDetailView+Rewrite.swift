@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// W1「⋯ → 改寫成…」：送出、存成新的一篇、以前的改寫稿拿來編輯或刪掉、失敗翻成人話。
+/// W1「改寫成…」（2026-12-15 從底下「AI」的面板點一種進來）：送出、存成新的一篇、以前的改寫稿拿來編輯或刪掉、失敗翻成人話。
 /// Y5：改寫好的是自己的一篇，這篇不動；怎麼打開在 `TranscriptDetailView+Derived`。一次只改寫一種。
 extension TranscriptDetailView {
     enum RewriteFailure: Error {
@@ -67,7 +67,7 @@ extension TranscriptDetailView {
             return
         }
         guard source.count <= RewriteKind.maxSourceCharacters else {
-            rewriteFailure = "這篇超過 3 萬字，一次改寫會被截斷，所以沒有送出去。"
+            rewriteFailure = "這篇超過 \(RewriteKind.maxSourceCharacters) 字，一次改寫會寫不完，所以沒有送出去。"
             return
         }
         rewriteFailure = nil
@@ -80,7 +80,7 @@ extension TranscriptDetailView {
     /// 被停掉的那次不碰狀態：停掉後馬上按另一種，新的那次已經在用這兩個欄位了。
     /// 使用者自己按停止，也不跳訊息（詞彙表語氣規則）。
     private func runRewrite(source: String, kind: RewriteKind, instruction: String?) async {
-        let model = AppSettings.shared.polishModel
+        let model = Polisher.writingModel
         do {
             let text = try await Polisher().rewrite(
                 text: source,
@@ -96,7 +96,7 @@ extension TranscriptDetailView {
             let rewrite = TranscriptRewrite(
                 kind: kind.rawValue,
                 text: text,
-                model: model,
+                model: ModelCatalog().usable(model),
                 instruction: instruction
             )
             let rewritten = try saveAsTranscript(rewrite)
@@ -120,7 +120,7 @@ extension TranscriptDetailView {
         if showsRewrites {
             openRelated(rewritten)
         } else {
-            showNote("改寫好了：\(kind.title)，在「⋯ → 改寫成…」裡。")
+            showNote("改寫好了：\(kind.title)，排在這篇底下。")
         }
     }
 
@@ -182,8 +182,10 @@ extension TranscriptDetailView {
             rewriteFailureMessage(for: failure)
         case Polisher.Failure.incomplete:
             "改寫到一半被截掉了，沒有存。"
+        case Polisher.Failure.refused:
+            "Claude 不肯改這段，換個說法再試。"
         case Polisher.Failure.emptyDraft, Polisher.Failure.malformedResponse:
-            "OpenAI 回來的不是一篇稿子，再按一次試試。"
+            "Claude 回來的不是一篇稿子，再按一次試試。"
         case RewriteFailure.transcriptGone:
             "這篇已經刪掉了，改寫的沒有存。"
         default:
@@ -195,17 +197,19 @@ extension TranscriptDetailView {
     private static func rewriteFailureMessage(for failure: OpenAIClient.Failure) -> String {
         switch failure {
         case .missingAPIKey:
-            "還沒設定 OpenAI 金鑰，到設定貼上。"
+            "還沒設定 Claude 金鑰，到設定貼上。"
+        case .consentRequired:
+            "你還沒同意把文字送給 Claude，這次沒有做。再按一次會問你。"
         case .invalidAPIKey:
             "金鑰沒有用，到設定換一把。"
         case .quotaExhausted:
-            "OpenAI 說額度用完了，到 OpenAI 後台處理。"
+            "Claude 說額度用完了，到 Anthropic 主控台處理。"
         case .timedOut, .transport:
             "現在沒有網路，連上後再按一次。"
         case .rateLimited, .serverError:
-            "OpenAI 現在忙，等一下再按一次。"
+            "Claude 現在忙，等一下再按一次。"
         case .rejected, .malformedResponse, .invalidPath:
-            "OpenAI 沒有收下，再按一次試試。"
+            "Claude 沒有收下，再按一次試試。"
         }
     }
 

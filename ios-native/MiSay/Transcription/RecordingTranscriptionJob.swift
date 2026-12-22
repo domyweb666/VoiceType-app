@@ -16,6 +16,9 @@ struct RecordingTranscriptionJob {
     let vocabulary: [String]
     /// 這一筆用哪一個轉（2026-12-09）。每筆開始時才從設定讀，改了設定下一筆就照新的走。
     let engine: TranscriptionEngine
+    /// 從錄音重新轉錄：引擎或詞彙換過，上次做到一半的字作廢（`Progress.keepTexts`）。
+    /// 待轉錄續轉、錄音中先轉的不看這個，照舊接著做，不然一小時的錄音會整段重送。
+    let isRetranscription: Bool
     private let keyStore: TranscriptEncryptionKeyStore
     private let fileManager = FileManager.default
 
@@ -23,11 +26,13 @@ struct RecordingTranscriptionJob {
         transcriber: Transcriber = Transcriber(),
         vocabulary: [String] = [],
         engine: TranscriptionEngine = .openAI,
+        isRetranscription: Bool = false,
         keyStore: TranscriptEncryptionKeyStore = TranscriptEncryptionKeyStore()
     ) {
         self.transcriber = transcriber
         self.vocabulary = vocabulary
         self.engine = engine
+        self.isRetranscription = isRetranscription
         self.keyStore = keyStore
     }
 
@@ -44,6 +49,9 @@ struct RecordingTranscriptionJob {
         }
         var progress = try loadProgress(for: recordingURL)
         progress.adopt(segments)
+        if isRetranscription {
+            progress.keepTexts(madeWith: transcriptionKey)
+        }
         let baseName = recordingURL.deletingPathExtension().lastPathComponent
         for (index, segment) in segments.enumerated() where progress.segmentTexts[index] == nil {
             // 回呼會改畫面讀的進度，要回主執行緒叫；這個函式本身跑在背景。

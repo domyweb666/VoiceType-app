@@ -5,9 +5,12 @@ import SwiftUI
 /// 只有這頁會寫這篇的存檔（`takeIn`）；接之前先讓編輯框把手上的字交出來，換字之後它才不會拿舊的蓋回來。
 extension TranscriptDetailView {
     static let waitingNote = "剛才錄的整理好了，按「完成」就放進來。"
+    /// 沒同意送 AI 的：接回來的是口語稿，不說「整理好」。
+    static let waitingRawNote = "剛才錄的轉成文字了，按「完成」就放進來。"
     static let takenInNote = "剛才錄的放進來了。"
     static let movedToEndNote = "剛才錄的那段找不到原本的位置（那附近改過了），接在最後面。"
     static let pendingNote = "整理好會放回這篇，可以先繼續寫。"
+    static let pendingRawNote = "轉成文字後會放回這篇，可以先繼續寫。"
 
     /// 面板、登記成「正開著」、鍵盤收起來時接上等著的那段。包在這裡，主檔的 body 不用再長。
     func withRecording(_ content: some View) -> some View {
@@ -48,10 +51,22 @@ extension TranscriptDetailView {
     }
 
     func registerEditor() {
-        let editor = TranscriptionQueue.OpenEditor(token: editorToken) { added, insertion in
-            takeIn(added, at: insertion)
-        }
+        let editor = TranscriptionQueue.OpenEditor(
+            token: editorToken,
+            save: saveHand,
+            takeIn: { added, insertion in takeIn(added, at: insertion) }
+        )
         queue.openEditor(editor, for: transcript.id)
+    }
+
+    /// 只存，不收鍵盤也不取消登記：右滑返回滑到一半可能又放回來，人還在這頁。
+    /// 整理中不存（跟自動存同一條規矩），離開時 `leaveEditor` 會再收一次尾。
+    private func saveHand() {
+        guard !isLocked else {
+            return
+        }
+        flushAutosave()
+        flushTitle()
     }
 
     /// 離開這頁：編輯框交出最後的字、存好、登記取消，才把等著的那段直接接進存檔。順序不能換。
@@ -95,9 +110,12 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 「記住了「全聯、豆鍵」。」；沒有新詞回 nil。清單頁也講這一句（`TranscriptListView+Deletion`）。
+    /// 「芋音學會了：茄記（從你改的字學到）」；沒有新詞回 nil。清單頁也講這一句（`TranscriptListView+Deletion`）。
+    /// 2026-12-20 米：「開工」，依 12/20 交接：「記住了」看不出是誰記住、從哪裡來的。
     static func learnedNote(_ words: [String]) -> String? {
-        words.isEmpty ? nil : "記住了「" + words.joined(separator: "、") + "」。"
+        words.isEmpty
+            ? nil
+            : "芋音學會了：" + words.joined(separator: "、") + "（從你改的字學到）"
     }
 
     var isRetranscribing: Bool {
@@ -141,11 +159,12 @@ extension TranscriptDetailView {
         showsRecorder = true
     }
 
-    /// 面板收起來，那段還在整理或等網路：講一聲會回到哪裡。
+    /// 面板收起來，那段還在整理或等網路：講一聲會回到哪裡。已經接好的這時才看得到，現在播。
     private func recorderClosed() {
         if queue.hasUnfinishedAppend(to: transcript.id) {
-            showNote(Self.pendingNote)
+            showNote(AIConsentRequest.isNeeded ? Self.pendingRawNote : Self.pendingNote)
         }
+        playLandings()
     }
 
     /// 編輯框馬上交出最後的字（注音選到一半的先定下來），`draftEdit` 才是真的。
@@ -168,7 +187,7 @@ extension TranscriptDetailView {
         at insertion: InsertionPoint?
     ) -> TranscriptionQueue.TakeInResult {
         guard !isEditing, !isLocked else {
-            showNote(Self.waitingNote)
+            showNote(added.draftText == nil ? Self.waitingRawNote : Self.waitingNote)
             return .busy
         }
         endTyping()
@@ -195,9 +214,12 @@ extension TranscriptDetailView {
             return .refused
         }
         transcript = merged
-        draftEdit = merged.displayText
-        showNote(movedToEnd ? Self.movedToEndNote : Self.takenInNote)
-        reveal(EditHistory.changeEnd(from: before, to: merged.displayText))
+        draftEdit = merged.draftText ?? ""
+        land(added, from: before, to: merged.displayText, movedToEnd: movedToEnd)
+        // 還沒有文字稿的篇沒有編輯框可以捲。
+        if merged.draftText != nil {
+            reveal(EditHistory.changeEnd(from: before, to: merged.displayText))
+        }
         return .taken(merged)
     }
 

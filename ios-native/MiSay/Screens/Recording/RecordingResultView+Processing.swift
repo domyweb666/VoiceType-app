@@ -6,7 +6,15 @@ import SwiftUI
 extension RecordingResultView {
     var processingStage: some View {
         let name = recordingURL.lastPathComponent
-        let activity = queue.activity
+        // 補錄接回還沒有文字稿的原篇之後，流水在整理的是原篇那一整篇。
+        let isWholeDraft = returningTo.map {
+            queue.activity == .polishing(recording: $0.uuidString)
+        } ?? false
+        let activity = Self.ownActivity(
+            queue.activity,
+            recording: name,
+            transcriptID: isWholeDraft ? returningTo : polishingID
+        )
         let cells = Self.transcriptionCells(
             for: activity,
             recording: name,
@@ -26,24 +34,7 @@ extension RecordingResultView {
                 gapLine
             }
             progressCard(cells: cells, segment: segment, isPolishing: isPolishing)
-            if showsCostNotice {
-                costNotice
-            }
         }
-    }
-
-    /// 第一次整理才出現：灰底小字，不搶「整理中」的版面。
-    private var costNotice: some View {
-        Text("錄音會送到 OpenAI 轉成文字，費用算在你的金鑰上")
-            .font(Token.Fonts.footnote)
-            .foregroundStyle(Token.Colors.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Token.Space.l)
-            .padding(.vertical, Token.Space.m)
-            .background(
-                Token.Colors.sunkenBackground,
-                in: RoundedRectangle(cornerRadius: Token.Shape.radiusField, style: .continuous)
-            )
     }
 
     private func progressCard(

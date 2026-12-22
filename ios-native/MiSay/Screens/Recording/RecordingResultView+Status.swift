@@ -5,7 +5,7 @@ extension RecordingResultView {
     /// 手感參數表：整理好一下成功；失敗一下警告。
     static func feedback(for status: Status) -> SensoryFeedback? {
         switch status {
-        case .finished:
+        case .finished, .keptRaw:
             Token.Haptics.transcriptReady
         case .noAPIKey, .transcriptionFailed, .storageFailed, .progressUnreadable, .polishFailed,
              .draftNotSaved, .recordingNotDeleted:
@@ -28,7 +28,8 @@ extension RecordingResultView {
             .transcriptionFailed(reason: "OpenAI 說額度用完了，到 OpenAI 後台處理。", needsNewKey: false)
         case .rateLimited, .serverError:
             .transcriptionFailed(reason: "OpenAI 現在忙，等一下再按重試。", needsNewKey: false)
-        case .rejected, .malformedResponse, .invalidPath:
+        case .rejected, .malformedResponse, .invalidPath, .consentRequired:
+            // 同意只管送文字給 Claude，轉錄走不到 `consentRequired`。
             .transcriptionFailed(reason: "OpenAI 沒有收下這段錄音，再試一次。", needsNewKey: false)
         }
     }
@@ -37,12 +38,24 @@ extension RecordingResultView {
     static func reason(for failure: AppleTranscriber.Failure) -> String {
         switch failure {
         case .unavailable:
-            "這支手機現在不能用 Apple 本機轉錄，到設定的進階換回 OpenAI。"
+            "這支手機現在不能用 iPhone 內建轉錄。"
         case .modelNotInstalled:
             "Apple 的語音模型還沒下載好，連上網路後再試一次。"
         case .analysisFailed:
             "Apple 本機沒有轉出這段錄音，再試一次。"
         }
+    }
+
+    /// 重送整理（按「同意」「再試一次」）時，流水報的是文稿 id；換成錄音檔名，下面幾個才認得是這一筆。
+    static func ownActivity(
+        _ activity: TranscriptionQueue.Activity,
+        recording: String,
+        transcriptID: UUID?
+    ) -> TranscriptionQueue.Activity {
+        guard let transcriptID, activity == .polishing(recording: transcriptID.uuidString) else {
+            return activity
+        }
+        return .polishing(recording: recording)
     }
 
     /// 「第 2／3 段」：只有這一筆在轉、而且切成兩段以上才說。

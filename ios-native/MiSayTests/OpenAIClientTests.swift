@@ -5,7 +5,7 @@ import XCTest
 /// 假金鑰刻意含中文，不會被 pre-commit 當成真金鑰擋下。
 /// 只准在模擬器跑：setUp／tearDown 會動 Keychain（規矩檔踩過的坑）。
 final class OpenAIClientTests: XCTestCase {
-    private let keyStore = APIKeyStore()
+    private let keyStore = APIKeyStore(.openAI)
     private let fakeKey = "sk-test-假金鑰-連線用"
     private let modelListBody = #"{"object":"list","data":[{"id":"gpt-假模型"}]}"#
 
@@ -190,6 +190,8 @@ final class FakeOpenAIServer: URLProtocol {
     enum Reply {
         case http(status: Int, body: String)
         case failure(URLError.Code)
+        /// 收了不回，等到被取消。
+        case never
     }
 
     nonisolated(unsafe) static var reply: Reply = .http(status: 200, body: "")
@@ -198,6 +200,8 @@ final class FakeOpenAIServer: URLProtocol {
     nonisolated(unsafe) static var lastRequest: URLRequest?
     nonisolated(unsafe) static var lastBody: Data?
     nonisolated(unsafe) static var requestCount = 0
+    /// 收到請求、還沒回答的那一刻要做的事（例如在等的時候收回同意）。
+    nonisolated(unsafe) static var onRequest: (() -> Void)?
 
     static func reset() {
         reply = .http(status: 200, body: "")
@@ -205,6 +209,7 @@ final class FakeOpenAIServer: URLProtocol {
         lastRequest = nil
         lastBody = nil
         requestCount = 0
+        onRequest = nil
     }
 
     private static func nextReply() -> Reply {
@@ -249,6 +254,7 @@ final class FakeOpenAIServer: URLProtocol {
         Self.lastRequest = request
         Self.lastBody = Self.body(of: request)
         Self.requestCount += 1
+        Self.onRequest?()
         switch Self.nextReply() {
         case let .http(status, body):
             guard let url = request.url else {
@@ -270,6 +276,8 @@ final class FakeOpenAIServer: URLProtocol {
             client?.urlProtocolDidFinishLoading(self)
         case let .failure(code):
             client?.urlProtocol(self, didFailWithError: URLError(code))
+        case .never:
+            break
         }
     }
 

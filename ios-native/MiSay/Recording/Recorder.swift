@@ -53,7 +53,7 @@ final class Recorder {
         guard space != .full else {
             throw Failure.notEnoughSpace
         }
-        try RecordingAudioSession.activate()
+        try RecordingAudioSession.activate(reducesNoise: AppSettings.shared.reducesNoise)
         do {
             try beginCapture()
         } catch {
@@ -114,6 +114,7 @@ private extension Recorder {
         let fileURL = try Self.inProgressDirectoryURL().appending(path: Self.newFileName())
         let newCapture = try MicrophoneCapture(
             creatingAt: fileURL,
+            reducesNoise: AppSettings.shared.reducesNoise,
             onSamples: { [weak self] level, elapsed in
                 DispatchQueue.main.async { [weak self] in
                     self?.publish(level: level, elapsed: elapsed)
@@ -156,7 +157,7 @@ private extension Recorder {
             throw Failure.notRecording
         }
         watch.noteReconnectAttempt(at: Date())
-        try RecordingAudioSession.activate()
+        try RecordingAudioSession.activate(reducesNoise: AppSettings.shared.reducesNoise)
         try capture.connect()
         pauseReason = nil
         watch.noteConnected(at: Date())

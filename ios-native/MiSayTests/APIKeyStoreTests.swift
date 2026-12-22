@@ -4,7 +4,7 @@ import XCTest
 /// 片 B1 的六條行為。測試名字用中文寫，米在 CI 紀錄裡看得懂它驗了什麼。
 /// 假金鑰刻意長得一看就是假的，而且含中文，不會被 pre-commit 當成真金鑰擋下。
 final class APIKeyStoreTests: XCTestCase {
-    private let store = APIKeyStore()
+    private let store = APIKeyStore(.claude)
     private let fakeKey = "sk-test-假金鑰-不是真的"
     private let anotherFakeKey = "sk-test-第二把假金鑰"
 
@@ -25,7 +25,7 @@ final class APIKeyStoreTests: XCTestCase {
         try store.save(fakeKey)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "org.domyweb.misay.openai",
+            kSecAttrService as String: APIKeyStore.Provider.claude.rawValue,
             kSecReturnAttributes as String: true,
         ]
         var result: CFTypeRef?
@@ -51,6 +51,25 @@ final class APIKeyStoreTests: XCTestCase {
 
     func test金鑰沒存過時讀到的是沒有金鑰() throws {
         XCTAssertNil(try store.read())
+    }
+
+    func test舊的OpenAI金鑰真的存著才出現_刪掉就消失_Claude那把不動() throws {
+        let oldStore = APIKeyStore(.openAI)
+        try oldStore.delete()
+        try store.save(fakeKey)
+        var oldKey = OldOpenAIKey()
+        oldKey.reload()
+        XCTAssertFalse(oldKey.isStored)
+
+        try oldStore.save(anotherFakeKey)
+        oldKey.reload()
+        XCTAssertTrue(oldKey.isStored)
+
+        oldKey.delete()
+        XCTAssertFalse(oldKey.isStored)
+        XCTAssertFalse(oldKey.deleteFailed)
+        XCTAssertNil(try oldStore.read())
+        XCTAssertEqual(try store.read(), fakeKey)
     }
 
     func test金鑰存空字串會被拒絕() {

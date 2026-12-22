@@ -10,7 +10,8 @@ extension RecordingSheetView {
             .background(Token.Colors.groupedBackground)
     }
 
-    /// 底色跟首頁一樣用米白，白色托盤才看得出來（原本面板是白底）。
+    /// 底色跟首頁一樣用紙白（原本面板是白底）。2026-12-15 底下的白色托盤拿掉後照舊：
+    /// 被打斷那張白卡、整理中的進度卡、完成的預覽卡、狀態條都是白的，要襯在紙白上才看得出來。
     var sheetBody: some View {
         phaseContent
             .frame(maxWidth: .infinity, maxHeight: .infinity)

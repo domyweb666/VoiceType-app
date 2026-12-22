@@ -11,6 +11,9 @@ final class MicrophoneCapture {
     private static let loudSpeechRMS = 0.25
 
     let url: URL
+    /// 2026-12-10 米：「錄音室音效，蘋果功能應該有的降噪」。開著時收音走 iPhone 的語音處理（降噪、回音消除、
+    /// 音量自動調整，跟 FaceTime 同一套）；那套接不上就退回原音照錄，不因為降噪錄不了。
+    private let reducesNoise: Bool
     /// 在收音執行緒叫：音量 0 到 1、寫到目前的秒數。
     private let onSamples: (Double, Double) -> Void
     /// 在主執行緒叫：引擎因為硬體變動自己停了。
@@ -29,6 +32,7 @@ final class MicrophoneCapture {
     /// 建新檔。還沒開始收音，要收音叫 `connect()`。
     init(
         creatingAt url: URL,
+        reducesNoise: Bool = false,
         onSamples: @escaping (Double, Double) -> Void,
         onEngineStopped: @escaping () -> Void
     ) throws {
@@ -42,6 +46,7 @@ final class MicrophoneCapture {
         }
         targetFormat = format
         self.url = url
+        self.reducesNoise = reducesNoise
         self.onSamples = onSamples
         self.onEngineStopped = onEngineStopped
         do {
@@ -62,7 +67,21 @@ final class MicrophoneCapture {
     }
 
     /// 整組新建再開始收音；已經接著的會先拆掉。音訊工作階段要先開好。
+    /// 要降噪時先試語音處理，接不上就拆掉、改用原音再接一次。
     func connect() throws {
+        guard reducesNoise else {
+            try connect(voiceProcessing: false)
+            return
+        }
+        do {
+            try connect(voiceProcessing: true)
+        } catch {
+            DiagnosticLog.shared.record("降噪接不上，改用原音收音")
+            try connect(voiceProcessing: false)
+        }
+    }
+
+    private func connect(voiceProcessing: Bool) throws {
         disconnect()
         lock.withLock {
             isWriteFailed = false
@@ -71,6 +90,15 @@ final class MicrophoneCapture {
         }
         let newEngine = AVAudioEngine()
         let input = newEngine.inputNode
+        // 語音處理要在讀格式、裝接頭之前打開：打開後接頭的格式會跟著變。
+        if voiceProcessing {
+            do {
+                try input.setVoiceProcessingEnabled(true)
+            } catch {
+                DiagnosticLog.shared.record("語音處理開不起來 \((error as NSError).code)")
+                throw Recorder.Failure.inputUnavailable
+            }
+        }
         // 通話中或沒有麥克風時格式是 0；這時裝接頭會丟 Objective-C 例外，整個 App 當掉，先擋。
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
@@ -93,6 +121,7 @@ final class MicrophoneCapture {
         observeConfigurationChange(of: newEngine)
         DiagnosticLog.shared.record(
             "收音接上 \(Int(inputFormat.sampleRate)) Hz \(inputFormat.channelCount) 聲道"
+                + (voiceProcessing ? "，降噪開著" : "")
         )
     }
 

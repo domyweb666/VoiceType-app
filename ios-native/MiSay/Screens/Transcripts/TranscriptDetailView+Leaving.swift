@@ -14,6 +14,8 @@ extension TranscriptDetailView {
         reloadFromStore()
         registerEditor()
         focusIfBlank()
+        resumeWhereLeft()
+        offerConsentIfWaiting()
         if queue.insertionsMovedToEnd.remove(transcript.id) != nil {
             showNote(Self.movedToEndNote)
         }

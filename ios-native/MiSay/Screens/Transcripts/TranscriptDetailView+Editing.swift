@@ -69,7 +69,10 @@ extension TranscriptDetailView {
         if keepsVersion {
             updated.keepVersion()
         }
+        updated.startGrowth()
         updated.draftText = draftEdit
+        updated.lastEditPoint = editPoint
+        updated.recordGrowth(isEdit: true)
         updated.updatedAt = Date()
         try store.save(updated, openedInGeneration: openedEraseGeneration)
         transcript = updated
@@ -84,16 +87,45 @@ extension TranscriptDetailView {
         guard transcript.draftText == nil else {
             return
         }
-        let source = transcript
-        runPolish { await queue.retryPolish(source) }
+        guard AIConsentRequest.isNeeded else {
+            startPolish()
+            return
+        }
+        let id = transcript.id
+        consentRequest = AIConsentRequest(
+            transcriptID: id,
+            // 真的升起來才算為這篇問過：滑掉之後再打開，不再自己跳出來。
+            onShow: { queue.offeredConsent.insert(id) },
+            onAgree: startPolish
+        )
     }
 
-    /// S2-5「⋯ → 錄音與原稿 → 從錄音重新轉錄」：確認框按了重新轉錄才會叫。
-    func retranscribe() {
-        flushAutosave()
-        isEditing = false
+    private func startPolish() {
         let source = transcript
-        runPolish { await queue.retranscribe(source) }
+        runPolish { await queue.polishOnRequest(source) }
+    }
+
+    /// 從捷徑、控制中心錄的，或在背景轉好的，那時沒有畫面可以問：打開這篇時問一次。
+    /// 只問本來就會自動整理的那幾篇；說過「先不要」的、這次用的時候為這篇問過的都不問。等推頁的動畫跑完，太早升起來會沒反應。
+    /// 等的時候離開了這頁就不問、也不記，下次打開再問。
+    func offerConsentIfWaiting() {
+        let window = TranscriptionQueue.resumePolishWithinSeconds
+        let cutoff = Date().addingTimeInterval(-window)
+        guard !queue.inFlight.contains(transcript.id.uuidString),
+              TranscriptionQueue.needsPolishResume(transcript, since: cutoff),
+              queue.canOfferConsent(for: transcript.id)
+        else {
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Self.focusDelayMilliseconds))
+            guard consentRequest == nil, !queue.inFlight.contains(transcript.id.uuidString),
+                  queue.canOfferConsent(for: transcript.id, onPage: editorToken)
+            else {
+                return
+            }
+            polishThis()
+        }
     }
 
     /// 2026-12-09 米：當初用保留原聲整理的篇，用改得更多的那一種再整理一次（`+Repolish`）。確認框按了才會叫。
@@ -110,8 +142,8 @@ extension TranscriptDetailView {
         runPolish({ await queue.repolish(source) }, then: applyRepolish)
     }
 
-    /// `finish` 沒給就照整理、重新轉錄的結局處理（`apply`）。
-    private func runPolish(
+    /// `finish` 沒給就照整理的結局處理（`apply`）。
+    func runPolish(
         _ work: @escaping @MainActor () async -> TranscriptionQueue.Outcome?,
         then finish: (@MainActor (TranscriptionQueue.Outcome?) -> Void)? = nil
     ) {
@@ -133,27 +165,37 @@ extension TranscriptDetailView {
         }
     }
 
-    private func apply(_ outcome: TranscriptionQueue.Outcome?) {
+    func apply(_ outcome: TranscriptionQueue.Outcome?) {
         switch outcome {
         case let .finished(updated):
             transcript = updated
             draftEdit = updated.draftText ?? ""
+            recapPolish(of: updated)
         case let .polishFailed(updated, _), let .draftNotSaved(updated):
-            // 整理的時候可能取了標題：流水手上那份是開始時的，換成存檔裡最新的。一時讀不到就不換。
-            if let latest = try? queue.latest(of: updated) {
-                transcript = latest
-                draftEdit = latest.draftText ?? draftEdit
-            }
+            showLatest(of: updated)
             polishFailed = true
+        case let .awaitingConsent(kept):
+            showLatest(of: kept)
+            offerConsentIfWaiting()
         case nil:
             break
         case .noAPIKey, .transcriptionFailed, .onDeviceTranscriptionFailed, .storageFailed,
-             .recordingUnreadable, .progressUnreadable, .recordingNotDeleted:
+             .recordingUnreadable, .progressUnreadable, .recordingNotDeleted, .alreadyCombined:
             polishFailed = true
         }
     }
 
+    /// 整理的時候可能取了標題：流水手上那份是開始時的，換成存檔裡最新的。一時讀不到就不換。
+    private func showLatest(of updated: Transcript) {
+        if let latest = try? queue.latest(of: updated) {
+            transcript = latest
+            draftEdit = latest.draftText ?? draftEdit
+        }
+    }
+
+    /// 同意前錄的舊篇是點名才整理的：取消就拿掉記錄，回到前景才不會又自動送、又扣款。
     func cancelPolish() {
+        queue.settings.uncoverAIConsent(transcript.id)
         polishTask?.cancel()
         polishTask = nil
         isPolishing = false

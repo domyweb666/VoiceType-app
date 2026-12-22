@@ -21,7 +21,7 @@ final class AppSettingsTests: XCTestCase {
         let defaults = try makeDefaults()
         let settings = AppSettings(defaults: defaults)
         XCTAssertFalse(settings.autoCopy)
-        XCTAssertEqual(settings.polishModel, Polisher.defaultModel)
+        XCTAssertEqual(settings.polishModel, Polisher.tidyModel)
         XCTAssertEqual(settings.polishStyle, .heavy)
         XCTAssertEqual(settings.vocabulary, [])
     }
@@ -45,6 +45,25 @@ final class AppSettingsTests: XCTestCase {
         defaults.set(true, forKey: "hasSeenCostNotice")
         defaults.set("heavy", forKey: "polishStyle")
         XCTAssertEqual(AppSettings(defaults: defaults).polishStyle, .heavy)
+    }
+
+    func test新使用者錄過一次再重開_還是改得好讀() throws {
+        let defaults = try makeDefaults()
+        let first = AppSettings(defaults: defaults)
+        XCTAssertEqual(first.polishStyle, .heavy)
+        first.hasSeenCostNotice = true
+
+        let reopened = AppSettings(defaults: defaults)
+        XCTAssertTrue(reopened.hasSeenCostNotice)
+        XCTAssertEqual(reopened.polishStyle, .heavy)
+    }
+
+    func test舊使用者重開幾次都是保留原聲() throws {
+        let defaults = try makeDefaults()
+        defaults.set(true, forKey: "hasSeenCostNotice")
+        for _ in 0 ..< 3 {
+            XCTAssertEqual(AppSettings(defaults: defaults).polishStyle, .keepVoice)
+        }
     }
 
     func test設定改了之後重開還在() throws {
@@ -72,7 +91,11 @@ final class AppSettingsTests: XCTestCase {
         let defaults = try makeDefaults()
         for stored in ["gpt-retired", "gpt-4o-mini", "gpt-5.4-mini"] {
             defaults.set(stored, forKey: "polishModel")
-            XCTAssertEqual(AppSettings(defaults: defaults).polishModel, "gpt-6-luna", stored)
+            XCTAssertEqual(
+                AppSettings(defaults: defaults).polishModel,
+                Polisher.tidyModel,
+                stored
+            )
         }
     }
 

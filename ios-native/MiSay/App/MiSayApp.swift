@@ -10,18 +10,22 @@ struct MiSayApp: App {
     @State private var recorder = Recorder()
 
     init() {
-        APIKeyStore().upgradeAccessibility()
+        // 排最前面：後面的程式會寫入資料，晚一步就分不出是不是全新安裝。
+        UpdateNoticeModel.misay.launch(hasUsedBefore: UpdateNoticeModel.hasUsedMiSayBefore)
+        APIKeyStore(.claude).upgradeAccessibility()
+        APIKeyStore(.openAI).upgradeAccessibility()
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         RecordingActivityPresenter.shared.endLeftovers()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootTabView()
+            RootView()
                 .environment(transcriptionQueue)
                 .environment(recorder)
-                // 設定頁選的外觀（準則 3-10）。套在視窗上，所以要等第一個畫面出來、視窗在了才套得上。
-                .onAppear { Appearance.stored.apply() }
+                // 2026-12-15 米選「E 紙白配紅」：整個 App 固定淺色，不跟系統，設定不給選外觀。
+                // 套在視窗上，彈出來的面板、鍵盤也一起淺；要等第一個畫面出來、視窗在了才套得上。
+                .onAppear { Appearance.light.apply() }
         }
     }
 }

@@ -4,6 +4,7 @@ import os
 /// 方塊 M2 的留存錄音（S2-5）：口語稿存進歷史後，錄音不刪，搬到這裡、用那篇的 id 命名。
 /// 漏字時還有原音可以重轉（米最怕的事）。什麼時候可以刪照米 11/07 定的：文字稿存好才算可刪，再留 7 天；
 /// 空間剩不到 1 GB 時，有文字稿的可以提早刪；潤飾一直沒成功的不刪；那篇文字稿刪了，錄音跟著刪。
+/// 2026-12-21 起，不同意送 AI 的人，只有口語稿的也是 7 天後刪。判斷全部在 `RetainedRecordings+Rules.swift`。
 struct RetainedRecordings {
     enum Failure: Error, Equatable {
         case cannotCreateDirectory
@@ -16,15 +17,15 @@ struct RetainedRecordings {
     /// 只記數量（不含內容），規矩檔第 3 節。
     private static let logger = Logger(subsystem: "MiSay", category: "RetainedRecordings")
     private let fileManager = FileManager.default
+    /// 測試用的暫存資料夾；nil 就是 App 自己的 Retained/。
+    private let customDirectory: URL?
+
+    init(directory: URL? = nil) {
+        customDirectory = directory
+    }
 
     func directoryURL() throws -> URL {
-        let base = try fileManager.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        let directory = base.appending(path: "Retained", directoryHint: .isDirectory)
+        let directory = try customDirectory ?? Self.defaultDirectoryURL()
         do {
             try fileManager.createDirectory(
                 at: directory,
@@ -35,6 +36,16 @@ struct RetainedRecordings {
             throw Failure.cannotCreateDirectory
         }
         return directory
+    }
+
+    private static func defaultDirectoryURL() throws -> URL {
+        let base = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        return base.appending(path: "Retained", directoryHint: .isDirectory)
     }
 
     func url(for transcriptID: UUID) throws -> URL {
@@ -110,11 +121,14 @@ struct RetainedRecordings {
     /// 有讀不到的文字稿時，找不到對應那篇的錄音一律不刪：那可能是讀不到的那篇，錄音是它僅剩的一份。
     /// 垃圾桶裡的篇不算孤兒（2026-11-24）：放回來時錄音要還在。看不到垃圾桶有什麼時，孤兒一個都不刪。
     /// `excluding` 是正在用的那幾篇的 id（例如正在從錄音重新轉錄）：用到一半不刪。
+    /// `declinedAt` 是不同意送 AI 的時間（`AppSettings.aiConsentDeclinedAt`）；沒給就不刪只有口語稿的。
     func purge(
         loaded: TranscriptStore.LoadResult,
         excluding busy: Set<String>,
         keepsForever: Bool = false,
-        now: Date = Date()
+        declinedAt: Date? = nil,
+        now: Date = Date(),
+        availableBytes: Int64? = RecordingSpace.availableBytes()
     ) {
         guard let directory = try? directoryURL(),
               let files = try? fileManager.contentsOfDirectory(
@@ -139,10 +153,12 @@ struct RetainedRecordings {
             transcripts: loaded.transcripts,
             trashed: trash ?? [],
             trashedIDs: trashedIDs ?? [],
+            busy: busy,
             deletesOrphans: loaded.unreadableCount == 0 && seesWholeTrash,
             keepsForever: keepsForever,
+            declinedAt: declinedAt,
             now: now,
-            availableBytes: RecordingSpace.availableBytes()
+            availableBytes: availableBytes
         )
         var failed = 0
         for id in doomed where !removeFile(for: id) {
@@ -171,45 +187,5 @@ struct RetainedRecordings {
         // 重新轉錄做到一半留下的進度檔，跟錄音一起清；沒有就算了。
         try? fileManager.removeItem(at: RecordingTranscriptionJob.progressURL(for: url))
         return true
-    }
-
-    /// 純判斷（CI 測得到）：哪些留存錄音可以刪。
-    /// 接著錄併進別篇的（`mergedRecordings`）不算孤兒：從併入那時起留 7 天，設了一直留著就跟著原篇。
-    /// 原篇在垃圾桶也一樣；原篇真的刪了才變孤兒。
-    static func idsToDelete(
-        retainedIDs: [UUID],
-        transcripts: [Transcript],
-        trashed: [Transcript] = [],
-        trashedIDs: Set<UUID> = [],
-        deletesOrphans: Bool,
-        keepsForever: Bool = false,
-        now: Date,
-        availableBytes: Int64?
-    ) -> [UUID] {
-        let byID = Dictionary(
-            transcripts.map { ($0.id, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let merged = Dictionary(
-            (transcripts + trashed).flatMap { $0.mergedRecordings ?? [] }
-                .map { ($0.id, $0.mergedAt) },
-            uniquingKeysWith: max
-        )
-        let isLowOnSpace = availableBytes.map { $0 < lowSpaceBytes } ?? false
-        return retainedIDs.filter { id in
-            guard let transcript = byID[id] else {
-                guard let mergedAt = merged[id], !trashedIDs.contains(id) else {
-                    return deletesOrphans && !trashedIDs.contains(id)
-                }
-                let isOld = now.timeIntervalSince(mergedAt) >= keepAfterPolishSeconds
-                return !keepsForever && (isLowOnSpace || isOld)
-            }
-            // 潤飾一直沒成功的不刪；設了一直留著的也不刪（只有那篇刪了才刪）。
-            guard transcript.draftText != nil, !keepsForever else {
-                return false
-            }
-            let polishedAt = transcript.polishedAt ?? transcript.updatedAt
-            return isLowOnSpace || now.timeIntervalSince(polishedAt) >= keepAfterPolishSeconds
-        }
     }
 }

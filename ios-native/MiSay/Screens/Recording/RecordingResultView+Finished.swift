@@ -28,6 +28,7 @@ extension RecordingResultView {
                 gapLine
             }
             previewCard(PlainTextExport.opening(of: transcript.displayText))
+                .modifier(PolishRecapBelow(transcript: returningTo == nil ? transcript : nil))
             if let returningTo {
                 message(Self.returnedMessage(
                     isMerged: transcript.id == returningTo,

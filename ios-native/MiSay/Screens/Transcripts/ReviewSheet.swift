@@ -41,8 +41,9 @@ struct ReviewSheet: View {
     @State var failureKind: ReviewKind?
     /// 開頭、卡在哪翻到第幾條（從 0 起）。
     @State var pointIndex = 0
+    @State private var consentRequest: AIConsentRequest?
 
-    static let costNote = "只給意見，不會改你的稿。每按一次，會用到一點 OpenAI 的費用。"
+    static let costNote = "只給意見，不會改你的稿。每按一次，會用到一點 Claude 的費用。"
 
     var body: some View {
         NavigationStack {
@@ -70,6 +71,7 @@ struct ReviewSheet: View {
         }
         .presentationDetents([.large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
+        .aiConsentPrompt($consentRequest)
         .onAppear(perform: restoreKind)
         .onChange(of: session.results) {
             pointIndex = 0
@@ -102,10 +104,12 @@ struct ReviewSheet: View {
 
     /// 送出跟原本一樣交給詳情頁；這裡只記托盤要停在哪一種。
     func send(_ kind: ReviewKind) {
-        shownKind = kind
-        failureKind = kind
-        pointIndex = 0
-        onReview(kind)
+        AIConsentRequest.ask(in: $consentRequest) {
+            shownKind = kind
+            failureKind = kind
+            pointIndex = 0
+            onReview(kind)
+        }
     }
 
     func show(_ kind: ReviewKind) {

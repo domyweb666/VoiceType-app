@@ -2,9 +2,18 @@ import SwiftUI
 
 /// E3 刪除與復原。2026-11-24 起刪掉的進垃圾桶，30 天後才真的刪；5 秒內照舊能直接復原。
 extension TranscriptListView {
-    /// 底部「已刪除・復原」（詞彙表）。5 秒內按復原，那篇回到清單原位（照時間排，位置自然回來）。
-    @ViewBuilder
+    /// 底部那一條從下緣滑出來、滑回去（2026-12-20）。外面這層一直在，裡面出現、收起才有動畫。
     var undoBanner: some View {
+        VStack(spacing: .zero) {
+            bannerStrip
+                .transition(.stripSlide)
+        }
+        .stripSlides(on: [pendingDeletion != nil, deleteFailed, learnedNote != nil])
+    }
+
+    /// 「已刪除・復原」（詞彙表）。5 秒內按復原，那篇回到清單原位（照時間排，位置自然回來）。
+    @ViewBuilder
+    private var bannerStrip: some View {
         if pendingDeletion != nil {
             StatusStrip(
                 glyph: .done,
@@ -27,7 +36,7 @@ extension TranscriptListView {
         }
     }
 
-    /// 2026-12-09 米：「字典感覺都沒啟動」。改完字按返回，認詞是離開那頁之後才跑的，那頁的「記住了」沒人看得到，
+    /// 2026-12-09 米：「字典感覺都沒啟動」。改完字按返回，認詞是離開那頁之後才跑的，那頁講的那句沒人看得到，
     /// 所以回到清單這裡講。文字稿頁還開著時它自己會講，這裡不重複。
     func noteLearned(_ words: [String]) {
         guard openedTranscript == nil, let message = TranscriptDetailView.learnedNote(words) else {

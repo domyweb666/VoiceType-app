@@ -14,10 +14,14 @@ import SwiftUI
 /// v3.0（2026-11-14）：米說「參考 domy-design 重新設計全部 UI」。主要按鈕從玉米黃改金棕底白字，
 /// 玉米黃只留給錄音大鈕；能按的字改深金（金棕在爆米花底上只有 4.42:1）；錄音中從紅改金棕；
 /// 卡片圓角 16 → 20、正文行高照 domy；錄音鈕拿掉上亮下暗那圈，外環改淡金。分頁列照舊用系統的。
+/// v4.0（2026-12-10）：米說「改成紅黑色系」「改成紅按鈕，顯眼」。整個 App 固定深色，黑底配紅；
+/// 錄音大鈕與能按的字改紅，刪除與失敗改橘（不跟紅撞）。顏色資源淺深兩組填同一套黑紅。
+/// v5.0（2026-12-15）：米選配色「E 紙白配紅」。整個 App 改固定淺色：紙白底 FAF7F2、白卡、深字 1C1A17，
+/// 能按的字跟主字同色，紅 E5322B 只給錄音鈕與主要動作，刪除與失敗回到 C4372C。淺深兩組填同一套，增加對比那組各調深一級。
 /// v2.0（2026-11-07）：統一風格，爆米花底、快門式錄音鈕。v1.1（2026-10-31）：排版。
 ///
 /// ⚠️ 會過時：@ScaledMetric、.sensoryFeedback、彈簧的 duration/bounce 寫法、
-/// 系統文字樣式名稱，引用前查證（書的查證日期 2026-10）。需要 iOS 17。
+/// 系統文字樣式名稱，引用前查證（書的查證日期 2026-10）。最低 iOS 26。
 enum Token {
     /// 顏色（值放在 Assets.xcassets，每色淺色／深色／增加對比各一組；色碼見 contrast-pairs.json）
     enum Colors {
@@ -44,10 +48,10 @@ enum Token {
         static let accentTint = Color("強調-底")
         static let danger = Color("警示-文字") // domy destructive C4372C / FF6B5E，只給刪除與失敗
         static let dangerSoft = Color("警示-淡") // 刪除鈕的淡紅底
-        /// domy bright：錄音大鈕的圓盤（整個 App 只有這裡用）E9C46A
-        static let actionFill = Color("動作-底玉米")
-        static let actionInk = Color("動作-字玉米") // domy onBright 2B2006
-        /// 錄音大鈕待機的外環，跟 `accentSoft` 同色；裝飾，不入對比表
+        /// 錄音大鈕的紅色圓盤（2026-12-10 紅黑色系：玉米黃換成紅）E5322B
+        static let actionFill = Color("動作-底紅")
+        static let actionInk = Color("動作-字紅") // 壓在紅上的白 FFFFFF
+        /// 錄音大鈕的外圈（2026-12-15 快門鈕：跟主字同色 1C1A17）；裝飾，不入對比表
         static let actionRing = Color("動作-外環")
         /// 陰影的底色；透明度在 `Elevation`
         static let shadow = DomyTokens.Neutral.shadow
@@ -55,14 +59,12 @@ enum Token {
         static let recordingFill = Color("強調-可點")
         static let recordingGlyph = Color("強調-上字")
         static let waveform = Color("強調-可點")
-        /// 待機光暈與光圈：玉米黃，透明度在 `Halo`
-        static let halo = Color("動作-底玉米")
         /// 0E2206，底是 9CC46A→6E9C3E 漸層（白字只有 2.00:1）
         static let pendingTileInk = Color("方塊-待轉字")
         /// 請 AI 看整篇 R-C（2026-11-28）：托盤正在講的那一處卡點，塗玉米黃配深字（設計稿 R-C5）。
         /// 錄音大鈕以外第二個用玉米黃的地方；淺深色同一組，深字壓玉米黃兩邊都讀得清楚。其他卡點用 `accentSoft`
-        static let reviewMarkCurrent = Color("動作-底玉米")
-        static let reviewMarkCurrentInk = Color("動作-字玉米")
+        static let reviewMarkCurrent = Color("動作-底紅")
+        static let reviewMarkCurrentInk = Color("動作-字紅")
     }
 
     /// 文字（domy 的字級，全部是系統文字樣式，跟著動態字級走；不寫死字級）
@@ -84,6 +86,10 @@ enum Token {
         static func timer(_ size: CGFloat) -> Font {
             Font.system(size: size, weight: .bold).monospacedDigit()
         }
+
+        /// 文字稿頁底下工具膠囊的小字（2026-12-15 米：「選單排版我覺得很醜」）：
+        /// 比原本的 footnote 小一級，像 iOS 26 分頁列的字，圖示才是主角
+        static let actionBarLabel = DomyTokens.TypeScale.caption.font
     }
 
     /// 間距（domy 的刻度）。靠近文字的間距在畫面裡用 @ScaledMetric(relativeTo:) 包一次，跟著字級放大
@@ -106,7 +112,8 @@ enum Token {
         static let radiusRow = DomyTokens.Radius.xl // 20：卡片、狀態條、統計卡
         static let radiusField = DomyTokens.Radius.md // 12：首頁統計那行、輸入框
         static let radiusSheet = DomyTokens.Radius.xxl // 24：錄音面板上緣
-        /// 錄音畫面 B 版底部那塊白色托盤（能按的都收在這裡，拇指按得到）
+        /// 請 AI 看整篇（R-C）下半部白色托盤的上緣圓角。錄音畫面底下原本也是一塊白色托盤，
+        /// 2026-12-15 米說不喜歡那個白框，拿掉了；現在只剩 `ReviewSheet+Tray` 用
         static let radiusTray = DomyTokens.Radius.xxl // 24
         static let radiusStopGlyph = DomyTokens.Radius.sm // 停止鈕中間那個方形的角
         static let hairline = DomyTokens.Size.hairline // 統計卡的細框
@@ -118,19 +125,19 @@ enum Token {
         static let stopGlyph: CGFloat = 28 // 停止鈕中間的方形
         /// 停止鈕外面那圈淡金線：脹到最大時的直徑是 80 + 12 × 2 = 104（B 版設計稿）
         static let stopRingLine: CGFloat = 2
-        /// 2026-11-27 B 版：錄音鈕從畫面正中央收進底部托盤，整顆縮小（不再照 domy 的 hero 216／180）
-        static let recordTap: CGFloat = 112 // 錄音鈕連外環
-        static let recordDisc: CGFloat = 96 // 裡面那顆玉米黃圓盤
-        static let recordRing = DomyTokens.Size.heroRingWidth // 3：外環線寬
-        static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風
-        /// 待機光暈的直徑，比外環大一圈，光才散得開（2026-11-26 米要光；B 版跟著鈕縮成 160）
-        static let haloDiameter: CGFloat = 160
+        /// 2026-11-27 B 版：錄音鈕從畫面正中央收進底部托盤，整顆縮小（不再照 domy 的 hero 216／180）。
+        /// 2026-12-10 米：「改成紅按鈕，顯眼」：112 → 128，圓盤改紅。
+        /// 2026-12-15 米選「2 快門」（畫布 recbtn-r2）：外圈 116、線寬 5，紅圓盤 92，圈與盤之間留 7 的縫
+        static let recordTap: CGFloat = 116 // 錄音鈕連外圈
+        static let recordDisc: CGFloat = 92 // 裡面那顆紅圓盤
+        static let recordRing: CGFloat = 5 // 外圈線寬
+        static let recordGlyph: CGFloat = 40 // 圓盤中間的麥克風（舊的系統圖示，錄音面板還在用）
+        /// 鍵盤上「潤飾這段」那顆膠囊的高（原本也是底下動作列圖示膠囊的高，那排 2026-12-15 改掉了）
+        static let actionBarIconHeight: CGFloat = 32
         /// B 版托盤左邊「標記重點」那顆淡金圓
         static let markCircle: CGFloat = 56
-        /// B 版上半部的聲波：一排直條，高度是這塊的高（半頁面板矮，用 `primaryTap`）
+        /// B 版上半部的聲波：三條曲線疊在一起，高度是這塊的高（半頁面板矮，用 `primaryTap`）
         static let stageWaveHeight: CGFloat = 140
-        static let waveBarWidth: CGFloat = 3
-        static let waveBarMin: CGFloat = 4 // 沒聲音時也留一點，看得出是一排
         /// B 版整理中的段數進度條（每段一格）
         static let progressBarHeight: CGFloat = 8
         static let cornWidth: CGFloat = 88 // 空清單那根玉米
@@ -141,17 +148,18 @@ enum Token {
         static let reviewDot: CGFloat = 6
         /// R-C 稿子上「AI 看的開頭」「標題換成」那圈虛線：畫 4、空 3（線寬用 `hairline`）
         static let reviewFrameDash: [CGFloat] = [4, 3]
+        /// 文字稿頁底下工具膠囊（2026-12-15）圖示那格的高：複製、匯出、接著錄三個圖示高矮不一，
+        /// 放進一樣高的格子，下面的字才對得齊。畫面用 @ScaledMetric 包，跟著字級放大
+        static let actionBarGlyph: CGFloat = 24
     }
 
-    /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕與錄音托盤用第 1 級
+    /// 陰影：domy 兩級。錄音大鈕與浮在清單上的狀態條用第 2 級，導覽列的白圓鈕與請 AI 看整篇的托盤用第 1 級
     enum Elevation {
-        static let recordShadowOpacity = DomyTokens.Elevation.level2.opacity
-        static let recordShadowRadius = DomyTokens.Elevation.level2.radius
-        static let recordShadowY = DomyTokens.Elevation.level2.y
         static let stripShadowOpacity = DomyTokens.Elevation.level2.opacity
         static let stripShadowRadius = DomyTokens.Elevation.level2.radius
         static let stripShadowY = DomyTokens.Elevation.level2.y
-        /// B 版錄音托盤：淡淡一層，看得出浮在米白底上就好
+        /// 請 AI 看整篇的白色托盤（`ReviewSheet+Tray`）：淡淡一層，看得出跟上面的稿子分開就好。
+        /// 錄音畫面的托盤 2026-12-15 拿掉白底，連陰影一起不用了
         static let trayShadowOpacity = DomyTokens.Elevation.level1.opacity
         static let trayShadowRadius = DomyTokens.Elevation.level1.radius
         static let trayShadowY = DomyTokens.Elevation.level1.y
@@ -172,11 +180,8 @@ enum Token {
 
         static let waveformHz: Double = 20 // 減少動態時改成固定位置的音量條
         static let recordingPulse: Double = 1.4 // 秒；減少動態時不脈動
-        /// 2026-11-26 米：待機光暈脹縮一次的秒數。要慢，像在等人開口，不像在閃
-        static let haloBreath: Double = 3.6
-        static let haloRingScale: CGFloat = 1.08 // 外圈光圈脹到多大
-        static let haloInnerScale: CGFloat = 1.04 // 內圈脹得少一點，兩圈才有層次
         static let modeSwitch: Double = 0.25 // 首頁待機與錄音中互換的淡入淡出
+        static let toastSeconds: Double = 4 // 解鎖成就的提示停多久自己收
         static let pressedOpacity = DomyTokens.Motion.pressedOpacity // 膠囊與文字鈕按下去變淡
         static let disabledOpacity: Double = 0.4 // 停用的鈕
         /// 請 AI 看整篇 R-C：AI 看稿的時候上面的稿子淡下去，看得出在等（設計稿 R-C2）。不是動畫，減少動態照用
@@ -193,11 +198,7 @@ enum Token {
     /// 觸覺（事件命名；每種事件只對應一種）
     /// 錄音鈕的光暈與聲波透明度（2026-11-26 米：鈕要讓人想按、錄音時看得出在收聲音）。裝飾，不入對比表。
     enum Halo {
-        static let glowOpacity: Double = 0.55 // 圓盤後面那團光最亮處
-        static let ringOpacity: Double = 0.22 // 外面兩圈光圈
         static let stopRingOpacity: Double = 0.35 // B 版停止鈕外圈的淡金線
-        /// B 版聲波：最舊那根的濃度，越新越濃，看得出聲音從右邊進來
-        static let waveOldestOpacity: Double = 0.3
         /// B 版整理中：正在轉的那一格（轉好的是實心金棕，還沒輪到的是灰）
         static let workingCellOpacity: Double = 0.45
     }
@@ -210,6 +211,75 @@ enum Token {
         static let copied: SensoryFeedback = .impact(weight: .light)
         static let deleted: SensoryFeedback = .impact(weight: .light) // 刪掉一筆（11/22）
         static let reordered: SensoryFeedback = .selection // 大綱搬好一段
+    }
+
+    /// 成就區（2026-12-15 米：「成就參考豆鍵，要有貼紙然後放在最上方」）：設定頁頂上那張卡、所有成就、單張詳情。
+    /// 深紫自成一塊，固定深色不跟系統（像豆鍵用深綠）；色碼照畫給米看的設計稿（10-配色與選單-0.3）。
+    enum Achievements {
+        static let top = fixed(0x4A2E86) // 深紫漸層上
+        static let bottom = fixed(0x26143F) // 深紫漸層下
+        static let background = LinearGradient(
+            colors: [top, bottom],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        static let cream = fixed(0xF3EAFE) // 奶油色字，壓深紫 12:1 以上
+        static let creamSecondary = cream.opacity(0.7)
+        static let creamTertiary = cream.opacity(0.45)
+        static let gold = fixed(0xF3C969) // 進度環、日期膠囊、「新」、「所有成就」的圖示、關閉鈕
+        static let onGold = fixed(0x2A1740) // 壓在金色上的字
+        static let card = Color.white.opacity(0.07) // 深紫上的小卡
+        static let separator = cream.opacity(0.13)
+        static let silhouette = Color.white.opacity(0.15) // 沒拿到的貼紙：同一張圖壓成白剪影
+        static let ringTrack = gold.opacity(0.22)
+        static let glare = Color.white // 大貼紙上跟著角度走的反光
+        static let stickerShadow = Color.black.opacity(0.36)
+        static let stageGlow = cream.opacity(0.16) // 詳情頁貼紙後面那團光；沒拿到的淡一點
+        static let stageGlowLocked = cream.opacity(0.05)
+
+        static let stripCardWidth: CGFloat = 128 // 設定頁那排小卡
+        static let stripSticker: CGFloat = 88
+        static let gridSticker: CGFloat = 116 // 所有成就的格子
+        static let detailStickerMax: CGFloat = 290 // 詳情頁大貼紙最大邊長
+        static let detailStageMin: CGFloat = 160
+        static let toastSticker = DomyTokens.Size.touch // 44：錄音頁解鎖提示裡的小貼紙
+        static let scoreSize: CGFloat = 64 // 所有成就頁的大數字，畫面用 @ScaledMetric 包
+        static let pillLine: CGFloat = 1.5 // 詳情頁日期膠囊的框線
+        /// 貼紙的影子、進度環，都照貼紙邊長的比例
+        static let shadowRadius: CGFloat = 0.035
+        static let shadowY: CGFloat = 0.04
+        static let ringSize: CGFloat = 0.42
+        static let ringLine: CGFloat = 0.06
+        static func ringText(_ stickerSize: CGFloat) -> Font {
+            Font.system(size: stickerSize * 0.14, weight: .bold).monospacedDigit()
+        }
+
+        static func score(_ size: CGFloat) -> Font {
+            Font.system(size: size, weight: .bold)
+        }
+
+        /// 大貼紙：沒人碰時微微斜放（度）；拖著轉最多幾度；手指移一點轉幾度
+        static let restTiltX: Double = 6
+        static let restTiltY: Double = -12
+        static let restRotation: Double = -4
+        static let tiltLimit: Double = 34
+        static let tiltPerPoint: Double = 0.3
+        static let perspective: CGFloat = 0.6
+        /// 新拿到的「啪」貼上來：從大一點、斜一點、高一點、透明的樣子開始
+        static let stickFromScale: CGFloat = 1.4
+        static let stickFromRotation: Double = -16
+        static let stickFromOffset: CGFloat = -36
+        static let settle = Animation.spring(duration: 0.5, bounce: 0.3) // 放手彈回原本的角度
+        /// 等全螢幕蓋上來再貼
+        static let stick = Animation.spring(duration: 0.62, bounce: 0.35).delay(0.2)
+
+        private static func fixed(_ hex: UInt32) -> Color {
+            Color(
+                red: Double((hex >> 16) & 0xFF) / 255,
+                green: Double((hex >> 8) & 0xFF) / 255,
+                blue: Double(hex & 0xFF) / 255
+            )
+        }
     }
 }
 

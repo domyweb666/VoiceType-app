@@ -8,7 +8,7 @@ import Speech
 /// 切段、續轉、漏字判斷照舊在 `RecordingTranscriptionJob`。模擬器跑不了這個模型，轉不轉得出字只有真機知道。
 enum AppleTranscriber {
     enum Failure: Error, Equatable {
-        /// 這版 iOS、這支手機跑不了，或沒有臺灣華語的模型。
+        /// 這支手機跑不了，或沒有臺灣華語的模型。
         case unavailable
         /// 語音模型還沒裝好，這次也下載不了（多半是沒網路）。
         case modelNotInstalled
@@ -21,15 +21,12 @@ enum AppleTranscriber {
     static let regionCode = "TW"
 
     static func isSupported() async -> Bool {
-        guard #available(iOS 26.0, *) else {
-            return false
-        }
-        return await supportedLocale() != nil
+        await supportedLocale() != nil
     }
 
     /// 設定裡選 Apple 本機時叫：模型沒裝就下載，裝好才回來。
     static func prepareModel() async throws {
-        guard #available(iOS 26.0, *), let locale = await supportedLocale() else {
+        guard let locale = await supportedLocale() else {
             throw Failure.unavailable
         }
         try await install(SpeechTranscriber(locale: locale, preset: .transcription))
@@ -37,7 +34,7 @@ enum AppleTranscriber {
 
     /// 一段（約 5 分鐘）WAV → 口語稿。每段開一個新的分析器，做完就收掉。
     static func transcribe(wav: Data) async throws -> String {
-        guard #available(iOS 26.0, *), let locale = await supportedLocale() else {
+        guard let locale = await supportedLocale() else {
             throw Failure.unavailable
         }
         let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)

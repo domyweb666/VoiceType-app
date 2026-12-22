@@ -57,11 +57,7 @@ extension TranscriptionQueue {
         defer { isProcessingPending = false }
         let loaded = try? store.loadAll()
         if let loaded {
-            let keepsForever = settings.keepsRecordingsForever
-            retained.purge(loaded: loaded, excluding: inFlight, keepsForever: keepsForever)
-            if keepsForever {
-                await compressKeptRecordings(of: loaded.transcripts)
-            }
+            await tidyRetainedRecordings(of: loaded)
         }
         retryWaitingAppends()
         // 這輪真的整理了錄音，存檔裡就多了新的篇，補潤飾要重讀；沒有的話用開頭讀到的就好（性能檢查 H2）。
@@ -75,7 +71,11 @@ extension TranscriptionQueue {
             processedAny = true
             let outcome = await process(recordingAt: recording.url)
             switch outcome {
-            case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, nil:
+            case let .awaitingConsent(kept):
+                // 自動續轉沒有畫面可以問：補錄的那段先用口語稿接回原篇。
+                _ = mergeIntoAppendTarget(kept)
+            case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, .alreadyCombined,
+                 nil:
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)
@@ -85,6 +85,20 @@ extension TranscriptionQueue {
             }
         }
         await resumeUnfinishedPolishing(loaded: processedAny ? nil : loaded)
+    }
+
+    /// 到期的留存錄音清掉；設了一直留著就改成壓小。
+    private func tidyRetainedRecordings(of loaded: TranscriptStore.LoadResult) async {
+        let keepsForever = settings.keepsRecordingsForever
+        retained.purge(
+            loaded: loaded,
+            excluding: inFlight,
+            keepsForever: keepsForever,
+            declinedAt: settings.aiConsentDeclinedAt
+        )
+        if keepsForever {
+            await compressKeptRecordings(of: loaded.transcripts)
+        }
     }
 
     /// K4：有文字稿的留存 WAV 一篇一篇壓成 m4a。正在用的篇（重轉、潤飾）跳過；
@@ -126,19 +140,21 @@ extension TranscriptionQueue {
     /// 從最舊的開始補；哪一篇失敗就停（跟錄音同一條規矩），下次回到前景再來。
     /// `loaded` 是這輪開頭讀到的；nil 就重讀。候選篇輪到時還會各自再讀一次最新的，所以舊一點也不會送錯。
     private func resumeUnfinishedPolishing(loaded earlier: TranscriptStore.LoadResult?) async {
-        guard let loaded = earlier ?? (try? store.loadAll()) else {
+        guard AIConsent.stored() == .granted,
+              let loaded = earlier ?? (try? store.loadAll())
+        else {
             return
         }
         let cutoff = Date().addingTimeInterval(-Self.resumePolishWithinSeconds)
         let candidates = loaded.transcripts.reversed().filter {
-            Self.needsPolishResume($0, since: cutoff)
+            canResumePolish($0, since: cutoff)
         }
         for candidate in candidates {
             // 面板或詳情頁正在潤飾這篇：不重送，同一篇不同時花兩次錢。
             // 輪到它之前可能接過錄音、整理過、刪掉了：照存檔裡最新的再判一次。
             guard !inFlight.contains(candidate.id.uuidString),
                   let transcript = try? store.load(id: candidate.id),
-                  Self.needsPolishResume(transcript, since: cutoff)
+                  canResumePolish(transcript, since: cutoff)
             else {
                 continue
             }

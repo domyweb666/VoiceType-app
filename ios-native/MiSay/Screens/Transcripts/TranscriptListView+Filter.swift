@@ -33,7 +33,7 @@ extension TranscriptListView {
         var emptyNote: String {
             switch self {
             case .draft: "每一篇都標成已發布了。"
-            case .published: "在清單上把一篇往左滑，就能標成已發布。"
+            case .published: "在清單上長按一篇，就能標成已發布。"
             }
         }
 
@@ -54,6 +54,31 @@ extension TranscriptListView {
         transcripts.sorted {
             ($0.updatedAt, $0.createdAt) > ($1.updatedAt, $1.createdAt)
         }
+    }
+
+    /// 詳情頁存好、該丟的丟完才叫。讀不到就照平常整頁重讀，由它講讀不到。
+    func refresh(afterLeaving id: UUID) {
+        do {
+            transcripts = try Self.refreshed(transcripts, afterLeaving: id)
+            reloadTrashCount()
+        } catch {
+            reload()
+        }
+    }
+
+    /// 只讀離開的那一篇，其他照手上的。離開時空白新文稿會丟掉、等著接回來的錄音會併進原篇，
+    /// 所以檔已經不在的也拿掉（只看檔名）。
+    static func refreshed(
+        _ transcripts: [Transcript],
+        afterLeaving id: UUID
+    ) throws -> [Transcript] {
+        let store = TranscriptStore()
+        let listedIDs = try store.listedIDs()
+        var refreshed = transcripts.filter { $0.id != id && listedIDs.contains($0.id) }
+        if let latest = try store.load(id: id) {
+            refreshed.append(latest)
+        }
+        return listOrder(refreshed)
     }
 
     /// 搜尋看標題與內容（口語稿與文字稿都算），不分大小寫。

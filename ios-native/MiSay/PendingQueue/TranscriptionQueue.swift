@@ -24,6 +24,8 @@ final class TranscriptionQueue {
         case onDeviceTranscriptionFailed(AppleTranscriber.Failure)
         case polishFailed(Transcript, OpenAIClient.Failure)
         case finished(Transcript)
+        /// 使用者沒同意把文字送給 Claude：口語稿存好了、沒有送，不算失敗。
+        case awaitingConsent(Transcript)
         /// 口語稿存不進歷史：錄音檔還在待轉錄（沒動）。
         case storageFailed
         /// 潤飾回來了但存不進去：口語稿那一版還在歷史裡，錄音檔已刪。
@@ -32,6 +34,8 @@ final class TranscriptionQueue {
         case recordingUnreadable
         /// 進度檔在但一時讀不到：錄音、轉好的段都還在，這一筆先跳過，下一輪再試。
         case progressUnreadable
+        /// 從錄音重新轉錄：這篇已經接過補錄，留存的錄音只有第一段，不重轉。沒送出去、稿子沒動。
+        case alreadyCombined
         /// 口語稿存好了但錄音檔搬不進留存區（S2-5 起不刪、改搬）：下一輪會從進度檔接回同一篇再存一次、
         /// 再潤飾一次（潤飾會再扣款）。名字沿用舊的，畫面已經接這個結局。
         case recordingNotDeleted(Transcript)
@@ -71,6 +75,10 @@ final class TranscriptionQueue {
     /// 只記在記憶體：App 被殺的話，那段會變成獨立的一篇，字不會丟。
     var appendTargets: [String: AppendTarget] = [:]
     var appendTargetsByTranscript: [UUID: AppendTarget] = [:]
+    /// 已經接回原篇的那幾段（那段的 id → 原篇）：手上還拿著舊的那段時，不准再整理一次又存出來。
+    var mergedAppends: [UUID: UUID] = [:]
+    /// 自己跳出來問過同意的篇：那張頁真的升起來才記（`canOfferConsent`）。
+    @ObservationIgnored var offeredConsent: Set<UUID> = []
     /// 打字時在游標處接著錄，等的時候那附近被改掉、只好接在最後面的篇；詳情頁打開時講一聲就拿掉。
     var insertionsMovedToEnd: Set<UUID> = []
     /// 正開在詳情頁的篇：往它接字要交給那頁自己接（存檔順序寫在 `TranscriptionQueue+Append.swift`）。
@@ -82,7 +90,8 @@ final class TranscriptionQueue {
 
     let pending = PendingRecordings()
     let retained = RetainedRecordings()
-    private let keyStore = APIKeyStore()
+    /// 只有 OpenAI 轉錄要金鑰；iPhone 內建不用。
+    private let openAIKeyStore = APIKeyStore(.openAI)
     let store = TranscriptStore()
     let transcriber: Transcriber
     let polisher: Polisher
@@ -111,7 +120,7 @@ final class TranscriptionQueue {
             resetActivity(ifShowing: name)
         }
 
-        guard (try? keyStore.read()) != nil else {
+        if settings.transcriptionEngine == .openAI, (try? openAIKeyStore.read()) == nil {
             return .noAPIKey
         }
 
@@ -139,15 +148,7 @@ final class TranscriptionQueue {
         let polishKey = transcript.id.uuidString
         inFlight.insert(polishKey)
         defer { finishInFlight(polishKey) }
-        return await polishAndSave(transcript)
-    }
-
-    /// 一篇整理完：等著接到這篇的那幾段，現在可以接了。
-    func finishInFlight(_ key: String) {
-        inFlight.remove(key)
-        if let id = UUID(uuidString: key) {
-            mergeWaiting(into: id)
-        }
+        return await polishOrNotifyRaw(transcript)
     }
 
     /// 轉錄這一步。OpenAI 的錯原樣帶回；讀不到錄音是 `.recordingUnreadable`；被取消時不給結局。
@@ -165,11 +166,10 @@ final class TranscriptionQueue {
                     totalSegments: total
                 )
             }
-            // U3b：轉錄的結果記給設定頁，看得出金鑰能不能用。Apple 本機轉的不算這把金鑰的。
-            APIKeyHealth().recordTranscribed(by: job.engine)
+            // 設定頁那把金鑰（2026-12-10 起是 Claude 的）看潤飾的結果，轉錄不記。
             return .success(text)
         } catch let error as OpenAIClient.Failure {
-            return .failure(StoppedOutcome(value: .transcriptionFailed(APIKeyHealth.noted(error))))
+            return .failure(StoppedOutcome(value: .transcriptionFailed(error)))
         } catch let failure as AppleTranscriber.Failure {
             return .failure(StoppedOutcome(value: .onDeviceTranscriptionFailed(failure)))
         } catch is CancellationError {
