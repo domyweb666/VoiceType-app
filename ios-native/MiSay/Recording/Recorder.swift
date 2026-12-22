@@ -20,7 +20,7 @@ final class Recorder {
     private(set) var lastGaps = CaptureWatch.Gaps()
 
     @ObservationIgnored private var capture: MicrophoneCapture?
-    @ObservationIgnored private var sessionChoice = RecordingAudioSession.Choice()
+    @ObservationIgnored private var usesAirPods = false
     @ObservationIgnored private var watch = CaptureWatch(startedAt: Date())
     @ObservationIgnored private var watchTimer: Timer?
     private let systemEvents = RecordingSystemEvents()
@@ -37,9 +37,9 @@ final class Recorder {
         capture?.url
     }
 
-    /// 問權限（第一次會跳系統框）、開收音、開始寫檔。失敗就拋，什麼都不留。收音選擇這段開始時定好，接回沿用。
+    /// 問權限（第一次會跳系統框）、開收音、開始寫檔。失敗就拋，什麼都不留。用不用 AirPods 這段開始時定好，接回沿用。
     @MainActor
-    func start(_ choice: RecordingAudioSession.Choice) async throws {
+    func start(usesAirPods: Bool) async throws {
         guard !isRecording else {
             return
         }
@@ -51,10 +51,10 @@ final class Recorder {
         guard space != .full else {
             throw Failure.notEnoughSpace
         }
-        sessionChoice = choice
-        try RecordingAudioSession.activate(choice)
+        self.usesAirPods = usesAirPods
+        try RecordingAudioSession.activate(usesAirPods: usesAirPods)
         do {
-            try beginCapture(usesVoiceProcessing: choice.usesVoiceProcessing)
+            try beginCapture()
         } catch {
             abandonStart()
             throw error
@@ -109,11 +109,10 @@ final class Recorder {
 
 /// 開始與接回。
 private extension Recorder {
-    func beginCapture(usesVoiceProcessing: Bool) throws {
+    func beginCapture() throws {
         let fileURL = try Self.inProgressDirectoryURL().appending(path: Self.newFileName())
         let newCapture = try MicrophoneCapture(
             creatingAt: fileURL,
-            usesVoiceProcessing: usesVoiceProcessing,
             onSamples: { [weak self] level, elapsed in
                 DispatchQueue.main.async { [weak self] in
                     self?.publish(level: level, elapsed: elapsed)
@@ -156,7 +155,7 @@ private extension Recorder {
             throw Failure.notRecording
         }
         watch.noteReconnectAttempt(at: Date())
-        try RecordingAudioSession.activate(sessionChoice)
+        try RecordingAudioSession.activate(usesAirPods: usesAirPods)
         try capture.connect()
         pauseReason = nil
         watch.noteConnected(at: Date())

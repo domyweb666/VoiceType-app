@@ -13,12 +13,6 @@ struct AdvancedSettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                Toggle("錄音降噪", isOn: $settings.reducesNoise)
-            }
-            .font(Token.Fonts.body)
-            .listRowBackground(Token.Colors.rowBackground)
-
             airPodsSection
 
             Section {
@@ -76,7 +70,7 @@ struct AdvancedSettingsView: View {
     }
 
     static let airPodsNote = "戴著 AirPods 錄音時用 AirPods 的麥克風。支援高音質的 AirPods 錄起來比較清楚，"
-        + "舊款會用一般通話音質。下一段錄音開始生效。"
+        + "舊款會用一般通話音質。想用 iPhone 麥克風就關掉。下一段錄音開始生效。"
 
     /// 存的是「用新的」，畫面上問的是「用舊的」，所以反過來。
     private var usesOldEditor: Binding<Bool> {
