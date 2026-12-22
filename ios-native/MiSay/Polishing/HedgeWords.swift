@@ -74,10 +74,11 @@ extension HedgedNumber {
                 continue
             }
             let next = index < numbers.count ? numbers[index] : nil
-            if let next, let part = next.values.first, value > 0,
-               isFraction(from: number.range, to: next.range, in: folded)
-            {
-                result.append((number.range.lowerBound ..< next.range.upperBound, part / value))
+            let top = next.flatMap {
+                isFraction(from: number.range, to: $0.range, in: folded) ? $0.values.first : nil
+            }
+            if let next, let top, value > 0 {
+                result.append((number.range.lowerBound ..< next.range.upperBound, top / value))
                 index += 1
             } else {
                 result.append((number.range, value))
