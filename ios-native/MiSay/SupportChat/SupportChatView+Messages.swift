@@ -33,6 +33,7 @@ extension SupportChatView {
                 after: thread.cursor
             )
             thread.merge(fetched: page.messages)
+            keepDraft()
             if let ticket = page.conversation {
                 ticketNo = ticket.ticketNo
             }
@@ -90,6 +91,8 @@ extension SupportChatView {
             let response = try await client.send(item.draft, conversationID: conversationID)
             let message = response.message
             if conversationID == nil {
+                // 之後的草稿改存在這張工單底下
+                draftBox.save("", for: nil)
                 conversationID = response.conversation.id
                 ticketNo = response.conversation.ticketNo
             }
@@ -97,6 +100,7 @@ extension SupportChatView {
                 SupportChatImageCache.store(preview, for: path)
             }
             thread.markSent(clientID: item.clientID, as: message)
+            keepDraft(except: item.clientID)
             notice = nil
         } catch {
             thread.markFailed(clientID: item.clientID)

@@ -32,6 +32,8 @@ struct SupportChatView: View {
     /// 上方的提示（沒網路、沒送出去的原因）；點一下收起，連線恢復、送成功也會收起
     @State var notice: String?
     @State var draft = ""
+    /// 上次打到一半的字放回來了。放回來之前不存，免得用空的蓋掉
+    @State var draftRestored = false
     @State var attachment: SupportChatAttachment?
     @State var pickedItem: PhotosPickerItem?
     @State var preparingImage = false
@@ -53,6 +55,10 @@ struct SupportChatView: View {
         _ticketNo = State(initialValue: ticketNo)
         // 新的一張沒東西好撈，直接顯示說明
         _phase = State(initialValue: conversationID == nil ? .ready : .loading)
+    }
+
+    var draftBox: SupportChatDraftBox {
+        SupportChatDraftBox(appSlug: config.appSlug)
     }
 
     var client: SupportChatClient {
@@ -94,6 +100,10 @@ struct SupportChatView: View {
             }
             .onAppear {
                 SupportChatUnread.chatIsOpen = true
+                restoreDraft()
+            }
+            .onChange(of: draft) {
+                keepDraft()
             }
             .onDisappear {
                 SupportChatUnread.chatIsOpen = false
