@@ -54,6 +54,66 @@ final class MicrophoneCaptureTests: XCTestCase {
         try capture.finish()
     }
 
+    /// 開人聲處理時輸入可能是 5 聲道（Apple 論壇 thread 771530）。只有第一聲道有聲音：拿錯聲道或轉不過去，音量會是 0。
+    func test五聲道的聲音只留第一聲道照樣寫成16kHz單聲道() throws {
+        let url = directory.appending(path: "five.wav")
+        let reported = ReportedSamples()
+        let capture = try MicrophoneCapture(
+            creatingAt: url,
+            onSamples: { level, _ in reported.level = level },
+            onEngineStopped: {}
+        )
+        let layout = try XCTUnwrap(
+            AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | 5)
+        )
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channelLayout: layout)
+        let frames = AVAudioFrameCount(4410)
+        for _ in 0 ..< 10 {
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+            buffer.frameLength = frames
+            let channelData = try XCTUnwrap(buffer.floatChannelData)
+            for frame in 0 ..< Int(frames) {
+                channelData[0][frame] = sin(Float(frame) * 0.05) * 0.5
+                for channel in 1 ..< 5 {
+                    channelData[channel][frame] = 0
+                }
+            }
+            capture.handle(buffer)
+        }
+        XCTAssertGreaterThan(reported.level, 0)
+        try capture.finish()
+
+        let bytes = try Data(contentsOf: url)
+        let dataBytes = bytes.littleEndianUInt32(at: 40)
+        XCTAssertEqual(Double(dataBytes) / 32000, 1, accuracy: 0.1, "16 kHz 單聲道一秒是 32000 byte")
+    }
+
+    func test只留第一聲道_交錯的樣本也拿得對() throws {
+        let layout = try XCTUnwrap(
+            AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | 3)
+        )
+        let format = AVAudioFormat(
+            commonFormat: .pcmFormatInt16,
+            sampleRate: 16000,
+            interleaved: true,
+            channelLayout: layout
+        )
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4))
+        buffer.frameLength = 4
+        let interleaved = try XCTUnwrap(buffer.int16ChannelData)[0]
+        for frame in 0 ..< 4 {
+            for channel in 0 ..< 3 {
+                interleaved[frame * 3 + channel] = Int16(frame * 10 + channel)
+            }
+        }
+
+        let mono = try XCTUnwrap(MicrophoneCapture.firstChannel(of: buffer))
+        XCTAssertEqual(mono.format.channelCount, 1)
+        XCTAssertEqual(mono.frameLength, 4)
+        let monoSamples = try XCTUnwrap(mono.int16ChannelData)[0]
+        XCTAssertEqual((0 ..< 4).map { monoSamples[$0] }, [0, 10, 20, 30])
+    }
+
     private func feed(
         _ capture: MicrophoneCapture,
         sampleRate: Double,

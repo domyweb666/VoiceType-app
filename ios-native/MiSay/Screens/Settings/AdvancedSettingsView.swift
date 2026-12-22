@@ -19,6 +19,8 @@ struct AdvancedSettingsView: View {
             .font(Token.Fonts.body)
             .listRowBackground(Token.Colors.rowBackground)
 
+            airPodsSection
+
             Section {
                 Toggle("錄音中先整理只用 Wi-Fi", isOn: $settings.liveTranscriptionWiFiOnly)
             }
@@ -58,6 +60,23 @@ struct AdvancedSettingsView: View {
         .navigationTitle("進階")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    /// 2026-12-13 米：「AirPods 高音質錄音也做一下」。
+    /// 留一句說明：不講，不會知道舊款 AirPods 聽起來會變差。
+    private var airPodsSection: some View {
+        Section {
+            Toggle("AirPods 高音質收音", isOn: $settings.usesAirPodsHighQuality)
+        } footer: {
+            Text(Self.airPodsNote)
+                .font(Token.Fonts.footnote)
+                .foregroundStyle(Token.Colors.textSecondary)
+        }
+        .font(Token.Fonts.body)
+        .listRowBackground(Token.Colors.rowBackground)
+    }
+
+    static let airPodsNote = "戴著 AirPods 錄音時用 AirPods 的麥克風。支援高音質的 AirPods 錄起來比較清楚，"
+        + "舊款會用一般通話音質。下一段錄音開始生效。"
 
     /// 存的是「用新的」，畫面上問的是「用舊的」，所以反過來。
     private var usesOldEditor: Binding<Bool> {

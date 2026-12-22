@@ -2,13 +2,10 @@ import AVFoundation
 import Foundation
 import Observation
 
-/// 方塊 M1：開始、停止、計時、音量。放在 App 層，不綁錄音面板（2026-11-04）。
+/// 方塊 M1：開始、停止、計時、音量。放在 App 層，不綁錄音面板（2026-11-04）。畫面只讀狀態，不碰引擎。
 /// 錄音中被打斷、換耳機、卡住，都自己接回同一個檔；接不回去時 `RecordingAlarm` 會響（組塊 S 第一批）。
-/// 畫面只讀狀態，不碰引擎。
 @Observable
 final class Recorder {
-    private static let watchIntervalSeconds: TimeInterval = 1
-
     private(set) var isRecording = false
     private(set) var pauseReason: PauseReason?
     /// 接回去了但還沒有新聲音；面板不能再寫「正在聽」。
@@ -23,6 +20,7 @@ final class Recorder {
     private(set) var lastGaps = CaptureWatch.Gaps()
 
     @ObservationIgnored private var capture: MicrophoneCapture?
+    @ObservationIgnored private var sessionChoice = RecordingAudioSession.Choice()
     @ObservationIgnored private var watch = CaptureWatch(startedAt: Date())
     @ObservationIgnored private var watchTimer: Timer?
     private let systemEvents = RecordingSystemEvents()
@@ -39,9 +37,9 @@ final class Recorder {
         capture?.url
     }
 
-    /// 問權限（第一次會跳系統框）、開收音、開始寫檔。失敗就拋，什麼都不留。
+    /// 問權限（第一次會跳系統框）、開收音、開始寫檔。失敗就拋，什麼都不留。收音選擇這段開始時定好，接回沿用。
     @MainActor
-    func start() async throws {
+    func start(_ choice: RecordingAudioSession.Choice) async throws {
         guard !isRecording else {
             return
         }
@@ -53,9 +51,10 @@ final class Recorder {
         guard space != .full else {
             throw Failure.notEnoughSpace
         }
-        try RecordingAudioSession.activate(reducesNoise: AppSettings.shared.reducesNoise)
+        sessionChoice = choice
+        try RecordingAudioSession.activate(choice)
         do {
-            try beginCapture()
+            try beginCapture(usesVoiceProcessing: choice.usesVoiceProcessing)
         } catch {
             abandonStart()
             throw error
@@ -110,11 +109,11 @@ final class Recorder {
 
 /// 開始與接回。
 private extension Recorder {
-    func beginCapture() throws {
+    func beginCapture(usesVoiceProcessing: Bool) throws {
         let fileURL = try Self.inProgressDirectoryURL().appending(path: Self.newFileName())
         let newCapture = try MicrophoneCapture(
             creatingAt: fileURL,
-            reducesNoise: AppSettings.shared.reducesNoise,
+            usesVoiceProcessing: usesVoiceProcessing,
             onSamples: { [weak self] level, elapsed in
                 DispatchQueue.main.async { [weak self] in
                     self?.publish(level: level, elapsed: elapsed)
@@ -157,7 +156,7 @@ private extension Recorder {
             throw Failure.notRecording
         }
         watch.noteReconnectAttempt(at: Date())
-        try RecordingAudioSession.activate(reducesNoise: AppSettings.shared.reducesNoise)
+        try RecordingAudioSession.activate(sessionChoice)
         try capture.connect()
         pauseReason = nil
         watch.noteConnected(at: Date())

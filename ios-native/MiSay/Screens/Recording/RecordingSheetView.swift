@@ -132,7 +132,11 @@ struct RecordingSheetView: View {
     @MainActor
     private func startRecording() async {
         do {
-            try await recorder.start()
+            let choice = RecordingAudioSession.Choice(
+                usesVoiceProcessing: AppSettings.shared.reducesNoise,
+                usesAirPodsHighQuality: AppSettings.shared.usesAirPodsHighQuality
+            )
+            try await recorder.start(choice)
             phase = recorder.isPaused ? .interrupted : .recording
             isStopping = false
             if let liveURL = recorder.liveRecordingURL {

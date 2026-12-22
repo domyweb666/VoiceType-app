@@ -22,6 +22,7 @@ final class AppSettings {
         // 2026-11-25 起不讀舊的 "learnFromEdits"、"learnedHabits"、"lastLearningReport"（不再照修改改提示詞）。
         static let usesPlainEditor = "usesPlainEditor"
         static let reducesNoise = "reducesNoise"
+        static let usesAirPodsHighQuality = "usesAirPodsHighQuality"
         /// 2026-12-10 換了名字：以前選過 OpenAI 的也一起換到 iPhone 內建。
         static let transcriptionEngine = "transcriptionEngineV2"
         static let aiConsentGrantedAt = "aiConsentGrantedAt"
@@ -59,6 +60,7 @@ final class AppSettings {
         lastAutoVocabularyAt = defaults.object(forKey: Key.lastAutoVocabularyAt) as? Date
         usesPlainEditor = defaults.object(forKey: Key.usesPlainEditor) as? Bool ?? true
         reducesNoise = defaults.object(forKey: Key.reducesNoise) as? Bool ?? true
+        usesAirPodsHighQuality = defaults.bool(forKey: Key.usesAirPodsHighQuality)
         let storedEngine = defaults.string(forKey: Key.transcriptionEngine) ?? ""
         transcriptionEngine = TranscriptionEngine(rawValue: storedEngine) ?? .appleOnDevice
         aiConsent = AIConsent.stored(in: defaults)
@@ -149,6 +151,12 @@ final class AppSettings {
     /// 錄音降噪（2026-12-10 米：「錄音室音效，蘋果功能應該有的降噪」）。預設開；下一段錄音才照新的走。
     var reducesNoise: Bool {
         didSet { defaults.set(reducesNoise, forKey: Key.reducesNoise) }
+    }
+
+    /// 錄音用 AirPods 的麥克風時要高音質（2026-12-13 米：「AirPods 高音質錄音也做一下」）。
+    /// 預設關。錄音開始時讀一次，錄到一半改不影響正在錄的那段。
+    var usesAirPodsHighQuality: Bool {
+        didSet { defaults.set(usesAirPodsHighQuality, forKey: Key.usesAirPodsHighQuality) }
     }
 
     /// K4：錄音一直留著（預設關，照舊文字稿存好後留 7 天）。打開時，有文字稿的錄音壓成 m4a 留著。

@@ -147,4 +147,11 @@ final class AppSettingsTests: XCTestCase {
         settings.addAutoVocabulary(["全聯"], now: now.addingTimeInterval(60))
         XCTAssertEqual(settings.lastAutoVocabularyAt, now)
     }
+
+    func testAirPods高音質預設關_打開後重開還在() throws {
+        let defaults = try makeDefaults()
+        XCTAssertFalse(AppSettings(defaults: defaults).usesAirPodsHighQuality)
+        AppSettings(defaults: defaults).usesAirPodsHighQuality = true
+        XCTAssertTrue(AppSettings(defaults: defaults).usesAirPodsHighQuality)
+    }
 }
