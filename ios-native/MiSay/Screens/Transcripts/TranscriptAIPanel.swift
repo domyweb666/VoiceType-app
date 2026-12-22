@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 文字稿頁底下「AI」那顆升起來的面板（2026-12-15 米選文字稿頁 V2）：整篇要叫 AI 做的事收在這裡，
-/// 上半五種改寫，下半這篇本身（看整篇、拆篇、再整理），右上「⋯」只剩這篇的資料。
+/// 上半六種改寫，下半這篇本身（看整篇、拆篇、再整理），右上「⋯」只剩這篇的資料。
 /// 這張只負責選：點了交回詳情頁，等這張收好才開那件事自己的頁，兩張頁不疊著升。
 struct TranscriptAIPanel: View {
     enum Choice {
@@ -101,7 +101,7 @@ struct TranscriptAIPanel: View {
         }
     }
 
-    /// 名稱粗字、說明一行灰字，跟改寫那張頁的五種同一套說明。
+    /// 名稱粗字、說明一行灰字，跟改寫那張頁的六種同一套說明。
     private func kindRow(_ kind: RewriteKind) -> some View {
         Button {
             onChoose(.rewrite(kind))

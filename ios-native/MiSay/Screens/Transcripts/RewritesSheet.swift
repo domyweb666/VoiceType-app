@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// W1「改寫成其他格式」那張頁（2026-11-09）：上面五種格式，按一種就改寫；下面是改寫好的。
+/// W1「改寫成其他格式」那張頁（2026-11-09）：上面六種格式，按一種就改寫；下面是改寫好的。
 /// Y5：改寫好的是自己的一篇，點了收起這張頁、打開那篇去改（列在 `RewritesSheet+Finished`）。
 /// 送出與存檔在詳情頁（`TranscriptDetailView+Rewrite`），這張頁收起來改寫照樣做完、存好。
 /// W2：最上面一格補充要求，可以不填，只用在這次改寫。
@@ -113,7 +113,7 @@ struct RewritesSheet: View {
             .maxInstructionCharacters
     }
 
-    /// 太長時講現在幾個字，五種先按不下去；平常講清楚只管這一次。
+    /// 太長時講現在幾個字，六種先按不下去；平常講清楚只管這一次。
     private var instructionFooter: some View {
         Text(Self
             .instructionNote(characters: instruction.trimmingCharacters(in: .whitespacesAndNewlines)

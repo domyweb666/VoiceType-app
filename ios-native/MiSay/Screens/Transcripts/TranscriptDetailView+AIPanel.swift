@@ -52,7 +52,7 @@ extension TranscriptDetailView {
     }
 
     /// 跟在改寫那張頁點一種一樣：開那張頁、帶著上次打的補充要求送出，改寫中、改好、失敗都在那張頁上看。
-    /// 補充要求太長就不送（那張頁上五種也按不下去），開著那張頁讓紅字講。
+    /// 補充要求太長就不送（那張頁上六種也按不下去），開著那張頁讓紅字講。
     private func rewriteFromPanel(_ kind: RewriteKind) {
         openRewrites()
         let instruction = derived.instruction.trimmingCharacters(in: .whitespacesAndNewlines)

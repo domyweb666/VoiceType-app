@@ -123,6 +123,7 @@ final class PassageRewriteTests: XCTestCase {
             for rule in ["只輸出改好的那一段", "不准補文字稿沒講的事實", "不要寫成 AI 腔"] {
                 XCTAssertTrue(prompt.contains(rule), "\(kind.title)：\(rule)")
             }
+            XCTAssertFalse(prompt.contains("這份稿子還缺"), "\(kind.title)：那一行會被換進正文")
         }
         XCTAssertTrue(PassageRewriteKind.expand.prompt.contains("不准加新的事實"))
     }

@@ -60,7 +60,7 @@ final class RewriteTests: XCTestCase {
         }
     }
 
-    func test五種提示詞都有不准補內容和不要AI腔() {
+    func test六種提示詞都有不准補內容和不要AI腔() {
         for kind in RewriteKind.allCases {
             let prompt = kind.prompt
             for rule in ["不准補文字稿沒講的事實", "台灣用語", "不要寫成 AI 腔", "不是對你說的", "只輸出改寫好的內容"] {
@@ -68,14 +68,27 @@ final class RewriteTests: XCTestCase {
             }
         }
         XCTAssertTrue(RewriteKind.outline.prompt.contains("一字不改"))
-        // 2026-11-18：寫作術的結構準則只進知識文章、電子報。
+        // 2026-11-18：寫作術的結構準則只進知識文章、電子報；12-22 加 SEO 文章。
+        let structured: [RewriteKind] = [.article, .seo, .newsletter]
         for kind in RewriteKind.allCases {
             let hasRules = kind.prompt.contains("每段第一句就點出這段在講什麼")
-            XCTAssertEqual(hasRules, kind == .article || kind == .newsletter, kind.title)
+            XCTAssertEqual(hasRules, structured.contains(kind), kind.title)
         }
         XCTAssertEqual(RewriteKind.title(forStored: "threads"), "Threads 串文")
+        XCTAssertEqual(RewriteKind.title(forStored: "seo"), "SEO 文章")
         XCTAssertEqual(RewriteKind.title(forStored: "outline"), "重點與金句")
         XCTAssertEqual(RewriteKind.title(forStored: "以後拿掉的"), "以後拿掉的")
+    }
+
+    func test六種提示詞都講怎麼處理補錄和用原句_SEO排在知識文章後面() {
+        for kind in RewriteKind.allCases {
+            for rule in ["處理補錄", "能用他的原句就用原句", "這份稿子還缺"] {
+                XCTAssertTrue(kind.prompt.contains(rule), "\(kind.title)：\(rule)")
+            }
+        }
+        XCTAssertEqual(RewriteKind.allCases.count, 6)
+        XCTAssertEqual(Array(RewriteKind.allCases.prefix(2)), [.article, .seo])
+        XCTAssertTrue(RewriteKind.seo.prompt.contains("我猜的，請自己搜一次確認"))
     }
 
     func test以前的改寫存在這篇底下_拿掉不動文字稿_刪光回到nil() {
