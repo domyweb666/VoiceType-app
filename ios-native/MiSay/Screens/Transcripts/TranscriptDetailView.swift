@@ -120,7 +120,7 @@ struct TranscriptDetailView: View {
     }
 
     var body: some View {
-        withGrowth(withRepolish(withSplit(withRecording(withManuscript(page)))))
+        withHedges(withGrowth(withRepolish(withSplit(withRecording(withManuscript(page))))))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Token.Colors.rowBackground)
             .navigationTitle("")

@@ -16,6 +16,8 @@ struct TranscriptStatusStrip: View {
         case note(String)
         /// 這次整理改了多少，停三秒自己收（2026-12-20）。
         case recap(PolishRecap)
+        /// 改寫稿有幾個數字少了原篇的「大概、左右、不到」（2026-12-22）。
+        case lostHedges(Int)
         /// 轉錄時字數少得不對勁的段（從 1 數，S2-2）。
         case possiblyMissing([Int])
     }
@@ -24,8 +26,9 @@ struct TranscriptStatusStrip: View {
     let onCancel: () -> Void
     let onRetry: () -> Void
     let onOpenRecap: () -> Void
+    let onOpenHedges: () -> Void
 
-    /// 一次只講一件事，照這個順序：正在整理 > 整理失敗 > 存不進去（正文、標題）> 沒有文字 > 剛複製 > 一句話 > 這次的小結。
+    /// 一次只講一件事，照這個順序：正在整理 > 整理失敗 > 存不進去（正文、標題）> 沒有文字 > 剛複製 > 一句話 > 這次的小結 > 數字核對。
     static func kind(
         isPolishing: Bool,
         polishFailed: Bool,
@@ -35,6 +38,7 @@ struct TranscriptStatusStrip: View {
         showsCopied: Bool = false,
         note: String? = nil,
         recap: PolishRecap? = nil,
+        lostHedges: Int = 0,
         possiblyMissing: [Int] = []
     ) -> Kind {
         if isPolishing {
@@ -60,6 +64,9 @@ struct TranscriptStatusStrip: View {
         }
         if let recap {
             return .recap(recap)
+        }
+        if lostHedges > 0 {
+            return .lostHedges(lostHedges)
         }
         return possiblyMissing.isEmpty ? .hidden : .possiblyMissing(possiblyMissing)
     }
@@ -94,6 +101,13 @@ struct TranscriptStatusStrip: View {
             StatusStrip(glyph: .done, message: message)
         case let .recap(recap):
             recapStrip(recap)
+        case let .lostHedges(count):
+            StatusStrip(
+                glyph: .note,
+                message: Self.lostHedgesMessage(count),
+                actionTitle: "看哪幾個",
+                action: onOpenHedges
+            )
         case let .possiblyMissing(segments):
             StatusStrip(glyph: .note, message: Self.possiblyMissingMessage(segments))
         }
@@ -114,6 +128,10 @@ struct TranscriptStatusStrip: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onOpenRecap)
         }
+    }
+
+    static func lostHedgesMessage(_ count: Int) -> String {
+        "\(count) 個數字少了「大概」這類字。"
     }
 
     static func possiblyMissingMessage(_ segments: [Int]) -> String {

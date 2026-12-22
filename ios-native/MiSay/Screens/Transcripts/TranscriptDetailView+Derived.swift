@@ -18,6 +18,11 @@ extension TranscriptDetailView {
         var showsThreadsParts = false
         /// 補充要求：改寫完不清掉，同一句常常想再換一種格式用。
         var instruction = ""
+        /// 改寫稿裡少了約略詞的數字（`+Hedges`）；那張頁開著沒、按過「完成」沒、收好之後要去改哪一個。
+        var hedges: [HedgeCheck.Finding] = []
+        var showsHedges = false
+        var hedgesSeen = false
+        var pendingHedge: HedgeCheck.Finding?
 
         var rewritten: [Transcript] {
             transcripts.filter { !$0.isSplit }

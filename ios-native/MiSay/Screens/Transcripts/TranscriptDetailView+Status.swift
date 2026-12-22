@@ -10,7 +10,8 @@ extension TranscriptDetailView {
                 kind: statusKind,
                 onCancel: cancelPolish,
                 onRetry: polishThis,
-                onOpenRecap: openRecapSource
+                onOpenRecap: openRecapSource,
+                onOpenHedges: { derived.showsHedges = true }
             )
             .padding(.horizontal, Token.Space.screen)
             .padding(.bottom, Token.Space.s)
@@ -28,6 +29,7 @@ extension TranscriptDetailView {
             showsCopied: showsCopied,
             note: note,
             recap: feel.recap,
+            lostHedges: lostHedgeCount,
             possiblyMissing: transcript.possiblyMissingSegments ?? []
         )
     }
