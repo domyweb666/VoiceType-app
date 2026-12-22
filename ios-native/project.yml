@@ -25,7 +25,10 @@ targets:
     type: application
     platform: iOS
     sources:
-      - MiSay
+      # 支援對話那一包的說明檔不放進 App
+      - path: MiSay
+        excludes:
+          - "SupportChat/README.md"
       - MiSayShared
     dependencies:
       - target: MiSayWidgets

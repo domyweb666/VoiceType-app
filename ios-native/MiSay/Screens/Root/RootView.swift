@@ -42,12 +42,13 @@ struct RootView: View {
             )
             // S4-3：點了「文字稿好了」通知。冷啟動時 id 在畫面出來前就到了，onChange 看不到，要 onAppear 補。
             .onAppear { openFromNotification(NotificationRouter.shared.openTranscriptID) }
-            // 2026-11-24：打開、回到前景時清一次過期的垃圾桶，再看要不要自動備份。
+            // 2026-11-24：打開、回到前景時清一次過期的垃圾桶，再看要不要自動備份、支援對話有沒有新回覆。
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active {
                     deleteExpiredTrash()
                     Task { await AutoBackup.shared.runIfDue() }
                     Task { await ModelCatalog().refreshIfDue() }
+                    Task { await SupportChatSetup.refreshUnread() }
                 }
             }
             .onChange(of: NotificationRouter.shared.openTranscriptID) { _, id in

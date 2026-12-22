@@ -1,7 +1,9 @@
 import SwiftUI
 import VeggieKit
 
-/// 設定頁「支援」區（蔬菜家族共用規格）：意見回饋、在 App Store 評分、分享給朋友。
+/// 設定頁「支援」區（蔬菜家族共用規格）：支援對話、意見回饋、在 App Store 評分、分享給朋友。
+/// 支援對話連官網（`SupportChatSetup`），按傳送才送：寫的字、自己選的截圖、版本、iOS、機型、語言，
+/// 不帶金鑰、錄音、文字稿。
 /// 意見回饋開系統寫信畫面，信尾只帶版本、iOS、機型、語言，不帶金鑰、錄音、文字稿。
 /// 評分要有 Apple ID 才出現（`VeggieSetup.swift` 還沒填）。米說沒有內購，所以沒有「購買」區。
 struct SettingsSupportSection: View {
@@ -10,10 +12,14 @@ struct SettingsSupportSection: View {
     /// 寄不出去時講一句；平常不放說明（準則 3-4）。
     @State private var mailProblem: String?
 
+    /// 多米回了幾則還沒讀，所有回報加起來（`SupportChatUnread` 存的）。
+    @AppStorage(SupportChatSetup.unreadKey) private var supportUnread = 0
+
     private let config = VeggieConfig.misay
 
     var body: some View {
         Section {
+            supportChatRow
             feedbackRow
             if let url = config.writeReviewURL {
                 Link(destination: url) {
@@ -40,6 +46,26 @@ struct SettingsSupportSection: View {
             }
         }
         .listRowBackground(Token.Colors.rowBackground)
+    }
+
+    /// 系統的推入列自己有箭頭，所以 `VeggieRow` 不帶。有新回覆時右邊多一顆膠囊。
+    @ViewBuilder
+    private var supportChatRow: some View {
+        if let chat = SupportChatSetup.config {
+            NavigationLink {
+                SupportChatListView(config: chat, style: SupportChatSetup.style)
+            } label: {
+                HStack(spacing: Token.Space.s) {
+                    VeggieRow(icon: "bubble.left", title: SupportChatText.title)
+                    if supportUnread > 0 {
+                        AccentCapsule {
+                            Text(SupportChatText.unreadBadge(supportUnread))
+                        }
+                    }
+                }
+            }
+            .accessibilityIdentifier("settings-support-chat")
+        }
     }
 
     @ViewBuilder
