@@ -91,6 +91,23 @@ final class RewriteTests: XCTestCase {
         XCTAssertTrue(RewriteKind.seo.prompt.contains("我猜的，請自己搜一次確認"))
     }
 
+    /// 2026-12-22 米：「照清單改」。這幾條改回去，「大概不到一百則」就會變成「不到一百則」。
+    func test改寫不刪約略詞_不補因果_不換算數字() {
+        for kind in RewriteKind.allCases {
+            let prompt = kind.prompt
+            XCTAssertTrue(prompt.contains("「大概、左右、不到」跟著數字走"), kind.title)
+            XCTAssertTrue(prompt.contains("替他解釋為什麼有效"), kind.title)
+            XCTAssertTrue(prompt.contains("寫完逐句對回文字稿"), kind.title)
+            XCTAssertFalse(prompt.contains("刪弱化詞"), kind.title)
+            XCTAssertFalse(prompt.contains("補上連接詞"), kind.title)
+            XCTAssertFalse(prompt.contains("快八成"), kind.title)
+            XCTAssertFalse(prompt.contains("以後面那段為準"), kind.title)
+        }
+        XCTAssertTrue(RewriteKind.threads.prompt.contains("每篇 150 字以內"))
+        XCTAssertTrue(RewriteKind.outline.prompt.contains("要是連續的原字，一字不改"))
+        XCTAssertTrue(PolishStyle.heavy.prompt.contains("修飾數字或時間的「大概、左右、不到」一律留"))
+    }
+
     func test以前的改寫存在這篇底下_拿掉不動文字稿_刪光回到nil() {
         var transcript = Transcript(durationSeconds: 10, rawText: "口語")
         transcript.applyPolish("文字稿。", model: "m", style: .keepVoice)
