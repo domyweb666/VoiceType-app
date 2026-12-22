@@ -8,15 +8,13 @@ import XCTest
 final class TabBarTests: XCTestCase {
     private let store = TranscriptStore()
 
-    func test打開是三個分頁_停在錄音() throws {
+    /// 整個測試共用同一個 App，換過頁就回不到剛打開的樣子，所以起始頁和打開一篇寫在同一條，先看起始頁。
+    func test打開停在錄音_打開一篇分頁列收起來_退回清單又出現() async throws {
         let tabs = try XCTUnwrap(tabController(), "找不到系統的分頁列")
         XCTAssertEqual(tabs.tabBar.items?.map(\.title), ["文字稿", "錄音", "設定"])
         XCTAssertEqual(tabs.selectedIndex, 1)
         XCTAssertTrue(isBarShown(tabs))
-    }
 
-    func test打開一篇分頁列收起來_退回清單又出現() async throws {
-        let tabs = try XCTUnwrap(tabController(), "找不到系統的分頁列")
         let transcript = Transcript(durationSeconds: 1, rawText: "分頁列測試")
         try store.save(transcript)
         defer { try? store.delete(id: transcript.id) }
