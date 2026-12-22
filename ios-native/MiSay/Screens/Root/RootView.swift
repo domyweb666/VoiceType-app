@@ -49,7 +49,10 @@ struct RootView: View {
             }
             // K7：語音備忘錄、檔案 App 用「分享 → 米說」送進來的音檔。收進待轉錄，回到錄音頁看得到那一列。
             .onOpenURL { url in
-                showHome()
+                // 正在錄就不換頁：在編輯頁上錄的，換頁會把錄音面板拆掉，麥克風還開著。
+                if !recorder.isRecording {
+                    showHome()
+                }
                 isImporting = true
                 Task {
                     importMessage = await ImportAudioImporter.importAndStart(url, queue: queue)
@@ -202,14 +205,14 @@ private extension RootView {
 
     func openSettings(_ route: [SettingsView.Route]) {
         isPendingShown = false
-        settingsStackID = UUID()
-        settingsPath = route
+        rebuildSettings(route)
         select(.settings)
     }
 
     /// 錄音面板「打開這篇」、點通知：換到文字稿，再推那一篇。
     func open(_ transcript: Transcript) {
         isPendingShown = false
+        closeSettingsIfShown()
         rebuildTranscripts(opening: transcript)
         select(.transcripts)
     }
@@ -221,7 +224,20 @@ private extension RootView {
         if page == .transcripts {
             rebuildTranscripts(opening: nil)
         }
+        closeSettingsIfShown()
         select(.home)
+    }
+
+    /// 設定開著的大貼紙、寫信畫面會蓋住整個螢幕，換走時整疊重建一起收掉，不然錄音畫面被它擋住。
+    func closeSettingsIfShown() {
+        if page == .settings {
+            rebuildSettings([])
+        }
+    }
+
+    func rebuildSettings(_ route: [SettingsView.Route]) {
+        settingsStackID = UUID()
+        settingsPath = route
     }
 
     /// 開著的稿子會跟著收掉，先請它把手上的字存好。

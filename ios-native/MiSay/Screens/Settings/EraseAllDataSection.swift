@@ -46,6 +46,8 @@ struct EraseAllDataSection: View {
         }
         .font(Token.Fonts.body)
         .listRowBackground(Token.Colors.rowBackground)
+        // 切走再回來可能已經有新的錄音，「全部刪掉了」就不對了。
+        .onDisappear { resultMessage = nil }
     }
 
     static let confirmNote = "文字稿（連垃圾桶）、還沒轉的錄音、留著的錄音和診斷紀錄都會刪掉，救不回來。"

@@ -35,6 +35,8 @@ struct HomeView: View {
     @Environment(Recorder.self) private var recorder
     @State private var pendingCount = 0
     @State private var hasAPIKey = true
+    /// 這次打開 App 跑過第一輪沒。點通知冷啟動會先到文字稿，那次切過來也要跑滿。
+    @State private var hasStartedPendingRun = false
     /// 底部被分頁列佔掉多高：現在的、待機時的。
     @State private var bottomInset: CGFloat = .zero
     @State private var idleBottomInset: CGFloat = .zero
@@ -110,14 +112,14 @@ struct HomeView: View {
     }
 
     private func refreshOnAppear() {
-        let origin = arrivedFrom
+        let restartsPendingRun = arrivedFrom?.restartsPendingRunOnReturn ?? true
         arrivedFrom = nil
         reloadKey()
-        guard origin?.restartsPendingRunOnReturn ?? true else {
-            reloadPending()
+        recoverThenReloadPending()
+        guard restartsPendingRun || !hasStartedPendingRun else {
             return
         }
-        recoverThenReloadPending()
+        hasStartedPendingRun = true
         queue.startPendingRun()
         CorrectedWordsRunner.start()
     }

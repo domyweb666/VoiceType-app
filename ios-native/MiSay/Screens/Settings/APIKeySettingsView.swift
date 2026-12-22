@@ -13,6 +13,7 @@ struct APIKeySettingsView: View {
     @State private var status: SettingsView.KeyStatus?
     /// Keychain 裡存著的那把；沒存過、刪掉了是 nil。決定頂上那列寫什麼、刪除卡在不在。
     @State private var savedKey: String?
+    @State private var hasLoaded = false
     /// 下面三個給 `+Sections` 畫頂上那列與刪除卡。
     @State var health = APIKeyHealth.Status.notSet
     @State var lastSucceededAt: Date?
@@ -47,6 +48,11 @@ struct APIKeySettingsView: View {
         .navigationTitle("Claude 金鑰（API Key）")
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            // 切分頁再回來會再跑一次：貼到一半還沒存的金鑰不能被蓋掉。
+            guard !hasLoaded else {
+                return
+            }
+            hasLoaded = true
             loadKey()
             oldOpenAIKey.reload()
         }
