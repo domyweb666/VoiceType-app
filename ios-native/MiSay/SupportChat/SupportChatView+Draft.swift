@@ -20,6 +20,7 @@ extension SupportChatView {
             return
         }
         let waiting = thread.outgoing.filter { $0.clientID != delivered }.map(\.text)
-        draftBox.save(SupportChatDraftBox.pending(outgoing: waiting, draft: draft), for: conversationID)
+        let text = SupportChatDraftBox.pending(outgoing: waiting, draft: draft)
+        draftBox.save(text, for: conversationID)
     }
 }

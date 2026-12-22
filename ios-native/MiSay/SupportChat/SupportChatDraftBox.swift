@@ -12,7 +12,8 @@ struct SupportChatDraftBox {
     }
 
     func text(for conversationID: String?) -> String {
-        defaults.string(forKey: Self.storageKey(appSlug: appSlug, conversationID: conversationID)) ?? ""
+        let key = Self.storageKey(appSlug: appSlug, conversationID: conversationID)
+        return defaults.string(forKey: key) ?? ""
     }
 
     /// 空的（或只有空白）就把那一份拿掉
