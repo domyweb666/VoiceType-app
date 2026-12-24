@@ -60,13 +60,17 @@ extension SupportChatView {
         }
     }
 
-    /// 按下傳送：先放上畫面標「傳送中」，清掉輸入框，再送
+    /// 按下傳送：還沒同意過就先問；同意過的先放上畫面標「傳送中」，清掉輸入框，再送
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let picked = attachment
         guard !text.isEmpty || picked != nil, text.count <= SupportChatText.maxLength,
               !waitingForTicket
         else {
+            return
+        }
+        guard consent.given else {
+            askingConsent = true
             return
         }
         let item = thread.enqueue(

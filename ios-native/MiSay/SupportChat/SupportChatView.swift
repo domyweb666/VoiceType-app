@@ -38,6 +38,8 @@ struct SupportChatView: View {
     @State var pickedItem: PhotosPickerItem?
     @State var preparingImage = false
     @State var viewing: SupportChatViewedImage?
+    /// 第一次傳送前的同意框
+    @State var askingConsent = false
     /// 算「今天」「昨天」用的現在時間；每次撈到、送出時更新，開著跨過午夜也會對
     @State var now = Date()
     @FocusState private var typing: Bool
@@ -59,6 +61,10 @@ struct SupportChatView: View {
 
     var draftBox: SupportChatDraftBox {
         SupportChatDraftBox(appSlug: config.appSlug)
+    }
+
+    var consent: SupportChatConsent {
+        SupportChatConsent(appSlug: config.appSlug)
     }
 
     var client: SupportChatClient {
@@ -108,6 +114,10 @@ struct SupportChatView: View {
             .onDisappear {
                 SupportChatUnread.chatIsOpen = false
             }
+            .modifier(SupportChatConsentAlert(asking: $askingConsent) {
+                consent.give()
+                send()
+            })
             .fullScreenCover(item: $viewing) { viewed in
                 SupportChatImageViewer(image: viewed.image)
             }
