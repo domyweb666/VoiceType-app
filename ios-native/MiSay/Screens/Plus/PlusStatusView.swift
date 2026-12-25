@@ -130,6 +130,11 @@ extension PlusStatusView {
                 footnote(points.caption)
                 Text(points.headline)
                     .font(Token.Fonts.reviewTitle)
+                if let fraction = points.fraction {
+                    ProgressView(value: fraction)
+                        .tint(Token.Colors.textPrimary)
+                        .accessibilityHidden(true)
+                }
                 if let detail = points.detail {
                     Text(detail)
                         .font(Token.Fonts.secondary)

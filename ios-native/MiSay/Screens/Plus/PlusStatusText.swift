@@ -15,6 +15,8 @@ struct PlusStatusText {
         let headline: String
         var detail: String?
         var footnote: String?
+        /// 進度條：這一期給的點數還剩幾成，0 到 1。沒讀到狀態就沒有。
+        var fraction: Double?
     }
 
     static let manage = "管理訂閱"
@@ -64,8 +66,18 @@ struct PlusStatusText {
             caption: caption,
             headline: "還有 \(PlusNumber.text(points.left)) 點",
             detail: "可以整理約 \(hours) 小時錄音，或改寫約 \(rewrites) 篇。",
-            footnote: pointsFootnote(status)
+            footnote: pointsFootnote(status),
+            fraction: fraction(left: points.left, rules: status.rules)
         )
+    }
+
+    /// 不累積之後滿格固定：試用是試用送的點數，付費是每月給的點數。
+    private func fraction(left: Int, rules: PlusRules) -> Double {
+        let full = subscription.isTrial ? rules.trialPoints : rules.monthlyPoints
+        guard full > 0 else {
+            return 0
+        }
+        return min(1, max(0, Double(left) / Double(full)))
     }
 
     /// 「年繳 NT$2,990」。試用中寫到期會扣的那個方案，才跟上面那張的金額對得起來。

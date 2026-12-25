@@ -81,6 +81,7 @@ final class PlusStatusTextTests: XCTestCase {
         let text = try makeText(isTrial: false, renews: true, status: status)
         XCTAssertEqual(text.points.caption, "點數")
         XCTAssertEqual(text.points.headline, "還有 575 點")
+        XCTAssertEqual(try XCTUnwrap(text.points.fraction), 575.0 / 600.0, accuracy: 0.001)
         XCTAssertEqual(text.points.detail, "可以整理約 11.5 小時錄音，或改寫約 57 篇。")
         let footnote = try XCTUnwrap(text.points.footnote)
         XCTAssertTrue(footnote.hasSuffix("再給 600 點，沒用完的不留。"))
