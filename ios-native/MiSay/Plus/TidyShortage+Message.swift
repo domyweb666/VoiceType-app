@@ -14,7 +14,7 @@ extension TidyShortage {
             guard let day, let rules else {
                 return problem
             }
-            return problem + "下週一（\(day)）又有 \(PlusNumber.text(rules.freeWeeklyChars)) 字。"
+            return problem + Self.freeRefill(on: day, characters: rules.freeWeeklyChars)
         case .plus:
             let problem = left > 0 ? "點數不夠" : "點數用完了"
             guard let day, let rules else {
@@ -22,5 +22,9 @@ extension TidyShortage {
             }
             return "\(problem)，\(day)再給 \(PlusNumber.text(rules.monthlyPoints)) 點。"
         }
+    }
+
+    static func freeRefill(on day: String, characters: Int) -> String {
+        "下週一（\(day)）又有 \(PlusNumber.text(characters)) 字。"
     }
 }

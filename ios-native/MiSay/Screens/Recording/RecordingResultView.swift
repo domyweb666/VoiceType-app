@@ -17,6 +17,8 @@ struct RecordingResultView: View {
         case finished(Transcript, isCopied: Bool)
         /// 沒同意把文字送給 Claude：口語稿存好了，這樣也是做完（`+KeptRaw`）。
         case keptRaw(Transcript)
+        /// 點數或免費字數不夠：沒整理的先留口語稿（`+Shortage`）。
+        case outOfAllowance(Transcript, TidyShortage)
     }
 
     /// 完成面板預覽幾行（03-線框）。
@@ -37,6 +39,7 @@ struct RecordingResultView: View {
     @State private var hasStarted = false
     @State var isShown = true
     @State var consentRequest: AIConsentRequest?
+    @State var plusRequest: PlusDeskRequest?
     /// 整理中進度條要畫幾格（這段錄音切成幾段）。
     @State var segmentTotal = 1
     /// 重送整理的是哪一篇：那時流水報的是文稿 id，不是錄音檔名。
@@ -53,6 +56,7 @@ struct RecordingResultView: View {
             Self.feedback(for: new)
         }
         .aiConsentPrompt($consentRequest)
+        .plusDesk($plusRequest)
         .onAppear {
             guard !hasStarted else {
                 return
@@ -102,9 +106,12 @@ struct RecordingResultView: View {
 
     private func finish(_ outcome: TranscriptionQueue.Outcome?) {
         markCostNoticeSeen(after: outcome)
-        if case let .awaitingConsent(transcript) = outcome {
+        switch outcome {
+        case let .awaitingConsent(transcript):
             keepRaw(transcript)
-        } else {
+        case let .outOfAllowance(transcript, shortage):
+            showShortage(shortage, for: transcript)
+        default:
             apply(outcome)
         }
     }
@@ -123,9 +130,9 @@ struct RecordingResultView: View {
 
     private func apply(_ outcome: TranscriptionQueue.Outcome?) {
         switch outcome {
-        case nil, .awaitingConsent, .alreadyCombined:
+        case nil, .awaitingConsent, .outOfAllowance, .alreadyCombined:
             // 背景那一輪已經在整理這一筆，交給它；面板收起，好了會出現在文字稿。
-            // 等同意的在 `finish` 就接走了，重新轉錄不在面板做，這兩個走不到這裡。
+            // 等同意、額度不夠的在 `finish` 就接走了，重新轉錄不在面板做，這三個走不到這裡。
             close()
         case .noAPIKey:
             status = .noAPIKey
@@ -139,7 +146,7 @@ struct RecordingResultView: View {
             status = .transcriptionFailed(reason: "這段錄音讀不出來，再試一次。", needsNewKey: false)
         case let .recordingNotDeleted(transcript):
             status = .recordingNotDeleted(transcript)
-        case let .polishFailed(transcript, _), let .outOfAllowance(transcript, _):
+        case let .polishFailed(transcript, _):
             status = .polishFailed(transcript)
         case let .draftNotSaved(transcript):
             status = .draftNotSaved(transcript)
@@ -197,6 +204,8 @@ extension RecordingResultView {
             finishedStage(transcript, isCopied: isCopied)
         case let .keptRaw(transcript):
             keptRawStage(transcript)
+        case let .outOfAllowance(transcript, shortage):
+            shortageStage(transcript, shortage)
         }
     }
 
@@ -220,6 +229,8 @@ extension RecordingResultView {
             finishedTray(transcript)
         case let .keptRaw(transcript):
             keptRawTray(transcript)
+        case let .outOfAllowance(transcript, shortage):
+            shortageTray(transcript, shortage)
         }
     }
 

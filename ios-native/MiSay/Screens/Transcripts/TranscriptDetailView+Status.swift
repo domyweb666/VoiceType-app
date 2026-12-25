@@ -29,6 +29,7 @@ extension TranscriptDetailView {
             showsCopied: showsCopied,
             note: note,
             recap: feel.recap,
+            untidied: untidiedCount,
             lostHedges: lostHedgeCount,
             possiblyMissing: transcript.possiblyMissingSegments ?? []
         )

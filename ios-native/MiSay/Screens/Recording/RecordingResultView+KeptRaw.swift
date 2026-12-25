@@ -33,14 +33,14 @@ extension RecordingResultView {
     }
 
     /// 原篇在忙的時候會晚一點才接上，面板還開著，所以也看流水記的。
-    private func isBackInDraft(_ transcript: Transcript) -> Bool {
+    func isBackInDraft(_ transcript: Transcript) -> Bool {
         guard let returningTo else {
             return false
         }
         return transcript.id == returningTo || queue.mergedAppends[transcript.id] == returningTo
     }
 
-    private func willGoBack(_ transcript: Transcript) -> Bool {
+    func willGoBack(_ transcript: Transcript) -> Bool {
         queue.appendTargetsByTranscript[transcript.id] != nil
             || queue.isWaitingToAppend(transcript.id)
     }

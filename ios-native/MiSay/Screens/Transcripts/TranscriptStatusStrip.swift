@@ -16,6 +16,8 @@ struct TranscriptStatusStrip: View {
         case note(String)
         /// 這次整理改了多少，停三秒自己收（2026-12-20）。
         case recap(PolishRecap)
+        /// 額度用完只整理好前段，後面還有幾個字是口語稿（2026-12-25）。
+        case untidied(Int)
         /// 改寫稿有幾個數字少了原篇的「大概、左右、不到」（2026-12-22）。
         case lostHedges(Int)
         /// 轉錄時字數少得不對勁的段（從 1 數，S2-2）。
@@ -28,7 +30,7 @@ struct TranscriptStatusStrip: View {
     let onOpenRecap: () -> Void
     let onOpenHedges: () -> Void
 
-    /// 一次只講一件事，照這個順序：正在整理 > 整理失敗 > 存不進去（正文、標題）> 沒有文字 > 剛複製 > 一句話 > 這次的小結 > 數字核對。
+    /// 一次只講一件事，照這個順序：正在整理 > 整理失敗 > 存不進去（正文、標題）> 沒有文字 > 剛複製 > 一句話 > 這次的小結 > 還沒整理的後段 > 數字核對。
     static func kind(
         isPolishing: Bool,
         polishFailed: Bool,
@@ -38,6 +40,7 @@ struct TranscriptStatusStrip: View {
         showsCopied: Bool = false,
         note: String? = nil,
         recap: PolishRecap? = nil,
+        untidied: Int = 0,
         lostHedges: Int = 0,
         possiblyMissing: [Int] = []
     ) -> Kind {
@@ -64,6 +67,22 @@ struct TranscriptStatusStrip: View {
         }
         if let recap {
             return .recap(recap)
+        }
+        return standing(
+            untidied: untidied,
+            lostHedges: lostHedges,
+            possiblyMissing: possiblyMissing
+        )
+    }
+
+    /// 一直留著、等人處理的那幾種。跟上面拆開，SwiftLint 的複雜度才不會超過 10。
+    private static func standing(
+        untidied: Int,
+        lostHedges: Int,
+        possiblyMissing: [Int]
+    ) -> Kind {
+        if untidied > 0 {
+            return .untidied(untidied)
         }
         if lostHedges > 0 {
             return .lostHedges(lostHedges)
@@ -101,6 +120,13 @@ struct TranscriptStatusStrip: View {
             StatusStrip(glyph: .done, message: message)
         case let .recap(recap):
             recapStrip(recap)
+        case let .untidied(count):
+            StatusStrip(
+                glyph: .note,
+                message: Self.untidiedMessage(count),
+                actionTitle: "整理這篇",
+                action: onRetry
+            )
         case let .lostHedges(count):
             StatusStrip(
                 glyph: .note,
@@ -128,6 +154,10 @@ struct TranscriptStatusStrip: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onOpenRecap)
         }
+    }
+
+    static func untidiedMessage(_ count: Int) -> String {
+        "後面約 \(PlusNumber.text(count)) 字先留口語稿。"
     }
 
     static func lostHedgesMessage(_ count: Int) -> String {

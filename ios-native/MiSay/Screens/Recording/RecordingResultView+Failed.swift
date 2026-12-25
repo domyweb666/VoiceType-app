@@ -3,6 +3,11 @@ import SwiftUI
 /// 沒整理好的結局（B 版沒畫，照 B 的排法放）：上半部講錄音在哪、原因放狀態條；鈕在托盤。
 /// 2026-11-27 從主檔搬出來，讓它留在 300 行內。
 extension RecordingResultView {
+    /// 只有 OpenAI 轉錄會走到這裡。走芋音伺服器時整理用不到金鑰，講清楚缺的是哪一把。
+    static func noAPIKeyMessage(on route: AIRoute) -> String {
+        route == .server ? "設定 OpenAI 金鑰後會自動整理。" : "設定金鑰後會自動整理。"
+    }
+
     var noAPIKeyStage: some View {
         Group {
             IconCircle(systemName: "key.fill", tint: Token.Colors.link)
@@ -10,7 +15,7 @@ extension RecordingResultView {
                 .font(Token.Fonts.sectionTitle)
                 .foregroundStyle(Token.Colors.textPrimary)
             gapLine
-            message("設定金鑰後會自動整理。")
+            message(Self.noAPIKeyMessage(on: PlusStore.shared.route))
         }
     }
 

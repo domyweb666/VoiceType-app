@@ -5,7 +5,7 @@ extension RecordingResultView {
     /// 手感參數表：整理好一下成功；失敗一下警告。
     static func feedback(for status: Status) -> SensoryFeedback? {
         switch status {
-        case .finished, .keptRaw:
+        case .finished, .keptRaw, .outOfAllowance:
             Token.Haptics.transcriptReady
         case .noAPIKey, .transcriptionFailed, .storageFailed, .progressUnreadable, .polishFailed,
              .draftNotSaved, .recordingNotDeleted:
@@ -16,14 +16,21 @@ extension RecordingResultView {
     }
 
     /// 錯誤第二句講原因（06-首次體驗「錯誤」列）；只有金鑰的問題才給「去設定」。
-    static func failedStatus(for failure: OpenAIClient.Failure) -> Status {
+    /// 走到這裡的都是轉錄，金鑰是 OpenAI 的；走芋音伺服器時別的金鑰都用不到，要講清楚是哪一把。
+    static func failedStatus(
+        for failure: OpenAIClient.Failure,
+        route: AIRoute = AIRoute.stored()
+    ) -> Status {
         switch failure {
         case .timedOut, .transport:
             .transcriptionFailed(reason: "現在沒有網路，連上後會自動整理。", needsNewKey: false)
         case .missingAPIKey:
             .transcriptionFailed(reason: "還沒設定 OpenAI 金鑰，到設定貼上。", needsNewKey: true)
         case .invalidAPIKey:
-            .transcriptionFailed(reason: "金鑰沒有用，到設定換一把。", needsNewKey: true)
+            .transcriptionFailed(
+                reason: (route == .server ? "OpenAI " : "") + "金鑰沒有用，到設定換一把。",
+                needsNewKey: true
+            )
         case .quotaExhausted:
             .transcriptionFailed(reason: "OpenAI 說額度用完了，到 OpenAI 後台處理。", needsNewKey: false)
         case .rateLimited, .serverError:

@@ -81,10 +81,12 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 「整理這篇」：只有還沒有文字稿的篇會出現，所以直接存回同一篇。
+    /// 「整理這篇」：還沒有文字稿的篇，或額度用完只整理好前段的篇（`+Untidied`），存回同一篇。
     /// 走整理流水的分塊潤飾（S2-3）：長稿不會一次送整篇超時；做到一半失敗，下次從下一塊接著做。
     func polishThis() {
-        guard transcript.draftText == nil else {
+        guard transcript.draftText == nil || transcript.isPartlyTidied else {
+            // 沒整理成之後，後面那段被手改過：沒有東西可以再試，那條收掉。
+            polishFailed = false
             return
         }
         guard AIConsentRequest.isNeeded else {
@@ -101,6 +103,10 @@ extension TranscriptDetailView {
     }
 
     private func startPolish() {
+        guard transcript.draftText == nil else {
+            continueTidying()
+            return
+        }
         let source = transcript
         runPolish { await queue.polishOnRequest(source) }
     }
@@ -171,12 +177,16 @@ extension TranscriptDetailView {
             transcript = updated
             draftEdit = updated.draftText ?? ""
             recapPolish(of: updated)
-        case let .polishFailed(updated, _), let .draftNotSaved(updated):
+        case let .polishFailed(updated, failure):
+            showLatest(of: updated)
+            notePolishFailure(failure)
+        case let .draftNotSaved(updated):
             showLatest(of: updated)
             polishFailed = true
-        case let .outOfAllowance(updated, _):
+        case let .outOfAllowance(updated, shortage):
             showLatest(of: updated)
-            polishFailed = updated.draftText == nil
+            repolishFailure = Self.shortageMessage(shortage)
+            noteShortage(shortage)
         case let .awaitingConsent(kept):
             showLatest(of: kept)
             offerConsentIfWaiting()
