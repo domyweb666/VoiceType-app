@@ -22,7 +22,7 @@ struct TidyShortageText: Equatable {
             openTitle = isUntouched ? "打開口語稿" : "打開這篇"
             offersPlans = false
         case .free:
-            title = "這週的免費整理用完了"
+            title = "這個月的免費整理用完了"
             lead = kept
             refill = Self.freeRefill(on: day, status: status)
             openTitle = "打開這篇"
@@ -58,6 +58,6 @@ struct TidyShortageText: Equatable {
         guard let day, let status else {
             return nil
         }
-        return TidyShortage.freeRefill(on: day, characters: status.rules.freeWeeklyChars)
+        return TidyShortage.freeRefill(on: day, characters: status.rules.freeMonthlyChars)
     }
 }

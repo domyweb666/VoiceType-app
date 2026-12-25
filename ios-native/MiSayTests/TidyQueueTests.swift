@@ -281,7 +281,7 @@ extension TidyQueueTests {
     }
 
     private func quota(left: Int) -> FakeYuyinServer.Reply {
-        let extra = #","unit":"chars","need":2000,"left":\#(left),"next_at":1798387200"#
+        let extra = #","unit":"chars","need":2000,"left":\#(left),"next_at":1798732800"#
         return .http(status: 402, body: YuyinFixture.refusal("quota", extra: extra))
     }
 
@@ -293,7 +293,7 @@ extension TidyQueueTests {
 
     private func plus(left: Int) -> FakeYuyinServer.Reply {
         let body = ServerStatusTests.monthly
-            .replacingOccurrences(of: #"{"left":790"#, with: #"{"left":\#(left)"#)
+            .replacingOccurrences(of: #"{"left":575"#, with: #"{"left":\#(left)"#)
         return .http(status: 200, body: body)
     }
 }

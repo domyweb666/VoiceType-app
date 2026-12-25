@@ -6,7 +6,7 @@ struct PlusQuote: Equatable {
     enum Access: Equatable {
         case ownKey
         case unknown
-        /// 這週還能整理幾個字；伺服器剛說要訂閱、狀態卻沒讀到時是 nil。
+        /// 這個月還能整理幾個字；伺服器剛說要訂閱、狀態卻沒讀到時是 nil。
         case free(leftCharacters: Int?)
         case plus(left: Int)
     }
@@ -149,11 +149,11 @@ struct PlusQuote: Equatable {
     }
 
     /// 免費版「再整理一次」底下那行。
-    var weeklyNote: String? {
+    var monthlyNote: String? {
         guard case let .free(left?) = access else {
             return nil
         }
-        return "這週還能整理 \(PlusNumber.text(left)) 字"
+        return "這個月還能整理 \(PlusNumber.text(left)) 字"
     }
 
     /// 選了一段字，按之前寫的。

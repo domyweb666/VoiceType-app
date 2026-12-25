@@ -6,7 +6,7 @@ import XCTest
 final class TidyShortageTextTests: XCTestCase {
     private let dates = PlusDates(timeZone: TimeZone(identifier: "Asia/Taipei") ?? .current)
     /// `ServerStatusTests.free` 的 `resets_at`。
-    private let nextAt = Date(timeIntervalSince1970: 1_798_387_200)
+    private let nextAt = Date(timeIntervalSince1970: 1_798_732_800)
 
     func testPlus點數不夠_一個字都沒整理() throws {
         let text = try TidyShortageText(
@@ -17,7 +17,7 @@ final class TidyShortageTextTests: XCTestCase {
         XCTAssertEqual(text.title, "點數不夠整理這篇")
         XCTAssertEqual(text.lead, "錄音轉的字都在，這篇先留口語稿。整理要 17 點，現在有 6 點。")
         let day = dates.monthDay(nextAt)
-        XCTAssertEqual(text.refill, "\(day)再給 800 點。到時候打開這篇，按「整理這篇」就好。")
+        XCTAssertEqual(text.refill, "\(day)再給 600 點。到時候打開這篇，按「整理這篇」就好。")
         XCTAssertEqual(text.openTitle, "打開口語稿")
         XCTAssertFalse(text.offersPlans)
     }
@@ -28,9 +28,9 @@ final class TidyShortageTextTests: XCTestCase {
             status: decoded(ServerStatusTests.free),
             dates: dates
         )
-        XCTAssertEqual(text.title, "這週的免費整理用完了")
+        XCTAssertEqual(text.title, "這個月的免費整理用完了")
         XCTAssertEqual(text.lead, "錄音轉的字都在。前 2,500 字整理好了，後面約 500 字先留口語稿。")
-        XCTAssertEqual(text.refill, "下週一（\(dates.monthDay(nextAt))）又有 2,500 字。")
+        XCTAssertEqual(text.refill, "\(dates.monthDay(nextAt))又有 10,000 字。")
         XCTAssertEqual(text.openTitle, "打開這篇")
         XCTAssertTrue(text.offersPlans)
     }

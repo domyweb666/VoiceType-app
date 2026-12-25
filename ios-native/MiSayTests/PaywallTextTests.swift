@@ -18,7 +18,7 @@ final class PaywallTextTests: XCTestCase {
         XCTAssertEqual(
             try steps(text),
             [
-                "今天｜7 天免費試用，不扣款。\n送 180 點，可整理 3 小時。",
+                "今天｜7 天免費試用，不扣款。\n送 150 點，可整理 3 小時。",
                 "12 月 24 日｜芋音提醒你快到期了。",
                 "12 月 27 日｜第一次扣款，自動續訂。",
             ]

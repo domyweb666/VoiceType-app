@@ -41,13 +41,13 @@ struct ServerStatus: Codable, Equatable {
 
     struct Free: Codable, Equatable {
         let leftChars: Int
-        let weeklyChars: Int
+        let monthlyChars: Int
         let resetsAt: Double
 
         // swiftlint:disable:next nesting
         enum CodingKeys: String, CodingKey {
             case leftChars = "left_chars"
-            case weeklyChars = "weekly_chars"
+            case monthlyChars = "monthly_chars"
             case resetsAt = "resets_at"
         }
     }

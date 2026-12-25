@@ -121,7 +121,7 @@ final class PlusSubscriptionTests: XCTestCase {
     func test設定_免費版() throws {
         let summary = try PlusSettingsSummary(subscription: nil, status: freeStatus())
         XCTAssertEqual(summary.plan, "看方案")
-        XCTAssertEqual(summary.allowanceTitle, "這週還能整理")
+        XCTAssertEqual(summary.allowanceTitle, "這個月還能整理")
         XCTAssertEqual(summary.allowance, "2,400 字")
     }
 
@@ -216,7 +216,7 @@ private extension PlusSubscriptionTests {
             points: points,
             nextGrant: ServerStatus.Grant(
                 at: day(2027, 1, 27).timeIntervalSince1970,
-                points: 800
+                points: 600
             ),
             subscription: nil,
             free: free.free,

@@ -37,7 +37,7 @@ struct PlusComparison: Equatable {
             [spokenFeature, note].compactMap(\.self).joined(separator: "，")
         }
 
-        /// 一格一格唸，每格都帶欄名：「AI 整理，免費版，每週約 10 分鐘，2,500 字」。
+        /// 一格一格唸，每格都帶欄名：「AI 整理，免費版，每月約 40 分鐘，10,000 字」。
         func spoken(_ cell: Cell, column: String) -> String {
             "\(spokenFeature)，\(column)，\(cell.spokenText)"
         }
@@ -47,7 +47,7 @@ struct PlusComparison: Equatable {
     static let freeColumn = "免費版"
     static let plusColumn = "Plus"
 
-    /// Plus 欄名下面的「每月 800 點」。
+    /// Plus 欄名下面的「每月 600 點」。
     let plusNote: String?
     let rows: [Row]
     /// 表格最下面一行。
@@ -76,8 +76,8 @@ struct PlusComparison: Equatable {
         var plus = Cell.unknown
         if let rules {
             free = Cell(
-                text: "每週約 \(PlusNumber.text(rules.freeWeeklyMinutes)) 分鐘",
-                note: "\(PlusNumber.text(rules.freeWeeklyChars)) 字"
+                text: "每月約 \(PlusNumber.text(rules.freeMonthlyMinutes)) 分鐘",
+                note: "\(PlusNumber.text(rules.freeMonthlyChars)) 字"
             )
             plus = Cell(
                 text: "每小時 \(PlusNumber.text(rules.pointsPerHour)) 點",

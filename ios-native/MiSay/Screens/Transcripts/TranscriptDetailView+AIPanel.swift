@@ -25,7 +25,7 @@ extension TranscriptDetailView {
     func openAIPanel() {
         aiPanelChoice = nil
         showsAIPanel = true
-        // 打開才問：剛扣過、剛過週一，上次讀到的可能舊了。
+        // 打開才問：剛扣過、剛換月，上次讀到的可能舊了。
         Task { await PlusStore.shared.refreshStatus() }
     }
 

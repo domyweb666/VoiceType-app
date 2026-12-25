@@ -21,7 +21,7 @@ struct PaywallDetails: View {
         // 手機和伺服器各有一個上限，先碰到哪個就停在哪個，寫小的那個。
         let limit = min(RewriteKind.maxSourceCharacters, rules.maxRewriteChars)
         return "照字數扣，按之前會先寫要扣幾點，沒做成的不扣。"
-            + "沒用完的留到下個月，最多存到 \(PlusNumber.text(rules.maxPoints)) 點。"
+            + "沒用完的不留到下一期。"
             + "訂閱結束，點數就不能用了。改寫一次最多 \(PlusNumber.text(limit)) 字。"
     }
 

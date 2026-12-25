@@ -4,10 +4,10 @@ import XCTest
 /// `/v1/status` 解不解得開，點數公式跟伺服器的 `pointsFor` 一不一樣。
 final class ServerStatusTests: XCTestCase {
     static let rules = #"""
-    {"monthly_points":800,"max_points":1600,"trial_points":180,"trial_hours":3,
-    "free_weekly_chars":2500,"free_min_chars":100,"free_weekly_minutes":10,
+    {"monthly_points":600,"trial_points":150,"trial_hours":3,
+    "free_monthly_chars":10000,"free_min_chars":100,"free_monthly_minutes":40,
     "chars_per_hour":15000,"points_per_hour":50,"points_per_rewrite":10,
-    "rewrite_example_chars":3000,"plus_example":{"hours":10,"rewrites":30},
+    "rewrite_example_chars":3000,"plus_example":{"hours":8,"rewrites":20},
     "min_points":1,"max_rewrite_chars":6000,"以後新加的":1,"prices":{
     "tidy":{"base":0,"chars_per_point":300,"min":1},
     "rewrite":{"base":0,"chars_per_point":300,"min":1},
@@ -18,16 +18,16 @@ final class ServerStatusTests: XCTestCase {
     static let free = #"""
     {"ok":true,"plan":"free","reason":"missing","is_trial":false,
     "points":null,"next_grant":null,"subscription":null,
-    "free":{"left_chars":2400,"weekly_chars":2500,"resets_at":1798387200},
+    "free":{"left_chars":2400,"monthly_chars":10000,"resets_at":1798732800},
     "rules":\#(rules)}
     """#
     static let monthly = #"""
     {"ok":true,"plan":"monthly","is_trial":false,
-    "points":{"left":790,"hours":15.5,"rewrites":79},
-    "next_grant":{"at":1800676800,"points":800},
+    "points":{"left":575,"hours":11.5,"rewrites":57},
+    "next_grant":{"at":1800676800,"points":600},
     "subscription":{"product_id":"org.domyweb.misay.plus.monthly",
     "expires_at":1800676800,"grace_until":null,"auto_renew":true},
-    "free":{"left_chars":2500,"weekly_chars":2500,"resets_at":1798387200},
+    "free":{"left_chars":10000,"monthly_chars":10000,"resets_at":1798732800},
     "rules":\#(rules)}
     """#
 
@@ -38,14 +38,14 @@ final class ServerStatusTests: XCTestCase {
         XCTAssertNil(status.nextGrant)
         XCTAssertNil(status.subscription)
         XCTAssertEqual(status.free.leftChars, 2400)
-        XCTAssertEqual(status.rules.monthlyPoints, 800)
+        XCTAssertEqual(status.rules.monthlyPoints, 600)
     }
 
     func test月繳的() throws {
         let status = try decoded(Self.monthly)
         XCTAssertTrue(status.isPlus)
-        XCTAssertEqual(status.points?.left, 790)
-        XCTAssertEqual(status.nextGrant?.points, 800)
+        XCTAssertEqual(status.points?.left, 575)
+        XCTAssertEqual(status.nextGrant?.points, 600)
         XCTAssertEqual(status.subscription?.productID, "org.domyweb.misay.plus.monthly")
         XCTAssertNil(status.subscription?.graceUntil)
     }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 付費頁與訂閱狀態頁的數字：千分位，小數最多一位（2.5 小時、9 小時）。
-/// 固定用繁中的寫法：手機地區設成別國時，「2,500 字」不會變成「2.500 字」。
+/// 固定用繁中的寫法：手機地區設成別國時，「10,000 字」不會變成「10.000 字」。
 enum PlusNumber {
     private static let locale = Locale(identifier: "zh_Hant_TW")
     private static let maxDecimals = 1

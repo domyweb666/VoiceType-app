@@ -114,7 +114,7 @@ struct PlusStatusText {
                 return nil
             }
             let monthly = PlusNumber.text(status.rules.monthlyPoints)
-            return "開始付費那天換成每月 \(monthly) 點，試用的不累積。"
+            return "開始付費那天換成每月 \(monthly) 點，試用剩的不帶過去。"
         }
         guard let grant = status.nextGrant else {
             return nil
@@ -123,8 +123,6 @@ struct PlusStatusText {
         guard subscription.phase == .active || grantDay < subscription.expiresAt else {
             return nil
         }
-        let ceiling = PlusNumber.text(status.rules.maxPoints)
-        return "\(dates.monthDay(grantDay))再給 \(PlusNumber.text(grant.points)) 點。"
-            + "沒用完會留著，上限 \(ceiling)。"
+        return "\(dates.monthDay(grantDay))再給 \(PlusNumber.text(grant.points)) 點，沒用完的不留。"
     }
 }

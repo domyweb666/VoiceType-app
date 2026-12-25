@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 /// 芋音伺服器認人用的，都在 Keychain：`account` 與 App Attest 的 keyId。內容不進錯誤、不進紀錄。
-/// `account` 重裝還在，「清除所有資料」也不刪：每週的免費額度記在它上面，刪了等於再拿一份。
+/// `account` 重裝還在，「清除所有資料」也不刪：每月的免費額度記在它上面，刪了等於再拿一份。
 struct ServerIdentity {
     enum Failure: Error, Equatable {
         case keychain(OSStatus)

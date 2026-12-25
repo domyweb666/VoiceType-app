@@ -38,7 +38,7 @@ final class PlusQuoteTests: XCTestCase {
             quote.notice(costs: [nil]),
             PlusQuote.Notice(message: "標 Plus 的要訂閱才能用。", offersPlans: true)
         )
-        XCTAssertEqual(quote.weeklyNote, "這週還能整理 2,400 字")
+        XCTAssertEqual(quote.monthlyNote, "這個月還能整理 2,400 字")
         XCTAssertEqual(quote.spoken("知識文章", points: nil), "知識文章，Plus")
         XCTAssertTrue(quote.canAfford(nil))
     }
@@ -51,7 +51,7 @@ final class PlusQuoteTests: XCTestCase {
             isRefused: true
         )
         XCTAssertTrue(quote.needsPlan)
-        XCTAssertNil(quote.weeklyNote)
+        XCTAssertNil(quote.monthlyNote)
     }
 
     func test訂了的寫這篇要扣幾點() throws {
@@ -66,9 +66,9 @@ final class PlusQuoteTests: XCTestCase {
         XCTAssertEqual(quote.badge(4, isEach: true), "每項 4 點")
         XCTAssertEqual(
             quote.notice(costs: [4, 3, nil]),
-            PlusQuote.Notice(message: "還有 790 點。右邊是這篇要扣的點數。")
+            PlusQuote.Notice(message: "還有 575 點。右邊是這篇要扣的點數。")
         )
-        XCTAssertNil(quote.weeklyNote)
+        XCTAssertNil(quote.monthlyNote)
         XCTAssertEqual(quote.spoken("知識文章", points: 4), "知識文章，扣 4 點")
         XCTAssertEqual(
             quote.spoken("請 AI 看整篇", points: 4, isEach: true),
@@ -102,21 +102,21 @@ final class PlusQuoteTests: XCTestCase {
     }
 
     func test點數不夠的變灰() throws {
-        let short = ServerStatusTests.monthly.replacingOccurrences(of: "790", with: "3")
+        let short = ServerStatusTests.monthly.replacingOccurrences(of: "575", with: "3")
         let quote = try makeQuote(short)
         XCTAssertFalse(quote.canAfford(4))
         XCTAssertTrue(quote.canAfford(3))
         XCTAssertTrue(quote.canAfford(nil))
-        XCTAssertEqual(quote.notice(costs: [4, 3])?.message, "點數不夠，1 月 23 日再給 800 點。")
+        XCTAssertEqual(quote.notice(costs: [4, 3])?.message, "點數不夠，1 月 23 日再給 600 點。")
         XCTAssertEqual(quote.notice(costs: [3])?.message, "還有 3 點。右邊是這篇要扣的點數。")
-        XCTAssertEqual(quote.passageNote(4), "點數不夠，1 月 23 日再給 800 點。")
+        XCTAssertEqual(quote.passageNote(4), "點數不夠，1 月 23 日再給 600 點。")
     }
 
     func test點數用完() throws {
-        let empty = ServerStatusTests.monthly.replacingOccurrences(of: "790", with: "0")
+        let empty = ServerStatusTests.monthly.replacingOccurrences(of: "575", with: "0")
         let quote = try makeQuote(empty)
         XCTAssertFalse(quote.canAfford(nil))
-        XCTAssertEqual(quote.notice(costs: [4])?.message, "點數用完了，1 月 23 日再給 800 點。")
+        XCTAssertEqual(quote.notice(costs: [4])?.message, "點數用完了，1 月 23 日再給 600 點。")
     }
 
     func test伺服器算的點數不同就照伺服器的() throws {
@@ -191,15 +191,17 @@ final class PlusQuoteTests: XCTestCase {
         let taipei = try XCTUnwrap(TimeZone(identifier: "Asia/Taipei"))
         let dates = PlusDates(timeZone: taipei)
         let next = Date(timeIntervalSince1970: 1_800_676_800)
-        let free = TidyShortage(plan: .free, need: 3000, left: 1300, nextAt: next)
+        // 免費額度每月 1 日重算：2027 年 2 月 1 日，台北 0 點。
+        let reset = Date(timeIntervalSince1970: 1_801_411_200)
+        let free = TidyShortage(plan: .free, need: 3000, left: 1300, nextAt: reset)
         XCTAssertEqual(
             free.message(rules: rules, dates: dates),
-            "這週只剩 1,300 字可以整理。下週一（1 月 23 日）又有 2,500 字。"
+            "這個月只剩 1,300 字可以整理。2 月 1 日又有 10,000 字。"
         )
         let plus = TidyShortage(plan: .plus, need: 17, left: 6, nextAt: next)
         XCTAssertEqual(
             plus.message(rules: rules, dates: dates),
-            "點數不夠，1 月 23 日再給 800 點。"
+            "點數不夠，1 月 23 日再給 600 點。"
         )
         XCTAssertEqual(plus.message(rules: nil, dates: dates), "點數不夠。")
     }
@@ -212,7 +214,7 @@ private extension PlusQuoteTests {
         XCTAssertNil(quote.points(for: .rewrite, text: draft), line: line)
         XCTAssertNil(quote.badge(nil), line: line)
         XCTAssertNil(quote.notice(costs: [nil]), line: line)
-        XCTAssertNil(quote.weeklyNote, line: line)
+        XCTAssertNil(quote.monthlyNote, line: line)
         XCTAssertNil(quote.passageNote(nil), line: line)
         XCTAssertFalse(quote.needsPlan, line: line)
         XCTAssertTrue(quote.canAfford(nil), line: line)

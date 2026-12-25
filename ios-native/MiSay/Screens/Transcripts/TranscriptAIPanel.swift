@@ -148,7 +148,7 @@ struct TranscriptAIPanel: View {
             actionRow(
                 "再整理一次",
                 systemImage: "arrow.clockwise",
-                detail: quote.weeklyNote ?? "用「\(repolishStyle.title)」",
+                detail: quote.monthlyNote ?? "用「\(repolishStyle.title)」",
                 isEnabled: canRepolish && quote.canAfford(prices.tidy),
                 // 免費版也能整理，不標 Plus。
                 badge: quote.needsPlan ? nil : quote.badge(prices.tidy),

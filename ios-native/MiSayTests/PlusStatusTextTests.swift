@@ -80,10 +80,10 @@ final class PlusStatusTextTests: XCTestCase {
         let status = try decoded(ServerStatusTests.monthly)
         let text = try makeText(isTrial: false, renews: true, status: status)
         XCTAssertEqual(text.points.caption, "點數")
-        XCTAssertEqual(text.points.headline, "還有 790 點")
-        XCTAssertEqual(text.points.detail, "可以整理約 15.5 小時錄音，或改寫約 79 篇。")
+        XCTAssertEqual(text.points.headline, "還有 575 點")
+        XCTAssertEqual(text.points.detail, "可以整理約 11.5 小時錄音，或改寫約 57 篇。")
         let footnote = try XCTUnwrap(text.points.footnote)
-        XCTAssertTrue(footnote.hasSuffix("再給 800 點。沒用完會留著，上限 1,600。"))
+        XCTAssertTrue(footnote.hasSuffix("再給 600 點，沒用完的不留。"))
     }
 
     func test點數_取消續訂的不寫到期後再給() throws {
@@ -96,7 +96,7 @@ final class PlusStatusTextTests: XCTestCase {
         let status = try decoded(ServerStatusTests.monthly)
         let text = try makeText(isTrial: true, renews: true, status: status)
         XCTAssertEqual(text.points.caption, "試用的點數")
-        XCTAssertEqual(text.points.footnote, "開始付費那天換成每月 800 點，試用的不累積。")
+        XCTAssertEqual(text.points.footnote, "開始付費那天換成每月 600 點，試用剩的不帶過去。")
     }
 
     func test點數_沒讀到不放數字() throws {
@@ -117,12 +117,12 @@ final class PlusStatusTextTests: XCTestCase {
 
     func test比較表_數字從伺服器來_一格一格唸欄名() throws {
         let table = try PlusComparison(rules: decoded(ServerStatusTests.free).rules)
-        XCTAssertEqual(table.plusNote, "每月 800 點")
-        XCTAssertEqual(table.summary, "800 點，夠整理 10 小時，再改寫 30 篇。")
+        XCTAssertEqual(table.plusNote, "每月 600 點")
+        XCTAssertEqual(table.summary, "600 點，夠整理 8 小時，再改寫 20 篇。")
         let tidy = table.rows[1]
         XCTAssertEqual(
             tidy.spoken(tidy.free, column: PlusComparison.freeColumn),
-            "AI 整理，免費版，每週約 10 分鐘，2,500 字"
+            "AI 整理，免費版，每月約 40 分鐘，10,000 字"
         )
         XCTAssertEqual(
             tidy.spoken(tidy.plus, column: PlusComparison.plusColumn),
@@ -143,7 +143,7 @@ final class PlusStatusTextTests: XCTestCase {
     func test點數怎麼算_數字從伺服器來() throws {
         XCTAssertEqual(
             try PaywallDetails.pointsNote(decoded(ServerStatusTests.free).rules),
-            "照字數扣，按之前會先寫要扣幾點，沒做成的不扣。沒用完的留到下個月，最多存到 1,600 點。"
+            "照字數扣，按之前會先寫要扣幾點，沒做成的不扣。沒用完的不留到下一期。"
                 + "訂閱結束，點數就不能用了。改寫一次最多 6,000 字。"
         )
     }

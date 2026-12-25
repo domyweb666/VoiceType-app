@@ -35,12 +35,11 @@ struct PlusRules: Codable, Equatable {
     }
 
     let monthlyPoints: Int
-    let maxPoints: Int
     let trialPoints: Int
     let trialHours: Double
-    let freeWeeklyChars: Int
+    let freeMonthlyChars: Int
     let freeMinChars: Int
-    let freeWeeklyMinutes: Int
+    let freeMonthlyMinutes: Int
     let charsPerHour: Int
     let pointsPerHour: Int
     let pointsPerRewrite: Int
@@ -53,12 +52,11 @@ struct PlusRules: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case prices
         case monthlyPoints = "monthly_points"
-        case maxPoints = "max_points"
         case trialPoints = "trial_points"
         case trialHours = "trial_hours"
-        case freeWeeklyChars = "free_weekly_chars"
+        case freeMonthlyChars = "free_monthly_chars"
         case freeMinChars = "free_min_chars"
-        case freeWeeklyMinutes = "free_weekly_minutes"
+        case freeMonthlyMinutes = "free_monthly_minutes"
         case charsPerHour = "chars_per_hour"
         case pointsPerHour = "points_per_hour"
         case pointsPerRewrite = "points_per_rewrite"

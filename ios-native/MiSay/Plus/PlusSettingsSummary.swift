@@ -9,7 +9,7 @@ struct PlusSettingsSummary: Equatable {
     init(subscription: PlusSubscription?, status: ServerStatus?, dates: PlusDates = PlusDates()) {
         guard let subscription else {
             plan = "看方案"
-            allowanceTitle = "這週還能整理"
+            allowanceTitle = "這個月還能整理"
             allowance = status.map { "\(PlusNumber.text($0.free.leftChars)) 字" }
                 ?? PlusStatusText.offlineNote
             return

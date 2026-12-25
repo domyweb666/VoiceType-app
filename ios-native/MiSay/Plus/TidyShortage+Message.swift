@@ -9,12 +9,12 @@ extension TidyShortage {
         switch plan {
         case .free:
             let problem = left > 0
-                ? "這週只剩 \(PlusNumber.text(left)) 字可以整理。"
-                : "這週的免費整理用完了。"
+                ? "這個月只剩 \(PlusNumber.text(left)) 字可以整理。"
+                : "這個月的免費整理用完了。"
             guard let day, let rules else {
                 return problem
             }
-            return problem + Self.freeRefill(on: day, characters: rules.freeWeeklyChars)
+            return problem + Self.freeRefill(on: day, characters: rules.freeMonthlyChars)
         case .plus:
             let problem = left > 0 ? "點數不夠" : "點數用完了"
             guard let day, let rules else {
@@ -25,6 +25,6 @@ extension TidyShortage {
     }
 
     static func freeRefill(on day: String, characters: Int) -> String {
-        "下週一（\(day)）又有 \(PlusNumber.text(characters)) 字。"
+        "\(day)又有 \(PlusNumber.text(characters)) 字。"
     }
 }
