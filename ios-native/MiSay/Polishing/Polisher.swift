@@ -60,20 +60,44 @@ struct Polisher {
         !model.hasPrefix(noFallbackModelPrefix)
     }
 
-    private let client: ClaudeClient
-    private let retryBaseDelaySeconds: Double
-    private let catalog: ModelCatalog
+    let client: ClaudeClient
+    let retryBaseDelaySeconds: Double
+    let catalog: ModelCatalog
+    private let server: YuyinServer
+    private let route: () -> AIRoute
 
     init(
         client: ClaudeClient = ClaudeClient(),
         retryBaseDelaySeconds: Double = Polisher.retryBaseDelaySeconds,
-        catalog: ModelCatalog = ModelCatalog()
+        catalog: ModelCatalog = ModelCatalog(),
+        server: YuyinServer = .shared,
+        route: @escaping () -> AIRoute = { AIRoute.stored() }
     ) {
         self.client = client
         self.retryBaseDelaySeconds = retryBaseDelaySeconds
         self.catalog = catalog
+        self.server = server
+        self.route = route
     }
 
+    /// 現在走哪條路。流水開始前看一次，決定要不要先存編號再送。
+    var currentRoute: AIRoute {
+        route()
+    }
+
+    /// 剩多少點數、免費字數，只有伺服器那條有。
+    func serverStatus() async throws -> ServerStatus {
+        try await server.status()
+    }
+
+    /// 整理一塊，走芋音伺服器。編號、那一輪、當時的詞彙都在 `request` 裡，先存好再送。
+    /// 只給已經知道走 `AIRoute.server` 的地方叫；兩條路都要能走的用下面的 `polish`。
+    func tidy(_ request: TidyRequest) async throws -> TidyReply {
+        try await server.tidy(request)
+    }
+
+    /// 每次送之前現讀走哪條路（`AIRoute`）；`model` 只有自己的金鑰那條用得到，伺服器自己挑。
+    /// 伺服器那條在這裡用臨時編號：中斷了接不回來，要接得回來的用 `tidy`。
     /// 自訂詞彙（F2）接在 system 提示詞後面，口語稿永遠只在 user 那一則。
     func polish(
         rawText: String,
@@ -81,6 +105,10 @@ struct Polisher {
         style: PolishStyle,
         vocabulary: [String]
     ) async throws -> String {
+        if route() == .server {
+            let request = TidyRequest(text: rawText, style: style, vocabulary: vocabulary)
+            return try await tidy(request).text
+        }
         let system = Self.systemContent(prompt: style.prompt, vocabulary: vocabulary)
         return try await complete(
             system: system,
@@ -92,13 +120,24 @@ struct Polisher {
     /// W1 改寫成別的格式：從文字稿出發，整篇一次送（長度上限在 `RewriteKind`）。
     /// 詞彙照帶，人名品牌才不會在改寫時又寫錯。
     /// W2：使用者這次多打的一句要求接在最後（`RewriteKind.systemContent`）。
+    /// `points` 是畫面上寫的點數，下面幾個也是：伺服器算的不同就不做，自己的金鑰那條不看。
     func rewrite(
         text: String,
         kind: RewriteKind,
         model: String,
         vocabulary: [String],
-        instruction: String? = nil
+        instruction: String? = nil,
+        points: Int? = nil
     ) async throws -> String {
+        if route() == .server {
+            return try await server.rewrite(
+                text: text,
+                kind: kind,
+                vocabulary: vocabulary,
+                instruction: instruction,
+                points: points
+            )
+        }
         let base = Self.systemContent(prompt: kind.prompt, vocabulary: vocabulary)
         return try await complete(
             system: RewriteKind.appending(instruction, to: base),
@@ -115,8 +154,18 @@ struct Polisher {
         kind: PassageRewriteKind,
         model: String,
         vocabulary: [String],
-        instruction: String? = nil
+        instruction: String? = nil,
+        points: Int? = nil
     ) async throws -> String {
+        if route() == .server {
+            return try await server.rewritePassage(
+                passage,
+                kind: kind,
+                vocabulary: vocabulary,
+                instruction: instruction,
+                points: points
+            )
+        }
         let base = Self.systemContent(prompt: kind.prompt, vocabulary: vocabulary)
         return try await complete(
             system: RewriteKind.appending(instruction, to: base),
@@ -130,8 +179,17 @@ struct Polisher {
         text: String,
         kind: ReviewKind,
         model: String,
-        vocabulary: [String]
+        vocabulary: [String],
+        points: Int? = nil
     ) async throws -> ReviewResult {
+        if route() == .server {
+            return try await server.review(
+                text: text,
+                kind: kind,
+                vocabulary: vocabulary,
+                points: points
+            )
+        }
         let content = try await complete(
             system: Self.systemContent(prompt: kind.prompt, vocabulary: vocabulary),
             user: RewriteKind.userContent(text: text),
@@ -145,8 +203,12 @@ struct Polisher {
     func splitTopics(
         text: String,
         model: String,
-        vocabulary: [String]
+        vocabulary: [String],
+        points: Int? = nil
     ) async throws -> TopicSplit {
+        if route() == .server {
+            return try await server.splitTopics(text: text, vocabulary: vocabulary, points: points)
+        }
         let units = TopicUnits.cut(text)
         let content = try await complete(
             system: Self.systemContent(prompt: TopicSplit.prompt, vocabulary: vocabulary),
@@ -161,6 +223,9 @@ struct Polisher {
     /// 詞彙照帶，標題裡的人名品牌才寫得對。
     func title(text: String, vocabulary: [String]) async throws -> String {
         let opening = String(text.prefix(AutoTitle.maxSourceCharacters))
+        if route() == .server {
+            return try await server.title(text: opening, vocabulary: vocabulary)
+        }
         let content = try await complete(
             system: Self.systemContent(prompt: AutoTitle.prompt, vocabulary: vocabulary),
             user: RewriteKind.userContent(text: opening),
@@ -168,121 +233,5 @@ struct Polisher {
             responseFormat: AutoTitle.responseFormat
         )
         return try AutoTitle.parse(content)
-    }
-}
-
-// MARK: - 送出與收回
-
-extension Polisher {
-    /// 潤飾、改寫、看整篇、拆篇、取標題共用。模型退役了、或新版不收這種請求，就換同一系的另一版再送，
-    /// 換了真的成功才記下來（`ModelCatalog`）。
-    private func complete(
-        system: String,
-        user: String,
-        model: String,
-        responseFormat: ChatResponseFormat? = nil,
-        timeoutSeconds: TimeInterval = OpenAIClient.requestTimeoutSeconds
-    ) async throws -> String {
-        func send(to chosen: String) async throws -> String {
-            try await requestDraft(
-                system: system,
-                user: user,
-                model: chosen,
-                responseFormat: responseFormat,
-                timeoutSeconds: timeoutSeconds
-            )
-        }
-        let first = catalog.usable(Self.supportedModel(model))
-        do {
-            return try await send(to: first)
-        } catch let failure as OpenAIClient.Failure {
-            let others = await catalog.replacements(for: first, after: failure, client: client)
-            for other in others {
-                do {
-                    let draft = try await send(to: other)
-                    catalog.replace(first, with: other)
-                    return draft
-                } catch OpenAIClient.Failure.rejected {
-                    DiagnosticLog.shared.record("\(first) 被拒，換 \(other) 也被拒")
-                }
-            }
-            throw failure
-        }
-    }
-
-    /// 送一次 Messages API，可重試的錯誤重試，回來的當純文字。
-    private func requestDraft(
-        system: String,
-        user: String,
-        model: String,
-        responseFormat: ChatResponseFormat?,
-        timeoutSeconds: TimeInterval
-    ) async throws -> String {
-        let usesFallbacks = Self.usesFallbacks(model)
-        let request = MessagesRequest(
-            model: model,
-            maxTokens: Self.maxTokens,
-            system: system,
-            messages: [MessagesTurn(role: "user", content: user)],
-            outputConfig: MessagesRequest.OutputConfig(
-                effort: Self.effort,
-                format: responseFormat.map {
-                    MessagesRequest.OutputFormat(schema: $0.jsonSchema.schema.withoutLimits)
-                }
-            ),
-            fallbacks: usesFallbacks ? Self.fallbacks : nil
-        )
-        let body: Data
-        do {
-            body = try JSONEncoder().encode(request)
-        } catch {
-            throw Failure.malformedResponse
-        }
-        let data = try await OpenAIClient.retrying(
-            maxAttempts: Self.maxAttempts,
-            baseDelaySeconds: retryBaseDelaySeconds
-        ) {
-            try await client.send(
-                path: Self.endpointPath,
-                method: "POST",
-                body: body,
-                contentType: "application/json",
-                timeoutSeconds: timeoutSeconds,
-                beta: usesFallbacks ? ClaudeClient.fallbackBeta : nil
-            )
-        }
-        return try Self.draft(from: data)
-    }
-
-    /// 回應先驗形狀再拿字。stop_reason 是 end_turn（或沒帶）才收；max_tokens 是被截斷、
-    /// refusal 是被擋，半篇不能當文字稿（S2-2）。
-    static func draft(from data: Data) throws -> String {
-        guard let response = try? JSONDecoder().decode(MessagesResponse.self, from: data) else {
-            throw Failure.malformedResponse
-        }
-        switch response.stopReason {
-        case nil, "end_turn", "stop_sequence":
-            break
-        case "refusal":
-            throw Failure.refused
-        default:
-            throw Failure.incomplete
-        }
-        let draft = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !draft.isEmpty else {
-            throw Failure.emptyDraft
-        }
-        return draft
-    }
-
-    static func systemContent(prompt: String, vocabulary: [String]) -> String {
-        let words = vocabulary
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        var content = prompt
-        if !words.isEmpty {
-            content += "\n\n專有名詞（這些字要寫對）：" + words.joined(separator: "、")
-        }
-        return content
     }
 }

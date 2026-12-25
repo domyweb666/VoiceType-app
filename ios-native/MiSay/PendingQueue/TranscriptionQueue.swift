@@ -24,6 +24,9 @@ final class TranscriptionQueue {
         case onDeviceTranscriptionFailed(AppleTranscriber.Failure)
         case polishFailed(Transcript, OpenAIClient.Failure)
         case finished(Transcript)
+        /// 點數或免費字數不夠（只有芋音伺服器那條）。字都在：一個字都沒整理就留口語稿，
+        /// 做到一半的前段是文字稿、後段是口語稿，之後 `polishOnRequest` 接著做。
+        case outOfAllowance(Transcript, TidyShortage)
         /// 使用者沒同意把文字送給 Claude：口語稿存好了、沒有送，不算失敗。
         case awaitingConsent(Transcript)
         /// 口語稿存不進歷史：錄音檔還在待轉錄（沒動）。
@@ -237,6 +240,7 @@ final class TranscriptionQueue {
         let marks = RecordingMarks().load(forRecordingAt: url)
         transcript.marks = marks.isEmpty ? nil : marks
         transcript.timeline = try job.timeline(forRecordingAt: url)
+        try adoptLiveTidy(into: &transcript, job: job, recordingAt: url)
         return transcript
     }
 

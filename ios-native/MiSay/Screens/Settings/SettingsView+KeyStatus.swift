@@ -44,6 +44,8 @@ extension SettingsView {
                  .consentRequired:
                 // 驗證金鑰不用同意，走不到 `consentRequired`。
                 self = .openAIBusy
+            case let .server(refusal):
+                self = KeyStatus(message: refusal.message, isGood: false)
             }
         }
 

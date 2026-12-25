@@ -1,0 +1,90 @@
+import SwiftUI
+
+/// 一個方案，單選鈕。實際會扣的金額最大，換算和省幾成小一點（Apple 訂閱說明頁）。
+struct PlusPlanRow: View {
+    let offer: PlusOffer
+    /// 「每月約 NT$249，省 36%」；沒有就不出現。
+    let note: String?
+    let isSelected: Bool
+    let onSelect: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Button(action: onSelect) {
+            layout {
+                HStack(spacing: Token.Space.m) {
+                    mark
+                    name
+                }
+                Spacer(minLength: Token.Space.s)
+                price
+            }
+            .foregroundStyle(Token.Colors.textPrimary)
+            .padding(.horizontal, Token.Space.l)
+            .padding(.vertical, Token.Space.m)
+            .frame(maxWidth: .infinity, minHeight: Token.Shape.primaryTap, alignment: .leading)
+            .background(Token.Colors.rowBackground, in: shape)
+            .overlay { border }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spokenLabel)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Token.Space.s))
+            : AnyLayout(HStackLayout(spacing: .zero))
+    }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
+    }
+
+    private var border: some View {
+        shape.strokeBorder(
+            isSelected ? Token.Colors.textPrimary : Token.Colors.textSecondary,
+            lineWidth: isSelected ? PlusOutlineButtonStyle.thickLine : Token.Shape.hairline
+        )
+    }
+
+    private var mark: some View {
+        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            .font(Token.Fonts.icon)
+            .foregroundStyle(isSelected ? Token.Colors.textPrimary : Token.Colors.textSecondary)
+    }
+
+    private var name: some View {
+        VStack(alignment: .leading, spacing: .zero) {
+            Text(offer.plan.title)
+                .font(Token.Fonts.rowTitle)
+            if let note {
+                Text(note)
+                    .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Colors.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var price: some View {
+        HStack(alignment: .firstTextBaseline, spacing: .zero) {
+            Text(offer.displayPrice)
+                .font(Token.Fonts.reviewTitle)
+            Text(offer.period.priceSuffix)
+                .font(Token.Fonts.footnote)
+                .foregroundStyle(Token.Colors.textSecondary)
+        }
+        .lineLimit(1)
+        .layoutPriority(1)
+    }
+
+    /// 斜線會被唸成「斜線」，讀屏改唸「每月」「每年」。
+    private var spokenLabel: String {
+        [offer.plan.title, "\(offer.period.everyWord) \(offer.displayPrice)", note]
+            .compactMap(\.self)
+            .joined(separator: "，")
+    }
+}

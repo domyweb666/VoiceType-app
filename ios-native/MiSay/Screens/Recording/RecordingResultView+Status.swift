@@ -31,6 +31,8 @@ extension RecordingResultView {
         case .rejected, .malformedResponse, .invalidPath, .consentRequired:
             // 同意只管送文字給 Claude，轉錄走不到 `consentRequired`。
             .transcriptionFailed(reason: "OpenAI 沒有收下這段錄音，再試一次。", needsNewKey: false)
+        case let .server(refusal):
+            .transcriptionFailed(reason: refusal.message, needsNewKey: false)
         }
     }
 

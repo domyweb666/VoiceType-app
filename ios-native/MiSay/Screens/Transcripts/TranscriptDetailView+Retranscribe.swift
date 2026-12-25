@@ -51,17 +51,28 @@ extension TranscriptDetailView {
             return
         }
         repolishFailure = message
+        if case let .outOfAllowance(_, shortage) = outcome {
+            noteShortage(shortage)
+        }
     }
 
     /// 成功、被取消回 nil。沒有金鑰時不會先問同意，流水一樣擋下來；轉到一半、整理到一半收回同意的也是。
-    static func retranscribeFailure(_ outcome: TranscriptionQueue.Outcome?) -> String? {
+    /// 走芋音伺服器用不到 Claude 金鑰：會走到這裡是收回又同意了，叫他再試一次。
+    static func retranscribeFailure(
+        _ outcome: TranscriptionQueue.Outcome?,
+        route: AIRoute = AIRoute.stored()
+    ) -> String? {
         switch outcome {
         case nil, .finished:
             nil
-        case .awaitingConsent:
-            AIConsentRequest.isNeeded ? retranscribeNeedsConsentNote : retranscribeNeedsKeyNote
+        case .awaitingConsent where AIConsentRequest.isNeeded(on: route):
+            retranscribeNeedsConsentNote
+        case .awaitingConsent where route == .ownKey:
+            retranscribeNeedsKeyNote
         case .alreadyCombined:
             retranscribeCombinedNote
+        case let .outOfAllowance(_, shortage):
+            retranscribeFailedNote + shortageMessage(shortage)
         case let .polishFailed(_, failure):
             retranscribeFailedNote + rewriteFailureMessage(failure)
         case let .onDeviceTranscriptionFailed(failure):

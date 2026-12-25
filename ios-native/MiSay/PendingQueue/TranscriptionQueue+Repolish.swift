@@ -29,6 +29,9 @@ extension TranscriptionQueue {
             resetActivity(ifShowing: name)
             finishInFlight(name)
         }
+        guard polisher.currentRoute == .ownKey else {
+            return await repolishOnServer(current, source: source, style: style)
+        }
         let model = settings.polishModel
         switch await polishInChunks(source, model: model, style: style, label: "再整理") {
         case let .success(draft):
@@ -42,6 +45,7 @@ extension TranscriptionQueue {
     }
 
     /// 再整理做好的塊不另外存：這篇本來就有文字稿，半篇新半篇舊沒辦法給人看。失敗了下次整篇重送。
+    /// 走芋音伺服器的會存（`repolishOnServer`），重送會再扣一次。
     /// 有文字稿的篇從錄音重新轉錄也走這裡（`+Retranscribe`）：`kept` 是上次做好的開頭幾塊，不再送；
     /// 每做好一塊叫一次 `onDraft`，記進進度檔。`label` 只寫進診斷紀錄。
     func polishInChunks(

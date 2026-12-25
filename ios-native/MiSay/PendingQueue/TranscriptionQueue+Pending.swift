@@ -74,8 +74,8 @@ extension TranscriptionQueue {
             case let .awaitingConsent(kept):
                 // 自動續轉沒有畫面可以問：補錄的那段先用口語稿接回原篇。
                 _ = mergeIntoAppendTarget(kept)
-            case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, .alreadyCombined,
-                 nil:
+            case .finished, .polishFailed, .outOfAllowance, .draftNotSaved, .progressUnreadable,
+                 .alreadyCombined, nil:
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)
@@ -165,8 +165,9 @@ extension TranscriptionQueue {
     }
 
     /// 還沒有文字稿、口語稿不是空的、而且是做到一半的（有做好的塊）或是最近一天的。
+    /// 額度不夠、被伺服器拒絕而停下的不自動再送，等使用者按。
     static func needsPolishResume(_ transcript: Transcript, since cutoff: Date) -> Bool {
-        guard transcript.draftText == nil,
+        guard transcript.draftText == nil, transcript.tidyRound?.stoppedAt == nil,
               !transcript.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else {
             return false

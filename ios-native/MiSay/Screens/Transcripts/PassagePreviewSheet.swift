@@ -6,12 +6,14 @@ import SwiftUI
 struct PassagePreviewSheet: View {
     let request: Request
     /// 「自己講怎麼改」那格要求；其他種一打開就送了，用不到。
-    let onSend: (String?) -> Void
+    /// 後面那個是鈕上面寫的點數。
+    let onSend: (String?, Int?) -> Void
     let onApply: () -> Void
     let onDiscard: () -> Void
 
     @State private var instruction = ""
     @State private var consentRequest: AIConsentRequest?
+    @State private var plusRequest: PlusDeskRequest?
     @FocusState private var isInstructionFocused: Bool
 
     var body: some View {
@@ -38,10 +40,19 @@ struct PassagePreviewSheet: View {
         .presentationDetents([.medium, .large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
         .aiConsentPrompt($consentRequest)
+        .plusDesk($plusRequest)
         .onAppear { isInstructionFocused = asksInstruction }
     }
 
     private static let instructionPrompt = "例如：開頭先講結論、舉的例子留著"
+
+    private var quote: PlusQuote {
+        .current
+    }
+
+    private var points: Int? {
+        quote.points(for: .passage, text: request.original)
+    }
 
     private var asksInstruction: Bool {
         request.kind == .custom && !request.isTooLong
@@ -80,10 +91,15 @@ struct PassagePreviewSheet: View {
                     .foregroundStyle(
                         isInstructionTooLong ? Token.Colors.danger : Token.Colors.textSecondary
                     )
+                if let note = quote.passageNote(points) {
+                    Text(note)
+                        .font(Token.Fonts.footnote)
+                        .foregroundStyle(Token.Colors.textSecondary)
+                }
                 if request.result != nil {
                     Button("照新的要求再改一次", action: send)
                         .buttonStyle(TextButtonStyle())
-                        .disabled(RewriteKind.cleanedInstruction(instruction) == nil)
+                        .disabled(!canSend)
                 }
             }
         }
@@ -97,6 +113,11 @@ struct PassagePreviewSheet: View {
             Text(failure)
                 .font(Token.Fonts.secondary)
                 .foregroundStyle(Token.Colors.danger)
+            // 送出去才知道要訂閱的，這裡就能去看。
+            if quote.needsPlan {
+                Button(PlusQuote.plansTitle) { plusRequest = .plans }
+                    .buttonStyle(TextButtonStyle())
+            }
         } else if request.isRunning {
             ProgressView("改寫中")
                 .frame(maxWidth: .infinity)
@@ -114,10 +135,14 @@ struct PassagePreviewSheet: View {
         } else if asksInstruction, !request.isRunning {
             Button("照這樣改", action: send)
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(RewriteKind.cleanedInstruction(instruction) == nil)
+                .disabled(!canSend)
                 .padding(.horizontal, Token.Space.xl)
                 .padding(.bottom, Token.Space.s)
         }
+    }
+
+    private var canSend: Bool {
+        RewriteKind.cleanedInstruction(instruction) != nil && quote.canAfford(points)
     }
 
     /// 空的、太長的不送（`cleanedInstruction` 回 nil）。
@@ -126,7 +151,12 @@ struct PassagePreviewSheet: View {
             return
         }
         isInstructionFocused = false
-        AIConsentRequest.ask(in: $consentRequest) { onSend(cleaned) }
+        guard !quote.needsPlan else {
+            plusRequest = .plans
+            return
+        }
+        let cost = points
+        AIConsentRequest.ask(in: $consentRequest) { onSend(cleaned, cost) }
     }
 
     private func passage(_ title: String, text: String, color: Color) -> some View {

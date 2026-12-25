@@ -68,6 +68,10 @@ struct Transcript: Codable, Identifiable, Hashable {
     var recordingsUncountedAt: Date?
     /// 上次改字改到哪（2026-12-20，打開時捲回那裡）。整篇換成新整理的就清掉；沒改過是 nil。
     var lastEditPoint: InsertionPoint?
+    /// 走芋音伺服器整理到一半的那一輪（2026-12-25，讀寫走 `Transcript+Tidy` 的 `tidyRound`）。
+    var savedTidyRound: SavedTidyRound?
+    /// 「再整理一次」做到一半的塊：全部做完之前文字稿不動，先放這裡。
+    var savedRepolishRound: SavedTidyRound?
     var updatedAt: Date
 
     init(
@@ -114,6 +118,7 @@ struct Transcript: Codable, Identifiable, Hashable {
         polishModel = model
         polishStyle = style.rawValue
         polishedChunks = nil
+        clearTidyRounds()
         lastEditPoint = nil
         polishedAt = Date()
         updatedAt = Date()
@@ -134,6 +139,7 @@ struct Transcript: Codable, Identifiable, Hashable {
         originalDraft = nil
         learnedDraft = nil
         polishedChunks = nil
+        clearTidyRounds()
         lastEditPoint = nil
         polishModel = nil
         polishStyle = nil
@@ -155,6 +161,7 @@ struct Transcript: Codable, Identifiable, Hashable {
             draftText = Self.joined(ownDraft, otherDraft)
             originalDraft = Self.joined(ownOriginal, otherOriginal)
             learnedDraft = Self.joined(ownLearned, other.learnedDraft ?? otherOriginal)
+            adoptUntidied(of: other)
         } else {
             keepEditedDraft(of: other)
         }
@@ -223,6 +230,8 @@ struct Transcript: Codable, Identifiable, Hashable {
         }
         // 新的一篇從現在算起：原本那幾篇還沒學的修改留給它們自己學，這篇不再學一次。
         merged.learnedDraft = merged.draftText
+        // 還沒整理的那幾塊也留在原本那幾篇接著做，兩邊都做會扣兩次。
+        merged.clearTidyRounds()
         let tags = Self.tagsInUse(ordered)
         merged.tags = tags.isEmpty ? nil : tags
         merged.updatedAt = date

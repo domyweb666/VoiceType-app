@@ -14,6 +14,8 @@ struct SettingsView: View {
     enum Route: Hashable {
         case apiKey
         case achievements
+        /// 訂閱狀態頁。
+        case plus
     }
 
     /// 成就卡最下面的「所有成就」：推成就頁（路徑在 `RootView`）。
@@ -25,6 +27,7 @@ struct SettingsView: View {
     @State private var achievements = AchievementBoard(items: [], seen: [])
     /// 點了成就卡那排的一張：整頁蓋上來看大貼紙
     @State private var openedAchievement: AchievementProgress?
+    @State private var plusRequest: PlusDeskRequest?
 
     var body: some View {
         Form {
@@ -45,12 +48,17 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear)
             }
-            Section {
-                NavigationLink(value: Route.apiKey) {
-                    keyRow
+            // 走芋音伺服器用不到金鑰，那列收起來；存好的金鑰不刪，換回來還在。
+            if PlusStore.shared.route == .server {
+                SettingsPlusSection { plusRequest = .plans }
+            } else {
+                Section {
+                    NavigationLink(value: Route.apiKey) {
+                        keyRow
+                    }
                 }
+                .listRowBackground(Token.Colors.rowBackground)
             }
-            .listRowBackground(Token.Colors.rowBackground)
             polishSection
             Section {
                 NavigationLink("進階") {
@@ -64,6 +72,7 @@ struct SettingsView: View {
             EraseAllDataSection()
             SettingsSupportSection()
             SettingsAboutSection()
+            AIRouteTestSection()
             UpdateNoticeTestSection(model: .misay, style: .misay)
         }
         .veggieStyle(.misay)
@@ -75,6 +84,7 @@ struct SettingsView: View {
         .navigationTitle("設定")
         // 2026-12-10 米：「標題文字拿掉」：不出大標，只留導覽列上一行小字。
         .navigationBarTitleDisplayMode(.inline)
+        .plusDesk($plusRequest)
         // 換到這頁、從子頁返回都會跑：剛存好金鑰、剛錄完一篇，回來就看得到。
         .onAppear { reload() }
         // 看完那張回來：「新」要拿掉。
@@ -150,5 +160,6 @@ struct SettingsView: View {
         let transcripts = (try? TranscriptStore().loadAll().transcripts) ?? []
         stats = transcripts.isEmpty ? nil : DictationStats(transcripts: transcripts)
         achievements = AchievementsView.loadBoard()
+        Task { await PlusStore.shared.refreshStatus() }
     }
 }

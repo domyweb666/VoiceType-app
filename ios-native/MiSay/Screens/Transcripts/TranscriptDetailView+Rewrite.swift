@@ -10,6 +10,7 @@ extension TranscriptDetailView {
 
     var rewritesSheet: some View {
         RewritesSheet(
+            text: currentText,
             derived: derived.rewritten,
             rewrites: transcript.rewrites ?? [],
             rewritingKind: rewritingKind,
@@ -56,7 +57,8 @@ extension TranscriptDetailView {
     }
 
     /// 從現在畫面上的字出發（有文字稿就是改過的文字稿）。太長不送：一次改寫整篇會被截斷，半篇不存。
-    func startRewrite(_ kind: RewriteKind, instruction: String?) {
+    /// `points` 是按的時候畫面上寫的點數，伺服器算的不同就不做。
+    func startRewrite(_ kind: RewriteKind, instruction: String?, points: Int?) {
         guard rewritingKind == nil, !isPolishing else {
             return
         }
@@ -73,13 +75,23 @@ extension TranscriptDetailView {
         rewriteFailure = nil
         rewritingKind = kind
         rewriteTask = Task { @MainActor in
-            await runRewrite(source: source, kind: kind, instruction: instruction)
+            await runRewrite(
+                source: source,
+                kind: kind,
+                instruction: instruction,
+                points: points
+            )
         }
     }
 
     /// 被停掉的那次不碰狀態：停掉後馬上按另一種，新的那次已經在用這兩個欄位了。
     /// 使用者自己按停止，也不跳訊息（詞彙表語氣規則）。
-    private func runRewrite(source: String, kind: RewriteKind, instruction: String?) async {
+    private func runRewrite(
+        source: String,
+        kind: RewriteKind,
+        instruction: String?,
+        points: Int?
+    ) async {
         let model = Polisher.writingModel
         do {
             let text = try await Polisher().rewrite(
@@ -87,7 +99,8 @@ extension TranscriptDetailView {
                 kind: kind,
                 model: model,
                 vocabulary: AppSettings.shared.vocabulary,
-                instruction: instruction
+                instruction: instruction,
+                points: points
             )
             guard !Task.isCancelled else {
                 return
@@ -107,7 +120,8 @@ extension TranscriptDetailView {
                 return
             }
             finishRewrite()
-            let message = Self.rewriteFailureMessage(error)
+            PlusCorrections.shared.learn(from: error, feature: .rewrite, text: source)
+            let message = Self.serverRewriteFailure(error) ?? Self.rewriteFailureMessage(error)
             rewriteFailure = message
             if !showsRewrites {
                 showNote(message)
@@ -196,6 +210,8 @@ extension TranscriptDetailView {
     /// 跟上面拆開：兩層 switch 寫在一起，SwiftLint 的複雜度會超過 10。
     private static func rewriteFailureMessage(for failure: OpenAIClient.Failure) -> String {
         switch failure {
+        case _ where failure.isAboutOwnKey && AIRoute.stored() == .server:
+            "Claude 沒有收下，再按一次試試。"
         case .missingAPIKey:
             "還沒設定 Claude 金鑰，到設定貼上。"
         case .consentRequired:
@@ -210,6 +226,8 @@ extension TranscriptDetailView {
             "Claude 現在忙，等一下再按一次。"
         case .rejected, .malformedResponse, .invalidPath:
             "Claude 沒有收下，再按一次試試。"
+        case let .server(refusal):
+            refusal.message
         }
     }
 

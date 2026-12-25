@@ -40,3 +40,22 @@ struct TranscriptReadyNotice {
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 }
+
+extension TranscriptionQueue {
+    /// 還在等著接回去的那段，通知點下去要打開的是原本那篇：獨立那一篇等一下就併掉了。
+    /// `isPolished` 是 false：沒同意送 AI，只轉成了口語稿。
+    func postReadyNotice(for finished: Transcript, isPolished: Bool) {
+        // 整理到一半被丟進垃圾桶：點通知也打不開，不發。
+        guard finished.trashedAt == nil else {
+            return
+        }
+        let waiting = waitingAppends.first { $0.addedID == finished.id }?.target
+        guard let pendingTarget = waiting ?? appendTargetsByTranscript[finished.id] else {
+            TranscriptReadyNotice().post(for: finished, isPolished: isPolished)
+            return
+        }
+        let stored = (try? store.loadAll())?.transcripts ?? []
+        let target = stored.first { $0.id == pendingTarget.transcriptID }
+        TranscriptReadyNotice().post(for: target ?? finished, isPolished: isPolished)
+    }
+}

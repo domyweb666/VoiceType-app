@@ -69,7 +69,7 @@ final class AppSettings {
 
     // MARK: - 2026-12-20 同意把文字送給 Claude
 
-    /// 真正的擋在 `ClaudeClient.send`，它讀的是這裡存起來的那份。
+    /// 真正的擋在 `ClaudeClient.send` 與 `ServerTransport`，它們讀的是這裡存起來的那份。
     private(set) var aiConsent: AIConsent {
         didSet { defaults.set(aiConsent.rawValue, forKey: AIConsent.defaultsKey) }
     }
@@ -94,6 +94,7 @@ final class AppSettings {
         guard aiConsent != .granted else {
             return
         }
+        AIConsentRoute.remember(AIRoute.stored(in: defaults), in: defaults)
         aiConsentGrantedAt = Date()
         aiConsent = .granted
         aiConsentDeclinedAt = nil
@@ -116,7 +117,10 @@ final class AppSettings {
         aiConsent = consent
         aiConsentGrantedAt = nil
         aiConsentCoveredIDs = []
-        Task { await ClaudeClient().cancelTextRequests() }
+        Task {
+            await ClaudeClient().cancelTextRequests()
+            await YuyinServer.shared.cancelTextRequests()
+        }
     }
 
     /// 錄過音了。名字是以前那句費用說明留下來的，句子 2026-12-20 拿掉了；更新提示還在看它。

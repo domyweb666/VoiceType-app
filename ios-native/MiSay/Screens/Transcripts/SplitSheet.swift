@@ -64,22 +64,38 @@ struct SplitSheet: View {
     let pieces: [Transcript]
     /// 打開別篇會離開詳情頁，正在分、正在改寫的就停了，所以先不給開。
     let canOpen: Bool
-    let onStart: () -> Void
+    /// 按的時候那一列寫的點數。
+    let onStart: (Int?) -> Void
     let onCancel: () -> Void
     let onSave: () -> Void
     let onOpen: (Transcript) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var consentRequest: AIConsentRequest?
+    @State private var plusRequest: PlusDeskRequest?
 
-    static let costNote = "AI 只分哪幾段是哪件事，存的字從你的文字稿照搬，這篇不會動。"
-        + "每按一次，會用到一點 Claude 的費用。離開這篇，分好的結果不會留。"
+    private static let copyNote = "AI 只分哪幾段是哪件事，存的字從你的文字稿照搬，這篇不會動。"
+    private static let leavingNote = "離開這篇，分好的結果不會留。"
+    /// 只有用自己金鑰的人要付 Claude 的錢。
+    static let costNote = copyNote + "每按一次，會用到一點 Claude 的費用。" + leavingNote
+
+    private var quote: PlusQuote {
+        .current
+    }
 
     var body: some View {
+        let points = quote.points(for: .split, text: text)
         NavigationStack {
             List {
+                if let notice = quote.notice(costs: [points]) {
+                    Section {
+                        PlusQuoteNotice(notice: notice) { plusRequest = .plans }
+                    }
+                    .listRowBackground(Token.Colors.rowBackground)
+                }
+
                 Section {
-                    startRow
+                    startRow(points)
                 } footer: {
                     footer
                 }
@@ -103,6 +119,8 @@ struct SplitSheet: View {
         .presentationDetents([.large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
         .aiConsentPrompt($consentRequest)
+        .plusDesk($plusRequest)
+        .task { await PlusStore.shared.refreshStatus() }
     }
 
     @ToolbarContentBuilder
@@ -119,14 +137,21 @@ struct SplitSheet: View {
         }
     }
 
-    private var startRow: some View {
-        Button {
-            AIConsentRequest.ask(in: $consentRequest, then: onStart)
+    private func startRow(_ points: Int?) -> some View {
+        let title = session.result == nil ? "分出這趟講的事" : "重新分一次"
+        let isEnabled = quote.canAfford(points)
+        return Button {
+            guard !quote.needsPlan else {
+                plusRequest = .plans
+                return
+            }
+            AIConsentRequest.ask(in: $consentRequest) { onStart(points) }
         } label: {
             HStack(spacing: Token.Space.m) {
                 VStack(alignment: .leading, spacing: Token.Space.xs) {
-                    Text(session.result == nil ? "分出這趟講的事" : "重新分一次")
+                    Text(title)
                         .foregroundStyle(Token.Colors.textPrimary)
+                        .accessibilityLabel(quote.spoken(title, points: points))
                     Text(session.isRunning ? "看稿中，長的稿子要等一下" : "分好之後，勾要存的，一件事存一篇")
                         .font(Token.Fonts.secondary)
                         .foregroundStyle(Token.Colors.textSecondary)
@@ -135,10 +160,13 @@ struct SplitSheet: View {
                 Spacer()
                 if session.isRunning {
                     ProgressView()
+                } else if let badge = quote.badge(points) {
+                    PlusQuoteBadge(text: badge)
                 }
             }
+            .opacity(isEnabled ? 1 : Token.Motion.disabledOpacity)
         }
-        .disabled(session.isRunning)
+        .disabled(session.isRunning || !isEnabled)
     }
 
     /// 失敗講原因（紅字只給失敗）；平常講清楚不動稿、每次都會花一點錢。
@@ -148,7 +176,7 @@ struct SplitSheet: View {
                 Text(failure)
                     .foregroundStyle(Token.Colors.danger)
             }
-            Text(Self.costNote)
+            Text(quote.isServer ? Self.copyNote + Self.leavingNote : Self.costNote)
                 .foregroundStyle(Token.Colors.textSecondary)
         }
         .font(Token.Fonts.footnote)

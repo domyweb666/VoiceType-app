@@ -11,10 +11,18 @@ struct AIConsentRequest: Identifiable {
     var onShow: () -> Void = {}
     let onAgree: () -> Void
 
-    /// 沒金鑰先不問：那時送不出去，畫面會先講金鑰，不連跳兩張。
     static var isNeeded: Bool {
+        isNeeded(on: AIRoute.stored())
+    }
+
+    /// 走自己的金鑰、沒金鑰先不問：那時送不出去，畫面會先講金鑰，不連跳兩張。
+    /// 走芋音伺服器用不到金鑰，沒同意就問。
+    static func isNeeded(on route: AIRoute) -> Bool {
         guard AppSettings.shared.aiConsent != .granted else {
             return false
+        }
+        guard route == .ownKey else {
+            return true
         }
         let key = (try? APIKeyStore(.claude).read()) ?? ""
         return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

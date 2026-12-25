@@ -174,6 +174,9 @@ extension TranscriptDetailView {
         case let .polishFailed(updated, _), let .draftNotSaved(updated):
             showLatest(of: updated)
             polishFailed = true
+        case let .outOfAllowance(updated, _):
+            showLatest(of: updated)
+            polishFailed = updated.draftText == nil
         case let .awaitingConsent(kept):
             showLatest(of: kept)
             offerConsentIfWaiting()

@@ -50,28 +50,35 @@ extension ReviewSheet {
         Text("要 AI 看哪一樣？")
             .font(Token.Fonts.secondary.weight(.semibold))
             .foregroundStyle(Token.Colors.textPrimary)
+        let cost = points
+        if let notice = quote.notice(costs: [cost]) {
+            PlusQuoteNotice(notice: notice) { plusRequest = .plans }
+        }
         VStack(spacing: .zero) {
             ForEach(ReviewKind.allCases) { kind in
                 if kind != ReviewKind.allCases.first {
                     separator
                 }
-                chooserRow(kind)
+                chooserRow(kind, points: cost)
             }
         }
         if let failure = visibleFailure {
             statusLine(.failed, failure)
         }
-        note(Self.costNote)
+        note(sendNote)
     }
 
     /// 看過的那種點了只是打開結果，不會再送一次（再送要按結果上面的「再看一次」）。
-    private func chooserRow(_ kind: ReviewKind) -> some View {
+    private func chooserRow(_ kind: ReviewKind, points: Int?) -> some View {
         let hasResult = result(for: kind) != nil
+        let isEnabled = hasResult || quote.canAfford(points)
+        // 看過的點了不扣點，不標。
+        let badge = hasResult ? nil : quote.badge(points)
         return Button {
             if hasResult {
                 show(kind)
             } else {
-                send(kind)
+                send(kind, points: points)
             }
         } label: {
             HStack(spacing: Token.Space.m) {
@@ -88,12 +95,18 @@ extension ReviewSheet {
                     Text(kind.title)
                         .font(Token.Fonts.rowTitle)
                         .foregroundStyle(Token.Colors.textPrimary)
+                        .accessibilityLabel(
+                            hasResult ? kind.title : quote.spoken(kind.title, points: points)
+                        )
                     Text(hasResult ? "看過了，點了看意見" : kind.summary)
                         .font(Token.Fonts.footnote)
                         .foregroundStyle(Token.Colors.textSecondary)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: Token.Space.s)
+                if let badge {
+                    PlusQuoteBadge(text: badge)
+                }
                 Image(systemName: "chevron.right")
                     .font(Token.Fonts.footnote.weight(.semibold))
                     .foregroundStyle(Token.Colors.textTertiary)
@@ -102,8 +115,10 @@ extension ReviewSheet {
             .padding(.vertical, Token.Space.s)
             .frame(minHeight: Token.Shape.minTap)
             .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : Token.Motion.disabledOpacity)
         }
         .buttonStyle(.plain)
+        .disabled(!isEnabled)
     }
 
     // MARK: 選了一種（設計稿 R-C2～R-C6）
@@ -197,19 +212,32 @@ extension ReviewSheet {
     /// 還沒問過這種、或上次沒看成。失敗時同一顆鈕改叫「再試一次」（設計稿 R-C6）。
     @ViewBuilder
     private func askContent(_ kind: ReviewKind) -> some View {
-        Text(kind.summary)
-            .font(Token.Fonts.secondary)
-            .foregroundStyle(Token.Colors.textSecondary)
+        let cost = points
+        if let notice = quote.notice(costs: [cost]) {
+            PlusQuoteNotice(notice: notice) { plusRequest = .plans }
+        }
+        HStack(spacing: Token.Space.m) {
+            Text(kind.summary)
+                .font(Token.Fonts.secondary)
+                .foregroundStyle(Token.Colors.textSecondary)
+            if let badge = quote.badge(cost) {
+                Spacer(minLength: Token.Space.s)
+                PlusQuoteBadge(text: badge)
+            }
+        }
         Button {
-            send(kind)
+            send(kind, points: cost)
         } label: {
             if visibleFailure == nil {
                 Text("請 AI 看")
+                    .accessibilityLabel(quote.spoken("請 AI 看", points: cost))
             } else {
                 Label("再試一次", systemImage: "arrow.clockwise")
+                    .accessibilityLabel(quote.spoken("再試一次", points: cost))
             }
         }
         .buttonStyle(PrimaryButtonStyle())
-        note(Self.costNote)
+        .disabled(!quote.canAfford(cost))
+        note(sendNote)
     }
 }

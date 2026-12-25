@@ -28,6 +28,8 @@ struct OpenAIClient {
         case timedOut
         /// 連線層的錯（沒網路、找不到主機、憑證不對、被取消…）；哪些能再試看 `isRetryable`。
         case transport(URLError.Code)
+        /// 芋音伺服器說不行（只有 `YuyinServer` 會拋）。該重送的它自己重送過了，外面不再試。
+        case server(ServerRefusal)
 
         /// 上層（D2 轉錄、D4 潤飾）只對 true 的錯誤重試，而且次數由它們管。
         var isRetryable: Bool {
@@ -39,7 +41,7 @@ struct OpenAIClient {
             case .missingAPIKey, .consentRequired, .invalidPath, .invalidAPIKey,
                  .quotaExhausted:
                 false
-            case .rejected, .malformedResponse:
+            case .rejected, .malformedResponse, .server:
                 false
             }
         }

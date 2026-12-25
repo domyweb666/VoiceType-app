@@ -220,7 +220,7 @@ final class FakeOpenAIServer: URLProtocol {
     }
 
     /// URLSession 送出去的正文在 URLProtocol 這邊只看得到串流，整個讀出來給測試比對。
-    private static func body(of request: URLRequest) -> Data? {
+    static func body(of request: URLRequest) -> Data? {
         if let body = request.httpBody {
             return body
         }

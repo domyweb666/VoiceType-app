@@ -10,12 +10,20 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
 
     /// 分頁列打開之後清成 nil。
     var openTranscriptID: UUID?
+    /// 點了「試用快到期」那則：設定打開訂閱狀態頁之後改回 false。
+    var opensPlus = false
 
     nonisolated func userNotificationCenter(
         _: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
         let userInfo = response.notification.request.content.userInfo
+        if userInfo[TrialReminder.opensPlusKey] as? Bool == true {
+            await MainActor.run {
+                NotificationRouter.shared.opensPlus = true
+            }
+            return
+        }
         guard let raw = userInfo[TranscriptReadyNotice.transcriptIDKey] as? String,
               let id = UUID(uuidString: raw)
         else {

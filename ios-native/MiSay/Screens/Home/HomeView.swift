@@ -35,6 +35,7 @@ struct HomeView: View {
     @Environment(Recorder.self) private var recorder
     @State private var pendingCount = 0
     @State private var hasAPIKey = true
+    @State private var plusRequest: PlusDeskRequest?
     /// 這次打開 App 跑過第一輪沒。點通知冷啟動會先到文字稿，那次切過來也要跑滿。
     @State private var hasStartedPendingRun = false
     /// 底部被分頁列佔掉多高：現在的、待機時的。
@@ -79,6 +80,7 @@ struct HomeView: View {
         }
         // 大標「錄音」和待轉錄膠囊同一行，系統的導覽列只會多空一塊；推進待轉錄清單時那頁有自己的導覽列。
         .toolbar(.hidden, for: .navigationBar)
+        .plusDesk($plusRequest)
         // K1：捷徑、Siri、控制中心丟來的開錄請求（接著錄走文字稿頁自己的面板）。冷啟動時請求在畫面出來前就到了，onAppear 補。
         .onAppear { takeRecordingRequest() }
         .onChange(of: RecordingLauncher.shared.request) { _, _ in takeRecordingRequest() }
@@ -175,7 +177,9 @@ private extension HomeView {
     var idleContent: some View {
         RecordingTrayLayout {
             titleRow
-            if !hasAPIKey {
+            if PlusStore.shared.route == .server {
+                PlusHomeStrip { plusRequest = .status }
+            } else if !hasAPIKey {
                 noKeyCard
             }
             VStack(alignment: .leading, spacing: Token.Space.s) {

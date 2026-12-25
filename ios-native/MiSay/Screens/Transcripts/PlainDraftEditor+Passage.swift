@@ -4,22 +4,38 @@ import SwiftUI
 /// 送出與切段落在 `PassagePreviewSheet.Request`，兩種編輯框共用。
 extension PlainDraftEditor {
     var passageMenu: some View {
-        Menu {
-            ForEach(PassageRewriteKind.allCases) { kind in
-                Button {
-                    startPassage(kind)
-                } label: {
-                    Label(kind.menuTitle, systemImage: kind.systemImage)
-                }
-            }
-        } label: {
-            AIPassageLabel()
+        PassageRewriteMenu(passage: selectedPassage) { kind, points in
+            startPassage(kind, points: points)
+        } onPlans: {
+            askForPlus()
         }
         .disabled(selectionOffsets.isEmpty)
     }
 
+    /// 送出去會是哪幾個字，點數照它算。
+    private var selectedPassage: String? {
+        let offsets = selectionOffsets
+        return PassageContext(in: text, offset: offsets.lowerBound, length: offsets.count)?.text
+    }
+
+    /// 免費版開付費頁。先記下選了哪一段，關掉再選回來。
+    private func askForPlus() {
+        handle.commitComposing()
+        selectionBeforePlus = selectionOffsets
+        plusRequest = .plans
+    }
+
+    func restoreSelectionAfterPlus() {
+        guard let offsets = selectionBeforePlus else {
+            return
+        }
+        selectionBeforePlus = nil
+        isEditing = true
+        select(offsets)
+    }
+
     /// 「自己講怎麼改」先問要求，打好按了才送；其他的直接送。
-    private func startPassage(_ kind: PassageRewriteKind) {
+    private func startPassage(_ kind: PassageRewriteKind, points: Int?) {
         handle.commitComposing()
         let offsets = selectionOffsets
         let built = PassagePreviewSheet.Request(
@@ -35,24 +51,28 @@ extension PlainDraftEditor {
         }
         AIConsentRequest.ask(in: $consentRequest) {
             request = built
-            sendPassage(nil)
+            sendPassage(nil, points: points)
         }
     }
 
-    func sendPassage(_ instruction: String?) {
+    func sendPassage(_ instruction: String?, points: Int?) {
         guard let current = request, !current.isTooLong, !current.isRunning else {
             return
         }
         request?.begin()
         task = Task { @MainActor in
-            await runPassage(current, instruction: instruction)
+            await runPassage(current, instruction: instruction, points: points)
         }
     }
 
     /// 回來時這頁已經關了或換了另一次請求，就不寫。
-    private func runPassage(_ sent: PassagePreviewSheet.Request, instruction: String?) async {
+    private func runPassage(
+        _ sent: PassagePreviewSheet.Request,
+        instruction: String?,
+        points: Int?
+    ) async {
         do {
-            let result = try await sent.rewritten(instruction: instruction)
+            let result = try await sent.rewritten(instruction: instruction, points: points)
             guard !Task.isCancelled, request?.id == sent.id else {
                 return
             }

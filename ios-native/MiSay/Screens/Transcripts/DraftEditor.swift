@@ -26,6 +26,9 @@ struct DraftEditor: View {
     @State var request: PassagePreviewSheet.Request?
     @State var task: Task<Void, Never>?
     @State var consentRequest: AIConsentRequest?
+    /// 免費版按「潤飾這段」：開付費頁，關掉後把那段選回來。
+    @State var plusRequest: PlusDeskRequest?
+    @State var selectionBeforePlus: Range<Int>?
     @State private var linkRequest: LinkSheet.Request?
 
     var body: some View {
@@ -57,6 +60,8 @@ struct DraftEditor: View {
                 }
             }
             .aiConsentPrompt($consentRequest)
+            .plusDesk($plusRequest, onClosed: restoreSelectionAfterPlus)
+            .task { await PlusStore.shared.loadStatusIfNeeded() }
             .sheet(item: $linkRequest) { request in
                 LinkSheet { url in addLink(url, for: request) }
             }
@@ -75,7 +80,7 @@ struct DraftEditor: View {
     }
 
     /// 游標或選取在第幾個字；還沒點進來沒有游標，就當在最後面。
-    private var selectionOffsets: Range<Int> {
+    var selectionOffsets: Range<Int> {
         guard let selection, case let .selection(range) = selection.indices,
               range.upperBound <= text.endIndex
         else {

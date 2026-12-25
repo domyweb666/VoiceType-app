@@ -27,6 +27,11 @@ extension RecordingTranscriptionJob {
         /// 重新轉錄時，這些字是用哪個引擎、哪些詞彙轉的（`transcriptionKey`）。
         /// 舊版留下的、待轉錄的進度檔沒有這欄，是 nil。
         var transcribedWith: String?
+        /// 走芋音伺服器時：這一輪的批號、送出去還沒收到結果的那塊。停止後接著用同一份（2026-12-25）。
+        var tidyBatchID: UUID?
+        var tidySending: TidyRequest?
+        /// 錄音中被伺服器拒絕的時間：停到這次錄音結束。
+        var tidyStoppedAt: Date?
 
         init() {}
 
@@ -60,6 +65,10 @@ extension RecordingTranscriptionJob {
                 forKey: .liveSkippedSegments
             ) ?? []
             transcribedWith = try container.decodeIfPresent(String.self, forKey: .transcribedWith)
+            // 這三欄解不開就當沒有：整份作廢的話，轉好的字要全部重送。
+            tidyBatchID = try? container.decodeIfPresent(UUID.self, forKey: .tidyBatchID)
+            tidySending = try? container.decodeIfPresent(TidyRequest.self, forKey: .tidySending)
+            tidyStoppedAt = try? container.decodeIfPresent(Date.self, forKey: .tidyStoppedAt)
         }
 
         /// 從第 1 段起連續轉好的那幾段接起來（中間缺一段就停在那裡）。
@@ -69,6 +78,28 @@ extension RecordingTranscriptionJob {
                 texts.append(text)
             }
             return texts.joined()
+        }
+
+        /// 走芋音伺服器做到一半的那一輪。設定換了、不是走伺服器做的，回 nil。
+        func tidyRound(style: PolishStyle, polishedWith key: String) -> TidyRound? {
+            guard polishedWith == key, let tidyBatchID else {
+                return nil
+            }
+            var round = TidyRound(style: style)
+            round.batchID = tidyBatchID
+            round.sources = polishedSources
+            round.drafts = polishedDrafts
+            round.sending = tidySending
+            round.chargedCharacters = DictationStats.countCharacters(polishedSources.joined())
+            return round
+        }
+
+        mutating func keep(_ round: TidyRound, polishedWith key: String) {
+            polishedSources = round.sources
+            polishedDrafts = round.drafts
+            polishedWith = key
+            tidyBatchID = round.batchID
+            tidySending = round.sending
         }
 
         /// 先潤飾好的塊裡，口語稿跟 `chunks` 開頭一模一樣的有幾塊。

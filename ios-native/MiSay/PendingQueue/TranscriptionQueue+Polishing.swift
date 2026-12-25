@@ -5,6 +5,7 @@ import Foundation
 extension TranscriptionQueue {
     /// 片 D6「重試潤飾」：口語稿已在歷史，只重送潤飾，成功就存回同一篇。
     /// 這篇已經在潤飾（自動續做、面板、詳情頁其中一邊）就回 nil，不同時花兩次錢。
+    /// 前段文字稿、後段口語稿的篇，從沒整理的那塊接著做（`continueTidy`）。
     func retryPolish(_ transcript: Transcript) async -> Outcome? {
         let name = transcript.id.uuidString
         guard !inFlight.contains(name) else {
@@ -24,7 +25,7 @@ extension TranscriptionQueue {
             DiagnosticLog.shared.record("潤飾先不送，存檔一時讀不到：\(type(of: error))")
             return .polishFailed(transcript, .malformedResponse)
         }
-        guard current.draftText == nil else {
+        guard current.draftText == nil || current.isPartlyTidied else {
             return .finished(current)
         }
         activity = .polishing(recording: name)
@@ -33,20 +34,25 @@ extension TranscriptionQueue {
             resetActivity(ifShowing: name)
             finishInFlight(name)
         }
+        guard current.draftText == nil else {
+            return await continueTidy(current)
+        }
         return await polishAndSave(current)
     }
 
     /// 失敗時帶回去的那一篇已經存了做好的塊，下次拿它重試就從下一塊接著做。
-    func polishAndSave(_ transcript: Transcript) async -> Outcome {
+    /// `isFresh` 是剛轉好的那篇，只有走芋音伺服器時看（`tidyAndSave`）。
+    func polishAndSave(_ transcript: Transcript, isFresh: Bool = false) async -> Outcome {
+        guard polisher.currentRoute == .ownKey else {
+            return await tidyAndSave(transcript, isFresh: isFresh)
+        }
         let model = settings.polishModel
         let style = settings.polishStyle
-        let chunks = PolishChunks.split(transcript.rawText)
-        var working = transcript
-        var drafts = working.polishedChunks ?? []
         // 口語稿被改過、塊數對不上：做好的塊不能用，從頭來。
-        if drafts.count > chunks.count {
-            drafts = []
-        }
+        let done = transcript.tidiedChunks
+        let chunks = TidyPlan.chunks(of: transcript.rawText, after: done.sources)
+        var working = transcript
+        var drafts = done.drafts
         for index in drafts.count ..< chunks.count {
             let label = "潤飾 \(model) \(style.rawValue) 第 \(index + 1)/\(chunks.count) 塊"
             switch await polishChunk(chunks[index], model: model, style: style, label: label) {
@@ -61,6 +67,7 @@ extension TranscriptionQueue {
                 break
             }
             working.polishedChunks = drafts
+            working.noteOwnKeyChunks(Array(chunks.prefix(drafts.count)))
             do {
                 try saveKeepingUserFields(&working)
             } catch {
@@ -80,7 +87,7 @@ extension TranscriptionQueue {
 
     /// 說過不要的人，接著錄的那段直接用口語稿接回原篇。還沒決定的先留成獨立一篇，由叫的人問；
     /// 問不到（面板收了、滑掉、自動續轉）就叫 `mergeIntoAppendTarget` 用口語稿接。
-    private func keepingRaw(_ transcript: Transcript) -> Outcome {
+    func keepingRaw(_ transcript: Transcript) -> Outcome {
         guard AIConsent.stored() == .declined else {
             return .awaitingConsent(transcript)
         }
@@ -96,7 +103,8 @@ extension TranscriptionQueue {
         guard finished.id == polished.id || finished.draftText != nil else {
             return await polishWhole(finished)
         }
-        postReadyNotice(for: finished, isPolished: true)
+        // 只整理好前段的，不說整理好了。
+        postReadyNotice(for: finished, isPolished: !polished.isPartlyTidied)
         guard finished.id == polished.id, !isWaitingToAppend(polished.id) else {
             return .finished(finished)
         }
@@ -105,7 +113,7 @@ extension TranscriptionQueue {
 
     /// 補錄接回還沒有文字稿的原篇，只接了口語稿：整篇走「整理這篇」那條路，沒成功就停在口語稿。
     /// 原篇可能正開著：先鎖起來（跟重新轉錄共用同一份名單），做完那頁會換成新的。
-    private func polishWhole(_ target: Transcript) async -> Outcome {
+    func polishWhole(_ target: Transcript) async -> Outcome {
         guard !Task.isCancelled else {
             return .finished(target)
         }
@@ -190,23 +198,6 @@ extension TranscriptionQueue {
         }
     }
 
-    /// 還在等著接回去的那段，通知點下去要打開的是原本那篇：獨立那一篇等一下就併掉了。
-    /// `isPolished` 是 false：沒同意送 AI，只轉成了口語稿。
-    func postReadyNotice(for finished: Transcript, isPolished: Bool) {
-        // 整理到一半被丟進垃圾桶：點通知也打不開，不發。
-        guard finished.trashedAt == nil else {
-            return
-        }
-        let waiting = waitingAppends.first { $0.addedID == finished.id }?.target
-        guard let pendingTarget = waiting ?? appendTargetsByTranscript[finished.id] else {
-            TranscriptReadyNotice().post(for: finished, isPolished: isPolished)
-            return
-        }
-        let stored = (try? store.loadAll())?.transcripts ?? []
-        let target = stored.first { $0.id == pendingTarget.transcriptID }
-        TranscriptReadyNotice().post(for: target ?? finished, isPolished: isPolished)
-    }
-
     func polishChunk(
         _ chunk: String,
         model: String,
@@ -225,8 +216,10 @@ extension TranscriptionQueue {
             DiagnosticLog.shared.record(
                 "\(label)，等了 \(waited) 秒，\(chunk.count) 字變 \(draft.count) 字"
             )
-            // U3b：潤飾的結果記給設定頁，看得出 Claude 金鑰能不能用。
-            APIKeyHealth().recordTranscribed()
+            // U3b：潤飾的結果記給設定頁，看得出 Claude 金鑰能不能用。走芋音伺服器時沒用到那把金鑰。
+            if polisher.currentRoute == .ownKey {
+                APIKeyHealth().recordTranscribed()
+            }
             return .success(draft)
         } catch OpenAIClient.Failure.consentRequired {
             // 沒同意不是出錯，錄音中每 15 秒會走到一次，不記。
@@ -240,7 +233,7 @@ extension TranscriptionQueue {
         }
     }
 
-    private func logPolishFailure(_ error: Error, label: String, startedAt: Date) {
+    func logPolishFailure(_ error: Error, label: String, startedAt: Date) {
         let waited = Int(Date().timeIntervalSince(startedAt))
         DiagnosticLog.shared.record("\(label)失敗，等了 \(waited) 秒：\(error)")
     }

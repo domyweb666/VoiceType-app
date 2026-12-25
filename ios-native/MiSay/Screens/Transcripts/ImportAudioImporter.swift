@@ -41,6 +41,6 @@ struct ImportAudioImporter: ViewModifier {
             return "這個檔讀不出聲音，換一個試試。原本的檔沒有動。"
         }
         queue.startPendingRun()
-        return "收進待轉錄了。有網路、有金鑰時會自己整理。"
+        return "收進待轉錄了。\(OwnKeyNote.currentCondition)會自己整理。"
     }
 }

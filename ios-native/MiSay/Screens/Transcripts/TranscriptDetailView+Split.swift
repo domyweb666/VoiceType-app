@@ -42,7 +42,8 @@ extension TranscriptDetailView {
         }
     }
 
-    private func startSplit() {
+    /// `points` 是按的時候畫面上寫的點數，伺服器算的不同就不做。
+    private func startSplit(points: Int?) {
         guard !split.isRunning, !isPolishing else {
             return
         }
@@ -58,17 +59,18 @@ extension TranscriptDetailView {
         split.failure = nil
         split.isRunning = true
         split.task = Task { @MainActor in
-            await runSplit(source: source)
+            await runSplit(source: source, points: points)
         }
     }
 
     /// 被停掉的那次不碰狀態：停掉後馬上再按，新的那次已經在用了。
-    private func runSplit(source: String) async {
+    private func runSplit(source: String, points: Int?) async {
         do {
             let result = try await Polisher().splitTopics(
                 text: source,
                 model: Polisher.writingModel,
-                vocabulary: AppSettings.shared.vocabulary
+                vocabulary: AppSettings.shared.vocabulary,
+                points: points
             )
             guard !Task.isCancelled else {
                 return
@@ -84,6 +86,7 @@ extension TranscriptDetailView {
                 return
             }
             finishSplit()
+            PlusCorrections.shared.learn(from: error, feature: .split, text: source)
             let message = Self.splitFailureMessage(error)
             split.failure = message
             if !showsSplit {

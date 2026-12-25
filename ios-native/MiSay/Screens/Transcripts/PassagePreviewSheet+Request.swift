@@ -52,16 +52,22 @@ extension PassagePreviewSheet {
             failure = newFailure
         }
 
-        /// 設定都在主執行緒改，也在主執行緒讀。
+        /// 設定都在主執行緒改，也在主執行緒讀。`points` 是按的時候畫面上寫的點數。
         @MainActor
-        func rewritten(instruction: String?) async throws -> String {
-            try await Polisher().rewritePassage(
-                passage,
-                kind: kind,
-                model: Polisher.writingModel,
-                vocabulary: AppSettings.shared.vocabulary,
-                instruction: instruction
-            )
+        func rewritten(instruction: String?, points: Int?) async throws -> String {
+            do {
+                return try await Polisher().rewritePassage(
+                    passage,
+                    kind: kind,
+                    model: Polisher.writingModel,
+                    vocabulary: AppSettings.shared.vocabulary,
+                    instruction: instruction,
+                    points: points
+                )
+            } catch {
+                PlusCorrections.shared.learn(from: error, feature: .passage, text: passage.text)
+                throw error
+            }
         }
     }
 }

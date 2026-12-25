@@ -16,11 +16,15 @@ final class PrivacySettingsViewTests: XCTestCase {
     }
 
     func test三種狀態各說各的_同意的人看得到送了什麼() {
-        let granted = PrivacySettingsView.statusNote(.granted)
+        let granted = PrivacySettingsView.statusNote(.granted, route: .ownKey)
         XCTAssertTrue(granted.hasPrefix(PrivacySettingsView.grantedNote))
         XCTAssertTrue(granted.contains(AIConsentSheet.sentNote))
-        XCTAssertEqual(PrivacySettingsView.statusNote(.declined), PrivacySettingsView.declinedNote)
-        XCTAssertEqual(PrivacySettingsView.statusNote(.notAsked), PrivacySettingsView.notAskedNote)
+        for route in AIRoute.allCases {
+            let declined = PrivacySettingsView.statusNote(.declined, route: route)
+            let notAsked = PrivacySettingsView.statusNote(.notAsked, route: route)
+            XCTAssertEqual(declined, PrivacySettingsView.declinedNote)
+            XCTAssertEqual(notAsked, PrivacySettingsView.notAskedNote)
+        }
     }
 
     func test只有同意的人底下寫收回會怎樣_其他人寫之後會再問() {

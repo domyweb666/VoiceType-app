@@ -15,7 +15,8 @@ extension TranscriptDetailView {
         )
     }
 
-    func startReview(_ kind: ReviewKind) {
+    /// `points` 是按的時候畫面上寫的點數，伺服器算的不同就不做。
+    func startReview(_ kind: ReviewKind, points: Int?) {
         guard review.runningKind == nil, !isPolishing else {
             return
         }
@@ -31,18 +32,19 @@ extension TranscriptDetailView {
         review.failure = nil
         review.runningKind = kind
         review.task = Task { @MainActor in
-            await runReview(source: source, kind: kind)
+            await runReview(source: source, kind: kind, points: points)
         }
     }
 
     /// 被停掉的那次不碰狀態：停掉後馬上按另一種，新的那次已經在用了。
-    private func runReview(source: String, kind: ReviewKind) async {
+    private func runReview(source: String, kind: ReviewKind, points: Int?) async {
         do {
             let result = try await Polisher().review(
                 text: source,
                 kind: kind,
                 model: Polisher.writingModel,
-                vocabulary: AppSettings.shared.vocabulary
+                vocabulary: AppSettings.shared.vocabulary,
+                points: points
             )
             guard !Task.isCancelled else {
                 return
@@ -57,6 +59,7 @@ extension TranscriptDetailView {
                 return
             }
             finishReview()
+            PlusCorrections.shared.learn(from: error, feature: .review, text: source)
             let message = Self.reviewFailureMessage(error)
             review.failure = message
             if !showsReview {

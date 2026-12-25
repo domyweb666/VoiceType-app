@@ -97,13 +97,6 @@ extension TranscriptionQueue {
         return await polishAndSave(updated)
     }
 
-    /// 重轉出來的口語稿，跟它的漏字提示、時間對照表。
-    private struct Retranscribed {
-        let text: String
-        let possiblyMissing: [Int]?
-        let timeline: [TimelineSpan]?
-    }
-
     /// 有文字稿的篇：新的文字稿整理好了，才跟新的口語稿一起換上去。
     /// 沒成功時進度檔留著，再按一次不用重轉，整理好的塊也不用重送。
     private func polishThenReplace(
@@ -138,11 +131,12 @@ extension TranscriptionQueue {
         job: RecordingTranscriptionJob,
         url: URL
     ) async -> Outcome? {
+        guard polisher.currentRoute == .ownKey else {
+            return await tidyAndReplace(transcript, with: spoken, job: job, url: url)
+        }
         let model = settings.polishModel
         let style = settings.polishStyle
-        // 上次做好的塊，口語稿、模型、潤飾方式、詞彙都一樣才沿用。
-        let words = RecordingTranscriptionJob.fingerprint(of: settings.vocabulary)
-        let key = "\(polishSettingsKey)|\(words)"
+        let key = retranscribedSettingsKey
         let kept = try? job.polishedChunks(
             matching: spoken.text,
             polishedWith: key,
@@ -163,16 +157,7 @@ extension TranscriptionQueue {
             guard !Task.isCancelled else {
                 return nil
             }
-            let usedModel = ModelCatalog().usable(model)
-            return replaceStored(transcript) {
-                $0.keepReplacedDraft()
-                $0.replaceRawText(
-                    spoken.text,
-                    possiblyMissing: spoken.possiblyMissing,
-                    timeline: spoken.timeline
-                )
-                $0.applyPolish(draft, model: usedModel, style: style)
-            }
+            return swapIn(spoken, draft: draft, style: style, for: transcript)
         case .failure(.consentRequired):
             return .awaitingConsent(transcript)
         case let .failure(failure):

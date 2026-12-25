@@ -36,7 +36,7 @@ struct EraseAllDataSection: View {
                 Button("全部刪除", role: .destructive, action: erase)
                 Button("取消", role: .cancel) {}
             } message: {
-                Text(Self.confirmNote)
+                Text(Self.confirmNote(for: PlusStore.shared.route))
             }
         } footer: {
             if let footerText {
@@ -50,8 +50,12 @@ struct EraseAllDataSection: View {
         .onDisappear { resultMessage = nil }
     }
 
-    static let confirmNote = "文字稿（連垃圾桶）、還沒轉的錄音、留著的錄音和診斷紀錄都會刪掉，救不回來。"
-        + "觸覺回饋回到預設、成就重新算、要不要用 AI 會再問一次；金鑰和其他設定不會動，已經匯出或自動備份出去的檔也還在。"
+    static func confirmNote(for route: AIRoute) -> String {
+        let untouched = route == .server ? "其他設定" : "金鑰和其他設定"
+        return "文字稿（連垃圾桶）、還沒轉的錄音、留著的錄音和診斷紀錄都會刪掉，救不回來。"
+            + "觸覺回饋回到預設、成就重新算、要不要用 AI 會再問一次；"
+            + "\(untouched)不會動，已經匯出或自動備份出去的檔也還在。"
+    }
 
     /// 準則 3-10：外觀、觸覺回饋是家族共用的偏好，清資料時一起回到預設。畫面上的外觀由呼叫的人重套。
     /// 2026-12-10：成就是從文字稿算的，文字稿刪光了解鎖紀錄也一起清。2026-12-15：看過哪幾張貼紙也一起清。
@@ -63,6 +67,10 @@ struct EraseAllDataSection: View {
     ]
 
     private var isBusy: Bool {
+        Self.isBusy(recorder: recorder, queue: queue)
+    }
+
+    static func isBusy(recorder: Recorder, queue: TranscriptionQueue) -> Bool {
         recorder.isRecording || queue.activity != .idle || queue.isProcessingPending
             || !queue.inFlight.isEmpty
     }

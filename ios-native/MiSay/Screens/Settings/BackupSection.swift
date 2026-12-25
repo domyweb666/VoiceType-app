@@ -87,18 +87,25 @@ struct BackupSection: View {
         guard transcriptCount == 0 || unreadableCount > 0 else {
             return nil
         }
-        return Self.lead(count: transcriptCount, unreadable: unreadableCount)
+        return Self.lead(
+            count: transcriptCount,
+            unreadable: unreadableCount,
+            route: PlusStore.shared.route
+        )
     }
 
     /// 沒東西時按鈕變灰，這裡說為什麼。
-    static func lead(count: Int, unreadable: Int) -> String {
+    static func lead(count: Int, unreadable: Int, route: AIRoute = .ownKey) -> String {
         guard count > 0 else {
             return unreadable > 0
                 ? "有 \(unreadable) 篇文字稿讀不到，原檔已保留，現在沒有可以備份的。"
                 : "還沒有文字稿可以備份。"
         }
         let scope = unreadable > 0 ? "讀得到的" : "全部"
-        return "備份是一個檔，裡面是\(scope) \(count) 篇文字稿，不含金鑰、錄音和垃圾桶；新手機要重貼金鑰。"
+        let content = "備份是一個檔，裡面是\(scope) \(count) 篇文字稿，"
+        return route == .server
+            ? content + "不含錄音和垃圾桶。"
+            : content + "不含金鑰、錄音和垃圾桶；新手機要重貼金鑰。"
     }
 
     private var lastBackupText: String {

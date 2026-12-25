@@ -139,7 +139,7 @@ struct RecordingResultView: View {
             status = .transcriptionFailed(reason: "這段錄音讀不出來，再試一次。", needsNewKey: false)
         case let .recordingNotDeleted(transcript):
             status = .recordingNotDeleted(transcript)
-        case let .polishFailed(transcript, _):
+        case let .polishFailed(transcript, _), let .outOfAllowance(transcript, _):
             status = .polishFailed(transcript)
         case let .draftNotSaved(transcript):
             status = .draftNotSaved(transcript)

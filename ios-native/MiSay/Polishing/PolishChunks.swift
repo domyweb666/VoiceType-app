@@ -29,7 +29,8 @@ enum PolishChunks {
     }
 
     /// 塊與塊接起來時多一個換段：每塊各自潤飾，結尾的段落不會剛好接得上。
+    /// 空的是沒送出去的空白塊（`TidyRound.drafts`），不多空兩行。
     static func join(_ drafts: [String]) -> String {
-        drafts.joined(separator: "\n\n")
+        drafts.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }

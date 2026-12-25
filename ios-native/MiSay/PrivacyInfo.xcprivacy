@@ -6,12 +6,15 @@
   E174.1 看空間夠不夠寫檔、空間不夠時刪留存錄音；85F4.1 把還能錄幾分鐘顯示給使用者；
   CA92.1 只讀寫 App 自己的設定。
   錄音在 iPhone 上轉成文字，聲音不離開手機，所以不報 AudioData。
-  送出去的是文字（口語稿、文字稿、自訂詞彙、改寫要求），手機直連 Anthropic，Anthropic 會留一段時間，報 OtherUserContent。
-  Linked 報 true：請求帶著使用者自己的 Claude 金鑰，Anthropic 認得出是哪個帳號。
+  送出去的是文字（口語稿、文字稿、自訂詞彙、改寫要求），經過芋音伺服器再送到 Anthropic，Anthropic 會留一段時間，報 OtherUserContent。
+  Linked 報 true：文字跟訂閱憑證在同一個請求裡。測試版可以換成自己的 Claude 金鑰、手機直連 Anthropic，要報的一樣。
+  2026-12-25 訂閱版多報的：交易與方案（PurchaseHistory）、App 自己產生的帳號代碼（UserID）、
+  App Attest 的金鑰編號（DeviceID）、點數與用量（OtherUsageData，也用來看整體用量、調點數）、
+  伺服器的錯誤種類與等候秒數（OtherDiagnosticData，跟下面支援對話的同一項）。
   設定的「支援對話」（2026-12-20）：按傳送時把寫的字（CustomerSupport，跟上面的 OtherUserContent 一起報）、
   自己選的截圖（PhotosorVideos）、版本與機型與語言（OtherDiagnosticData）送到 domyweb.org。
   同一支手機的訊息掛在 App 自己產生的代碼底下，所以也報 Linked。沒送過訊息的人不會連過去。
-  不追蹤。改走芋音伺服器的訂閱版要多報的項目還沒加，等伺服器上線那一版再加。
+  不追蹤。
 -->
 <plist version="1.0">
 <dict>
@@ -67,6 +70,55 @@
             <key>NSPrivacyCollectedDataTypePurposes</key>
             <array>
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypePurchaseHistory</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeUserID</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeDeviceID</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeOtherUsageData</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+                <string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
             </array>
         </dict>
     </array>

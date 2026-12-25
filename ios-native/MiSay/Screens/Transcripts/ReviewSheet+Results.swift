@@ -17,18 +17,24 @@ extension ReviewSheet {
 
     /// 結果上面那一行：講這份是什麼，右邊可以再看一次（會再花一次錢、蓋掉這份）。
     private func resultHeader(_ label: String, kind: ReviewKind) -> some View {
-        HStack(spacing: Token.Space.s) {
+        let cost = points
+        return HStack(spacing: Token.Space.s) {
             Text(label)
                 .font(Token.Fonts.footnote)
                 .foregroundStyle(Token.Colors.textSecondary)
             Spacer(minLength: Token.Space.s)
+            if let badge = quote.badge(cost) {
+                PlusQuoteBadge(text: badge)
+            }
             Button {
-                send(kind)
+                send(kind, points: cost)
             } label: {
                 Label("再看一次", systemImage: "arrow.clockwise")
+                    .accessibilityLabel(quote.spoken("再看一次", points: cost))
             }
             .buttonStyle(TextButtonStyle())
-            .accessibilityHint(Self.costNote)
+            .disabled(!quote.canAfford(cost))
+            .accessibilityHint(sendNote)
         }
     }
 

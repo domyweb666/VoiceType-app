@@ -24,7 +24,8 @@ final class RecordingLauncher {
 
     /// 首頁接手後清成 nil。
     private(set) var request: Request?
-    /// 開著的錄音面板，首頁的和文字稿頁的都算。記身分不記個數：系統多叫一次出現或消失也不會數錯。
+    /// 開著的錄音面板，首頁的和文字稿頁的都算；付費頁、訂閱狀態那幾張（`PlusDesk`）也算，要先收掉才開錄。
+    /// 記身分不記個數：系統多叫一次出現或消失也不會數錯。
     private(set) var openPanels: Set<UUID> = []
     @ObservationIgnored private var requestedAt = Date.distantPast
 

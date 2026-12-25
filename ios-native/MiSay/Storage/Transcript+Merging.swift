@@ -45,7 +45,8 @@ extension Transcript {
     }
 
     /// 這篇只有口語稿時在游標處插一段：插在口語稿裡，文字稿照樣空著。
-    /// 找不到位置就接在最後面，回 false。插在中間的話，做到一半的塊跟口語稿對不上了，從頭整理。
+    /// 找不到位置就接在最後面，回 false。插在中間的話，做到一半的塊跟口語稿對不上了，從頭整理；
+    /// 走芋音伺服器做的（`tidyRound`）留住插入點前面那幾塊，不重扣。
     mutating func insertRaw(_ other: Transcript, at point: InsertionPoint) -> Bool {
         let inserted = point.inserting(other.rawText, into: rawText)
         append(other)
@@ -53,7 +54,7 @@ extension Transcript {
             return false
         }
         rawText = inserted
-        polishedChunks = nil
+        keepTidiedPrefix()
         return true
     }
 

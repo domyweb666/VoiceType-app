@@ -82,14 +82,14 @@ struct InsertionPoint: Codable, Hashable {
             .elementsEqual(afterCharacters)
     }
 
-    private static func gap(after left: String) -> String {
+    static func gap(after left: String) -> String {
         if left.isEmpty || left.hasSuffix("\n\n") {
             return ""
         }
         return left.hasSuffix("\n") ? "\n" : "\n\n"
     }
 
-    private static func gap(before right: String) -> String {
+    static func gap(before right: String) -> String {
         if right.isEmpty || right.hasPrefix("\n\n") {
             return ""
         }

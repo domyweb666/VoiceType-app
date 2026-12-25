@@ -28,7 +28,8 @@ struct ReviewSheet: View {
     /// 現在的文字稿：引文照它找位置。
     let text: String
     let currentTitle: String?
-    let onReview: (ReviewKind) -> Void
+    /// 後面那個是按的時候畫面上寫的點數。
+    let onReview: (ReviewKind, Int?) -> Void
     let onCancel: () -> Void
     let onPickTitle: (String) -> Void
     let onJump: (Range<Int>) -> Void
@@ -42,8 +43,24 @@ struct ReviewSheet: View {
     /// 開頭、卡在哪翻到第幾條（從 0 起）。
     @State var pointIndex = 0
     @State private var consentRequest: AIConsentRequest?
+    @State var plusRequest: PlusDeskRequest?
 
-    static let costNote = "只給意見，不會改你的稿。每按一次，會用到一點 Claude 的費用。"
+    static let adviceNote = "只給意見，不會改你的稿。"
+    static let costNote = adviceNote + "每按一次，會用到一點 Claude 的費用。"
+
+    var quote: PlusQuote {
+        .current
+    }
+
+    /// 三種都一樣，每按一次扣一次。
+    var points: Int? {
+        quote.points(for: .review, text: text)
+    }
+
+    /// 只有用自己金鑰的人要付 Claude 的錢。
+    var sendNote: String {
+        quote.isServer ? Self.adviceNote : Self.costNote
+    }
 
     var body: some View {
         NavigationStack {
@@ -72,6 +89,8 @@ struct ReviewSheet: View {
         .presentationDetents([.large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
         .aiConsentPrompt($consentRequest)
+        .plusDesk($plusRequest)
+        .task { await PlusStore.shared.refreshStatus() }
         .onAppear(perform: restoreKind)
         .onChange(of: session.results) {
             pointIndex = 0
@@ -103,12 +122,17 @@ struct ReviewSheet: View {
     }
 
     /// 送出跟原本一樣交給詳情頁；這裡只記托盤要停在哪一種。
-    func send(_ kind: ReviewKind) {
+    /// `points` 是那顆鈕旁邊寫的點數。
+    func send(_ kind: ReviewKind, points: Int?) {
+        guard !quote.needsPlan else {
+            plusRequest = .plans
+            return
+        }
         AIConsentRequest.ask(in: $consentRequest) {
             shownKind = kind
             failureKind = kind
             pointIndex = 0
-            onReview(kind)
+            onReview(kind, points)
         }
     }
 

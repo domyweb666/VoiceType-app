@@ -32,7 +32,10 @@ extension TranscriptionQueue {
 
     /// 剛轉好的那篇：同意了就整理；沒同意的也要通知字轉好了，講的是口語稿。
     func polishOrNotifyRaw(_ transcript: Transcript) async -> Outcome {
-        let outcome = await polishAndSave(transcript)
+        if let whole = await tidyWithRawTarget(transcript) {
+            return whole
+        }
+        let outcome = await polishAndSave(transcript, isFresh: true)
         if case let .awaitingConsent(kept) = outcome {
             postReadyNotice(for: kept, isPolished: false)
         }

@@ -16,6 +16,7 @@ extension TranscriptDetailView {
     /// 包在這裡，主檔的 body 不用再長：按下去先問一次，沒成功用要按「好」才收的框講。
     func withRepolish(_ content: some View) -> some View {
         content
+            .plusDesk($plusRequest)
             .aiConsentPrompt($consentRequest)
             .confirmationDialog(
                 Self.repolishQuestion(transcript.strongerPolishStyle ?? .heavy),
@@ -34,12 +35,26 @@ extension TranscriptDetailView {
                     set: { isShown in
                         if !isShown {
                             repolishFailure = nil
+                            repolishOffersPlans = false
                         }
                     }
                 )
             ) {
+                if repolishOffersPlans {
+                    Button(PlusQuote.plansTitle) { plusRequest = .plans }
+                }
                 Button("好") {}
             }
+    }
+
+    static func shortageMessage(_ shortage: TidyShortage) -> String {
+        shortage.message(rules: PlusStore.shared.status?.rules)
+    }
+
+    /// 額度不夠：重讀剩多少，免費版給得到方案。
+    func noteShortage(_ shortage: TidyShortage) {
+        repolishOffersPlans = shortage.plan == .free
+        Task { await PlusStore.shared.refreshStatus() }
     }
 
     /// 整理完的結局。成功就換上新的；沒成功文字稿沒動，講原因。
@@ -51,7 +66,11 @@ extension TranscriptDetailView {
             draftEdit = updated.draftText ?? draftEdit
             showRecap(from: previous, to: updated.draftText, after: Self.repolishedNote)
         case let .polishFailed(_, failure):
+            PlusCorrections.shared.learn(from: failure, feature: .tidy, text: draftEdit)
             repolishFailure = Self.rewriteFailureMessage(failure)
+        case let .outOfAllowance(_, shortage):
+            repolishFailure = Self.repolishFailedNote + Self.shortageMessage(shortage)
+            noteShortage(shortage)
         case .draftNotSaved:
             repolishFailure = Self.repolishUnsavedNote
         case nil:

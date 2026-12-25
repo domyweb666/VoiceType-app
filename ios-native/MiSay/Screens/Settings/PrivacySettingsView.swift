@@ -15,12 +15,14 @@ struct PrivacySettingsView: View {
         + "收回之後，只有口語稿的錄音 7 天後清，想留就到「進階」打開「錄音一直留著」。"
     static let askAgainNote = "之後想用，按任何一個 AI 功能，會再問你一次。"
 
-    /// 同意的人多看一段送了什麼，跟第一次問的那張寫的一樣。
-    static func statusNote(_ consent: AIConsent) -> String {
+    /// 同意的人多看一段送了什麼，跟第一次問的那張寫的一樣。走芋音伺服器時再加一句經過誰。
+    static func statusNote(_ consent: AIConsent, route: AIRoute) -> String {
         switch consent {
-        case .granted: grantedNote + AIConsentSheet.sentNote
-        case .declined: declinedNote
-        case .notAsked: notAskedNote
+        case .granted:
+            let sent = grantedNote + AIConsentSheet.sentNote
+            return route == .server ? sent + AIConsentSheet.serverRecipientNote : sent
+        case .declined: return declinedNote
+        case .notAsked: return notAskedNote
         }
     }
 
@@ -32,7 +34,7 @@ struct PrivacySettingsView: View {
         let consent = AppSettings.shared.aiConsent
         Form {
             Section {
-                Text(Self.statusNote(consent))
+                Text(Self.statusNote(consent, route: PlusStore.shared.route))
                     .foregroundStyle(Token.Colors.textPrimary)
                     .accessibilityIdentifier("privacy-consent-status")
                 if consent == .granted {

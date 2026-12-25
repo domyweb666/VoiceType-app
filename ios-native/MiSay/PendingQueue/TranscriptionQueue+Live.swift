@@ -56,6 +56,10 @@ extension TranscriptionQueue {
     /// 全留到停止後，收進口袋 30 秒就被系統暫停了。最後一塊還會變長，不送。失敗就等下一輪。
     /// 還沒同意、收回同意時，`ClaudeClient` 會擋下來，一塊都不送，錄音也不打斷。
     func polishFinishedChunks(job: RecordingTranscriptionJob, progressAt finalURL: URL) async {
+        guard polisher.currentRoute == .ownKey else {
+            await tidyFinishedChunks(job: job, progressAt: finalURL)
+            return
+        }
         guard var progress = try? job.loadProgress(for: finalURL) else {
             return
         }
@@ -65,6 +69,8 @@ extension TranscriptionQueue {
             progress.polishedSources = []
             progress.polishedDrafts = []
             progress.polishedWith = polishSettingsKey
+            progress.tidyBatchID = nil
+            progress.tidySending = nil
         }
         let kept = progress.polishedPrefixCount(matching: chunks)
         progress.polishedSources = Array(progress.polishedSources.prefix(kept))
@@ -93,8 +99,12 @@ extension TranscriptionQueue {
     }
 
     /// 先潤飾的塊記下用哪個模型、哪種潤飾，停止時對不上就不沿用。
+    /// 伺服器自己挑模型，手機上的模型換版不能讓扣過點的塊作廢，所以那條不記模型。
     var polishSettingsKey: String {
-        "\(settings.polishModel)|\(settings.polishStyle.rawValue)"
+        guard polisher.currentRoute == .ownKey else {
+            return "server|\(settings.polishStyle.rawValue)"
+        }
+        return "\(settings.polishModel)|\(settings.polishStyle.rawValue)"
     }
 
     /// 沒金鑰就不送（一直失敗沒意義）；設了只用 Wi-Fi 而現在走行動網路，也先不送，停止後再整理。

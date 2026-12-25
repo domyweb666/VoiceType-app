@@ -33,6 +33,7 @@ struct RootView: View {
                 canPresent: canShowUpdateNotice,
                 isAtHome: page == .home
             )
+            .plusUpkeep { openSettings(PlusStore.shared.subscription == nil ? [] : [.plus]) }
             // S4-3：點了「文字稿好了」通知。冷啟動時 id 在畫面出來前就到了，onChange 看不到，要 onAppear 補。
             .onAppear { openFromNotification(NotificationRouter.shared.openTranscriptID) }
             // 2026-11-24：打開、回到前景時清一次過期的垃圾桶，再看要不要自動備份、支援對話有沒有新回覆。
@@ -40,7 +41,10 @@ struct RootView: View {
                 if phase == .active {
                     deleteExpiredTrash()
                     Task { await AutoBackup.shared.runIfDue() }
-                    Task { await ModelCatalog().refreshIfDue() }
+                    // 走芋音伺服器時手機不直接連 Anthropic，存過金鑰也不問。
+                    if PlusStore.shared.route == .ownKey {
+                        Task { await ModelCatalog().refreshIfDue() }
+                    }
                     Task { await SupportChatSetup.refreshUnread() }
                 }
             }
@@ -133,6 +137,8 @@ struct RootView: View {
                         APIKeySettingsView()
                     case .achievements:
                         AchievementsView()
+                    case .plus:
+                        PlusStatusView()
                     }
                 }
         }
@@ -199,8 +205,9 @@ private extension RootView {
 
     /// 錄音頁的金鑰卡、沒金鑰結局的「去設定金鑰」、金鑰錯誤結局的「去設定」都走這裡（改版第 3 項）：
     /// 換到設定、直接打開金鑰頁，返回一次就是設定第一層。
+    /// 走芋音伺服器時沒有金鑰頁，停在設定第一層。
     func openKeySettings() {
-        openSettings([.apiKey])
+        openSettings(PlusStore.shared.route == .ownKey ? [.apiKey] : [])
     }
 
     func openSettings(_ route: [SettingsView.Route]) {

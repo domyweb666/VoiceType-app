@@ -23,6 +23,8 @@ struct TranscriptDetailView: View {
     /// 2026-12-09：用更強的潤飾再整理一次（`+Repolish`）：確認框開著沒、沒成功時要講的那句。
     @State var isConfirmingRepolish = false
     @State var repolishFailure: String?
+    /// 免費額度用完才沒做的，那個框多一顆「看方案」。
+    @State var repolishOffersPlans = false
     /// 2026-12-20：要用 AI 但還沒同意時記著要做什麼；錄音與原稿那張頁收好之後要不要重新轉錄。
     @State var consentRequest: AIConsentRequest?
     @State var retranscribesAfterSource = false
@@ -37,6 +39,8 @@ struct TranscriptDetailView: View {
     /// 2026-12-15 V2：底下「AI」那張面板，與在面板上點了哪一項（面板收好才做）。
     @State var showsAIPanel = false
     @State var aiPanelChoice: TranscriptAIPanel.Choice?
+    /// 在面板上按了要 Plus 的，面板收好才開付費頁。
+    @State var plusRequest: PlusDeskRequest?
     /// Y5：改寫好的那幾篇、要開哪一篇、逐篇複製那張頁。
     @State var derived = DerivedPages()
     /// 2026-12-20：「這篇一路長大」那張頁（`+Growth`）。

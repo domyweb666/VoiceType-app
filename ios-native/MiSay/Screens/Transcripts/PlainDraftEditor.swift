@@ -20,6 +20,9 @@ struct PlainDraftEditor: View {
     @State var request: PassagePreviewSheet.Request?
     @State var task: Task<Void, Never>?
     @State var consentRequest: AIConsentRequest?
+    /// 免費版按「潤飾這段」：開付費頁，關掉後把那段選回來。
+    @State var plusRequest: PlusDeskRequest?
+    @State var selectionBeforePlus: Range<Int>?
     @State private var linkRequest: LinkSheet.Request?
 
     var body: some View {
@@ -60,6 +63,8 @@ struct PlainDraftEditor: View {
             }
         }
         .aiConsentPrompt($consentRequest)
+        .plusDesk($plusRequest, onClosed: restoreSelectionAfterPlus)
+        .task { await PlusStore.shared.loadStatusIfNeeded() }
         .sheet(item: $linkRequest) { request in
             LinkSheet { url in addLink(url, for: request) }
         }
