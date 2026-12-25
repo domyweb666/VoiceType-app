@@ -8,16 +8,16 @@ final class ServerRetryTests: XCTestCase {
     func test斷線和AI忙共用三次_間隔加倍() {
         var retry = ServerRetry(pace: pace)
         XCTAssertEqual(retry.afterLost(), .wait(seconds: 2))
-        XCTAssertEqual(retry.after(refused("ai_down"), sentPurchase: false), .wait(seconds: 4))
-        XCTAssertEqual(retry.after(refused("ai_busy"), sentPurchase: false), .stop)
-        XCTAssertEqual(retry.after(refused("unavailable"), sentPurchase: false), .stop)
+        XCTAssertEqual(retry.after(refused("ai_down"), mayBePaid: false), .wait(seconds: 4))
+        XCTAssertEqual(retry.after(refused("ai_busy"), mayBePaid: false), .stop)
+        XCTAssertEqual(retry.after(refused("unavailable"), mayBePaid: false), .stop)
         XCTAssertEqual(retry.afterLost(), .stop)
     }
 
     func test每一種暫時的錯第一次都會再送() {
         for code in ["ai_down", "ai_busy", "unavailable"] {
             var retry = ServerRetry(pace: pace)
-            let step = retry.after(refused(code), sentPurchase: false)
+            let step = retry.after(refused(code), mayBePaid: false)
             XCTAssertEqual(step, .wait(seconds: 2), code)
         }
     }
@@ -25,9 +25,9 @@ final class ServerRetryTests: XCTestCase {
     func test上一次還在做_每五秒問一次_等滿五分鐘() {
         var retry = ServerRetry(pace: pace)
         for _ in 0 ..< ServerRetry.maxBusyWaits {
-            XCTAssertEqual(retry.after(refused("busy"), sentPurchase: false), .wait(seconds: 5))
+            XCTAssertEqual(retry.after(refused("busy"), mayBePaid: false), .wait(seconds: 5))
         }
-        XCTAssertEqual(retry.after(refused("busy"), sentPurchase: false), .stop)
+        XCTAssertEqual(retry.after(refused("busy"), mayBePaid: false), .stop)
         XCTAssertEqual(retry.afterLost(), .wait(seconds: 2), "等上一次不算斷線的次數")
     }
 
@@ -35,41 +35,41 @@ final class ServerRetryTests: XCTestCase {
         var retry = ServerRetry(pace: pace)
         let clock = refused("clock", extra: #","now":1798084800"#)
         let expected = ServerRetry.Step.fixClock(serverSeconds: 1_798_084_800)
-        XCTAssertEqual(retry.after(clock, sentPurchase: false), expected)
-        XCTAssertEqual(retry.after(clock, sentPurchase: false), .stop)
+        XCTAssertEqual(retry.after(clock, mayBePaid: false), expected)
+        XCTAssertEqual(retry.after(clock, mayBePaid: false), .stop)
 
         var other = ServerRetry(pace: pace)
-        XCTAssertEqual(other.after(refused("clock"), sentPurchase: false), .stop)
+        XCTAssertEqual(other.after(refused("clock"), mayBePaid: false), .stop)
     }
 
     func test沒註冊過換一次金鑰() {
         var retry = ServerRetry(pace: pace)
-        XCTAssertEqual(retry.after(refused("not_registered"), sentPurchase: false), .newKey)
-        XCTAssertEqual(retry.after(refused("not_registered"), sentPurchase: false), .stop)
+        XCTAssertEqual(retry.after(refused("not_registered"), mayBePaid: false), .newKey)
+        XCTAssertEqual(retry.after(refused("not_registered"), mayBePaid: false), .stop)
     }
 
     func test驗證不過先重簽再換金鑰_再不行就停() {
         var retry = ServerRetry(pace: pace)
-        XCTAssertEqual(retry.after(refused("attest_failed"), sentPurchase: false), .resend)
-        XCTAssertEqual(retry.after(refused("attest_failed"), sentPurchase: false), .newKey)
-        XCTAssertEqual(retry.after(refused("attest_failed"), sentPurchase: false), .stop)
+        XCTAssertEqual(retry.after(refused("attest_failed"), mayBePaid: false), .resend)
+        XCTAssertEqual(retry.after(refused("attest_failed"), mayBePaid: false), .newKey)
+        XCTAssertEqual(retry.after(refused("attest_failed"), mayBePaid: false), .stop)
     }
 
-    func test說沒買_有帶交易才重拿_只拿一次() {
+    func test說沒買_可能買了才重拿_只拿一次() {
         var retry = ServerRetry(pace: pace)
-        XCTAssertEqual(retry.after(refused("needs_purchase"), sentPurchase: false), .stop)
-        XCTAssertEqual(retry.after(refused("needs_purchase"), sentPurchase: true), .checkPurchase)
-        XCTAssertEqual(retry.after(refused("needs_purchase"), sentPurchase: true), .stop)
+        XCTAssertEqual(retry.after(refused("needs_purchase"), mayBePaid: false), .stop)
+        XCTAssertEqual(retry.after(refused("needs_purchase"), mayBePaid: true), .checkPurchase)
+        XCTAssertEqual(retry.after(refused("needs_purchase"), mayBePaid: true), .stop)
     }
 
-    func test額度用完_帶了交易卻算免費的字數才重拿() {
+    func test額度用完_可能買了卻算免費的字數才重拿() {
         let chars = refused("quota", extra: #","unit":"chars""#)
         let points = refused("quota", extra: #","unit":"points""#)
         var retry = ServerRetry(pace: pace)
-        XCTAssertEqual(retry.after(points, sentPurchase: true), .stop)
-        XCTAssertEqual(retry.after(chars, sentPurchase: false), .stop)
-        XCTAssertEqual(retry.after(chars, sentPurchase: true), .checkPurchase)
-        XCTAssertEqual(retry.after(chars, sentPurchase: true), .stop)
+        XCTAssertEqual(retry.after(points, mayBePaid: true), .stop)
+        XCTAssertEqual(retry.after(chars, mayBePaid: false), .stop)
+        XCTAssertEqual(retry.after(chars, mayBePaid: true), .checkPurchase)
+        XCTAssertEqual(retry.after(chars, mayBePaid: true), .stop)
     }
 
     func test其他的和認不得的都不再送() {
@@ -80,13 +80,13 @@ final class ServerRetryTests: XCTestCase {
         ]
         for code in codes {
             var retry = ServerRetry(pace: pace)
-            XCTAssertEqual(retry.after(refused(code), sentPurchase: true), .stop, code)
+            XCTAssertEqual(retry.after(refused(code), mayBePaid: true), .stop, code)
         }
         var retry = ServerRetry(pace: pace)
         let page = RefusedReply(statusCode: 502, data: Data("<html>".utf8))
         XCTAssertNil(page.code)
         XCTAssertEqual(page.failure, .serverError(statusCode: 502))
-        XCTAssertEqual(retry.after(page, sentPurchase: true), .stop)
+        XCTAssertEqual(retry.after(page, mayBePaid: true), .stop)
     }
 
     func test錯誤的每一格都解得出來_不可以自動重試() {

@@ -33,7 +33,7 @@ struct RootView: View {
                 canPresent: canShowUpdateNotice,
                 isAtHome: page == .home
             )
-            .plusUpkeep { openSettings(PlusStore.shared.subscription == nil ? [] : [.plus]) }
+            .plusUpkeep(onOpenStatus: openPlusStatus)
             // S4-3：點了「文字稿好了」通知。冷啟動時 id 在畫面出來前就到了，onChange 看不到，要 onAppear 補。
             .onAppear { openFromNotification(NotificationRouter.shared.openTranscriptID) }
             // 2026-11-24：打開、回到前景時清一次過期的垃圾桶，再看要不要自動備份、支援對話有沒有新回覆。
@@ -208,6 +208,14 @@ private extension RootView {
     /// 走芋音伺服器時沒有金鑰頁，停在設定第一層。
     func openKeySettings() {
         openSettings(PlusStore.shared.route == .ownKey ? [.apiKey] : [])
+    }
+
+    /// 點了到期通知。文字稿那邊開著的面板會蓋住整個螢幕，先整疊收掉；手上的字收掉前會存好。
+    func openPlusStatus() {
+        if page == .transcripts {
+            rebuildTranscripts(opening: nil)
+        }
+        openSettings(PlusStore.shared.subscription == nil ? [] : [.plus])
     }
 
     func openSettings(_ route: [SettingsView.Route]) {

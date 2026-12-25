@@ -19,8 +19,7 @@ struct ServerStatus: Codable, Equatable {
 
     struct Grant: Codable, Equatable {
         /// 哪天再給，秒。名字跟伺服器的欄位一樣。
-        // swiftlint:disable:next identifier_name
-        let at: Double
+        let at: Double // swiftlint:disable:this identifier_name
         let points: Int
     }
 
@@ -29,8 +28,7 @@ struct ServerStatus: Codable, Equatable {
         let expiresAt: Double?
         let graceUntil: Double?
         /// 伺服器也不知道會不會續訂時是 nil，跟 false 不一樣，所以留可省略。
-        // swiftlint:disable:next discouraged_optional_boolean
-        let autoRenew: Bool?
+        let autoRenew: Bool? // swiftlint:disable:this discouraged_optional_boolean
 
         // swiftlint:disable:next nesting
         enum CodingKeys: String, CodingKey {

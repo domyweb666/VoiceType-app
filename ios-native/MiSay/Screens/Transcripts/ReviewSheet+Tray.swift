@@ -72,8 +72,6 @@ extension ReviewSheet {
     private func chooserRow(_ kind: ReviewKind, points: Int?) -> some View {
         let hasResult = result(for: kind) != nil
         let isEnabled = hasResult || quote.canAfford(points)
-        // 看過的點了不扣點，不標。
-        let badge = hasResult ? nil : quote.badge(points)
         return Button {
             if hasResult {
                 show(kind)
@@ -81,44 +79,49 @@ extension ReviewSheet {
                 send(kind, points: points)
             }
         } label: {
-            HStack(spacing: Token.Space.m) {
-                Image(systemName: symbolName(kind))
-                    .font(Token.Fonts.secondary.weight(.semibold))
-                    .foregroundStyle(Token.Colors.link)
-                    .frame(
-                        width: Token.Shape.reviewKindCircle,
-                        height: Token.Shape.reviewKindCircle
-                    )
-                    .background(Token.Colors.accentSoft, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Token.Space.xs) {
-                    Text(kind.title)
-                        .font(Token.Fonts.rowTitle)
-                        .foregroundStyle(Token.Colors.textPrimary)
-                        .accessibilityLabel(
-                            hasResult ? kind.title : quote.spoken(kind.title, points: points)
-                        )
-                    Text(hasResult ? "看過了，點了看意見" : kind.summary)
-                        .font(Token.Fonts.footnote)
-                        .foregroundStyle(Token.Colors.textSecondary)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: Token.Space.s)
-                if let badge {
-                    PlusQuoteBadge(text: badge)
-                }
-                Image(systemName: "chevron.right")
-                    .font(Token.Fonts.footnote.weight(.semibold))
-                    .foregroundStyle(Token.Colors.textTertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, Token.Space.s)
-            .frame(minHeight: Token.Shape.minTap)
-            .contentShape(Rectangle())
-            .opacity(isEnabled ? 1 : Token.Motion.disabledOpacity)
+            chooserLabel(kind, points: points, hasResult: hasResult)
+                .padding(.vertical, Token.Space.s)
+                .frame(minHeight: Token.Shape.minTap)
+                .contentShape(Rectangle())
+                .opacity(isEnabled ? 1 : Token.Motion.disabledOpacity)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
+    }
+
+    private func chooserLabel(_ kind: ReviewKind, points: Int?, hasResult: Bool) -> some View {
+        HStack(spacing: Token.Space.m) {
+            Image(systemName: symbolName(kind))
+                .font(Token.Fonts.secondary.weight(.semibold))
+                .foregroundStyle(Token.Colors.link)
+                .frame(
+                    width: Token.Shape.reviewKindCircle,
+                    height: Token.Shape.reviewKindCircle
+                )
+                .background(Token.Colors.accentSoft, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Token.Space.xs) {
+                Text(kind.title)
+                    .font(Token.Fonts.rowTitle)
+                    .foregroundStyle(Token.Colors.textPrimary)
+                    .accessibilityLabel(
+                        hasResult ? kind.title : quote.spoken(kind.title, points: points)
+                    )
+                Text(hasResult ? "看過了，點了看意見" : kind.summary)
+                    .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Colors.textSecondary)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: Token.Space.s)
+            // 看過的點了不扣點，不標。
+            if !hasResult, let badge = quote.badge(points) {
+                PlusQuoteBadge(text: badge)
+            }
+            Image(systemName: "chevron.right")
+                .font(Token.Fonts.footnote.weight(.semibold))
+                .foregroundStyle(Token.Colors.textTertiary)
+                .accessibilityHidden(true)
+        }
     }
 
     // MARK: 選了一種（設計稿 R-C2～R-C6）

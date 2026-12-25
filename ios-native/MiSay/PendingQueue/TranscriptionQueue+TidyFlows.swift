@@ -4,10 +4,14 @@ import Foundation
 extension TranscriptionQueue {
     // MARK: - 錄音中先整理
 
-    /// 跟自己的金鑰那條一樣最後一塊不送。伺服器說不行就停到這次錄音結束：
-    /// 每 15 秒再送一次只會把一天的次數用光。
+    /// 一時沒成功，隔這麼久再送。一次最多送 `ServerRetry.maxAttempts` 個，每 15 秒來一次的話，
+    /// 一個多小時就把一天 600 次用光；隔五分鐘，錄一整天也用不完。
+    static let liveTidyPauseSeconds: TimeInterval = 5 * 60
+
+    /// 跟自己的金鑰那條一樣最後一塊不送。再送也沒用的停到這次錄音結束，其他的隔一陣子再送。
     func tidyFinishedChunks(job: RecordingTranscriptionJob, progressAt finalURL: URL) async {
-        guard !isAddingToRaw(appendTargets[finalURL.lastPathComponent]),
+        guard Date() >= liveTidyResumesAt,
+              !isAddingToRaw(appendTargets[finalURL.lastPathComponent]),
               var progress = try? job.loadProgress(for: finalURL), progress.tidyStoppedAt == nil
         else {
             return
@@ -37,7 +41,7 @@ extension TranscriptionQueue {
                 round.finish(chunk, draft: reply.text)
             case let .failure(failure):
                 round.note(failure)
-                progress.tidyStoppedAt = round.stoppedAt
+                noteLiveFailure(failure, in: &progress)
             }
             progress.keep(round, polishedWith: polishSettingsKey)
             guard (try? job.saveProgress(progress, for: finalURL)) != nil,
@@ -45,6 +49,18 @@ extension TranscriptionQueue {
             else {
                 return
             }
+        }
+    }
+
+    /// 沒同意的沒有送出去，同意了下一輪就送，不用等。
+    private func noteLiveFailure(
+        _ failure: OpenAIClient.Failure,
+        in progress: inout RecordingTranscriptionJob.Progress
+    ) {
+        if failure.stopsLiveTidy {
+            progress.tidyStoppedAt = Date()
+        } else if failure != .consentRequired {
+            liveTidyResumesAt = Date().addingTimeInterval(Self.liveTidyPauseSeconds)
         }
     }
 
@@ -96,17 +112,12 @@ extension TranscriptionQueue {
         // 正開著的那頁手上可能還有沒存的字。
         openEditors[transcript.id]?.save()
         let current = stored(transcript)
-        guard let round = current.tidyRound, let draft = current.draftText else {
+        guard let round = current.tidyRound, current.draftText != nil else {
             return .finished(current)
         }
         retranscribing.insert(current.id)
         defer { retranscribing.remove(current.id) }
-        var run = TidyRun(
-            continuing: round,
-            rest: current.untidiedRest,
-            in: draft,
-            label: "接著整理"
-        )
+        var run = TidyRun(continuing: round, of: current, label: "接著整理")
         let end = await tidy(&run) { progress, step in
             var tidied: (piece: String, draft: String)?
             if case let .tidied(piece, draft) = step {

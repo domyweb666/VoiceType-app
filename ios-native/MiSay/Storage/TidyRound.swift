@@ -17,6 +17,8 @@ struct TidyRound: Codable, Hashable {
     var chargedCharacters = 0
     /// 額度不夠、被伺服器拒絕而停下的時間。有值就不自動接著做，等使用者按。
     var stoppedAt: Date?
+    /// 後面又接了別的字、或插在別的字中間的時間：`rest` 就不一定是文字稿的結尾了（`Transcript+Untidied`）。
+    var followedAt: Date?
 }
 
 extension TidyRound {
@@ -97,10 +99,25 @@ struct SavedTidyRound: Codable, Hashable {
 }
 
 extension OpenAIClient.Failure {
-    /// 伺服器說不行、或回來的東西看不懂：再送還是一樣，有的還會再花錢。斷線、逾時不算。
+    /// 伺服器說不行、或回來的東西看不懂：再送還是一樣，有的還會再花錢。斷線、逾時、伺服器一時忙不算，
+    /// 跟自己的金鑰那條一樣，回到前景時自動接著做。
     var stopsAutomaticTidy: Bool {
         switch self {
-        case .server, .rejected, .malformedResponse:
+        case let .server(refusal):
+            !refusal.isTemporary
+        case .rejected, .malformedResponse:
+            true
+        default:
+            false
+        }
+    }
+
+    /// 錄音中先整理要不要停到這次錄完。其他的隔一陣子再送（`liveTidyPauseSeconds`）。
+    var stopsLiveTidy: Bool {
+        switch self {
+        case let .server(refusal):
+            refusal.stopsLivePolishing
+        case .rejected, .malformedResponse:
             true
         default:
             false

@@ -78,6 +78,7 @@ struct ServerTransport {
         } catch {
             throw Failure.transport(.unknown)
         }
+        watch?.release(.replied)
         let (data, response) = result
         guard let http = response as? HTTPURLResponse else {
             throw Failure.malformedResponse
@@ -137,8 +138,15 @@ struct ServerTransport {
 
 /// 看著正文送到哪了，送完就讓下一個進來簽名。
 final class UploadWatch: NSObject, URLSessionTaskDelegate, Sendable {
+    /// 寫進診斷紀錄：真機上要是每次都是「收到回覆」，就是系統沒有回報送到哪，後面的都在白等。
+    enum Reason: String {
+        case uploaded = "正文送完"
+        case replied = "收到回覆"
+    }
+
     private let bodyBytes: Int64
     private let turn: SendTurn
+    private let startedAt = Date()
 
     init(bodyBytes: Int64, turn: SendTurn) {
         self.bodyBytes = bodyBytes
@@ -153,7 +161,15 @@ final class UploadWatch: NSObject, URLSessionTaskDelegate, Sendable {
         totalBytesExpectedToSend _: Int64
     ) {
         if totalBytesSent >= bodyBytes {
-            turn.end()
+            release(.uploaded)
         }
+    }
+
+    func release(_ reason: Reason) {
+        guard turn.end() else {
+            return
+        }
+        let waited = Int(Date().timeIntervalSince(startedAt))
+        DiagnosticLog.shared.record("芋音伺服器放下一個進來：\(reason.rawValue)，等了 \(waited) 秒")
     }
 }

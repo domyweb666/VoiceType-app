@@ -37,14 +37,6 @@ extension Transcript {
         return max(0, all - done)
     }
 
-    /// 文字稿裡還沒整理的那幾塊。逐字找得到、而且只有一處的才算：改過一個字就是人的字，不送也不換。
-    var untidiedRest: [String] {
-        guard let draftText, let rest = tidyRound?.rest else {
-            return []
-        }
-        return rest.filter { !Self.isBlank($0) && Self.onlyRange(of: $0, in: draftText) != nil }
-    }
-
     // MARK: - 還沒有文字稿
 
     /// 做好的塊，原文與整理好的一一對應；跟現在的口語稿對不上的不算。
@@ -129,7 +121,7 @@ extension Transcript {
             if round.sources.count == 1 {
                 keepReplacedDraft()
             }
-            replaceUntidied(tidied.piece, with: tidied.draft)
+            replaceUntidied(tidied.piece, with: tidied.draft, before: rest)
         }
         guard !rest.isEmpty else {
             tidyRound = nil
@@ -143,19 +135,30 @@ extension Transcript {
     }
 
     /// 三份稿的同一塊一起換，認詞才不會把 AI 的改動當成人改的。找不到那塊就一個字都不動。
-    mutating func replaceUntidied(_ piece: String, with tidied: String) {
-        guard let draft = draftText,
-              let changed = Self.replacing(piece, with: tidied, in: draft)
-        else {
+    /// `rest` 是這塊後面還沒整理的那幾塊。
+    mutating func replaceUntidied(
+        _ piece: String,
+        with tidied: String,
+        before rest: [String] = []
+    ) {
+        guard let draft = draftText else {
+            return
+        }
+        let original = originalDraft ?? draft
+        let learned = learnedDraft ?? original
+        let replaced = [draft, original, learned].map { text in
+            untidiedRange(of: piece, before: rest, in: text).map {
+                Self.replacing($0, with: tidied, in: text)
+            }
+        }
+        guard let changed = replaced[0] else {
             return
         }
         startGrowth()
-        let original = originalDraft ?? draft
-        let learned = learnedDraft ?? original
         draftText = changed
-        originalDraft = Self.replacing(piece, with: tidied, in: original) ?? original
+        originalDraft = replaced[1] ?? original
         // 上次看到的那份找不到這塊：寧可少認幾個詞，不拿 AI 的改動去認。
-        learnedDraft = Self.replacing(piece, with: tidied, in: learned) ?? changed
+        learnedDraft = replaced[2] ?? changed
         polishedAt = Date()
         updatedAt = Date()
         recordGrowth(isEdit: false)
@@ -163,19 +166,19 @@ extension Transcript {
 
     /// 接上來的那段還有沒整理的：一起接過來，這篇接著整理時一次做完。接上來時頭尾的空白會被修掉，照修過的記。
     mutating func adoptUntidied(of other: Transcript) {
-        guard let theirs = other.tidyRound else {
-            return
-        }
-        var added = theirs.rest
+        var added = other.tidyRound?.rest ?? []
         if other.draftText == nil {
-            added = theirs.stoppedAt == nil ? [] : PolishChunks.split(other.rawText)
+            let isStopped = other.tidyRound?.stoppedAt != nil
+            added = isStopped ? PolishChunks.split(other.rawText) : []
         }
         added = Self.trimmingEnds(added)
-        guard !added.isEmpty else {
+        guard let theirs = other.tidyRound, !added.isEmpty else {
+            tidyRound?.followedAt = Date()
             return
         }
         var round = tidyRound ?? theirs
         let isMine = tidyRound != nil
+        round.followedAt = theirs.followedAt
         round.rest = isMine ? round.rest + added : added
         if !isMine {
             round.sources = []
@@ -199,24 +202,11 @@ extension Transcript {
         return trimmed.filter { !$0.isEmpty }
     }
 
-    /// 逐字找，只有一處才回；找不到、不只一處都是 nil。
-    static func onlyRange(of piece: String, in text: String) -> Range<String.Index>? {
-        guard !piece.isEmpty, let found = text.range(of: piece, options: .literal) else {
-            return nil
-        }
-        let next = text.index(after: found.lowerBound)
-        let again = text.range(of: piece, options: .literal, range: next ..< text.endIndex)
-        return again == nil ? found : nil
-    }
-
     private static func replacing(
-        _ piece: String,
+        _ range: Range<String.Index>,
         with tidied: String,
         in text: String
-    ) -> String? {
-        guard let range = onlyRange(of: piece, in: text) else {
-            return nil
-        }
+    ) -> String {
         let left = String(text[..<range.lowerBound])
         let right = String(text[range.upperBound...])
         return left + InsertionPoint.gap(after: left) + tidied

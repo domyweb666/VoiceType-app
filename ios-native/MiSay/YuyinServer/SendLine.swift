@@ -99,7 +99,9 @@ final class SendTurn: Sendable {
         end()
     }
 
-    func end() {
+    /// 回這次是不是真的放掉的那一次。
+    @discardableResult
+    func end() -> Bool {
         let isFirst = isEnded.withLock { isEnded in
             let wasEnded = isEnded
             isEnded = true
@@ -108,5 +110,6 @@ final class SendTurn: Sendable {
         if isFirst {
             onEnd()
         }
+        return isFirst
     }
 }

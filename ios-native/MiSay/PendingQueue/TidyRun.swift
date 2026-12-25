@@ -88,15 +88,19 @@ struct TidyRun {
     }
 
     /// 文字稿後段那幾塊。
-    init(continuing round: TidyRound, rest: [String], in draft: String, label: String) {
+    init(continuing round: TidyRound, of transcript: Transcript, label: String) {
+        let untidied = transcript.untidiedRest
         self.round = round
-        self.rest = rest
+        rest = untidied
         self.label = label
-        isContiguous = Transcript.onlyRange(of: rest.joined(), in: draft) != nil
+        isContiguous = transcript.holdsUntidied(untidied.joined(), before: [])
+        guard let sending = round.sending else {
+            return
+        }
         // 送到一半的那塊在文字稿裡被改過：不能換，也就不用等它。
-        if let sending = round.sending,
-           Transcript.onlyRange(of: sending.text, in: draft) == nil
-        {
+        let others = TidyPlan.dropping(sending.text, from: untidied)
+        let isHeld = others.map { transcript.holdsUntidied(sending.text, before: $0) }
+        if isHeld != true {
             self.round.sending = nil
         }
     }

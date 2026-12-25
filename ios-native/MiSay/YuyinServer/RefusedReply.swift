@@ -56,11 +56,18 @@ private struct RefusedBody: Decodable {
 }
 
 extension ServerRefusal {
-    /// 這支手機沒有 App Attest、或金鑰圈讀不到：還沒送就停。字照伺服器的 `attest_failed`。
+    /// 這支手機沒有 App Attest、或 Apple 不認：還沒送就停。字照伺服器的 `attest_failed`。
     static let deviceUnverified = ServerRefusal(
         statusCode: 401,
         error: "attest_failed",
         message: "這支手機驗證不過，再試一次。"
+    )
+
+    /// 金鑰圈一時讀不到、Apple 的驗證一時連不上：過一會兒會好，代碼用伺服器暫時出錯的那個。
+    static let deviceUnavailable = ServerRefusal(
+        statusCode: 503,
+        error: "unavailable",
+        message: deviceUnverified.message
     )
 
     /// 這個 `request_id` 不能再用：存著的要丟掉，不然之後每次送都是同一個錯。

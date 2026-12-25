@@ -120,6 +120,7 @@ final class FakeAttestDevice: DeviceAttesting {
     private struct State {
         var generated = 0
         var goneKeys: Set<String> = []
+        var attestFailures: [DCError.Code] = []
     }
 
     let isSupported: Bool
@@ -138,6 +139,11 @@ final class FakeAttestDevice: DeviceAttesting {
         state.withLock { _ = $0.goneKeys.insert(keyID) }
     }
 
+    /// 之後幾次驗證依序這樣失敗，用完就會成功。
+    func failAttestation(_ codes: [DCError.Code]) {
+        state.withLock { $0.attestFailures = codes }
+    }
+
     func generateKey() async throws -> String {
         state.withLock { state in
             state.generated += 1
@@ -146,7 +152,13 @@ final class FakeAttestDevice: DeviceAttesting {
     }
 
     func attestation(keyID: String, challengeHash _: Data) async throws -> Data {
-        Data(keyID.utf8)
+        let failure = state.withLock { state in
+            state.attestFailures.isEmpty ? nil : state.attestFailures.removeFirst()
+        }
+        if let failure {
+            throw DCError(failure)
+        }
+        return Data(keyID.utf8)
     }
 
     func assertion(keyID: String, bodyHash: Data) async throws -> Data {
@@ -165,9 +177,12 @@ final class FakePurchase: Sendable {
         var refreshCount = 0
     }
 
+    private let hasAnswer: Bool
     private let state: OSAllocatedUnfairLock<State>
 
-    init(jws: String? = nil, fresh: String? = nil) {
+    /// `hasAnswer` 是 false：Apple 還沒回答有沒有買。
+    init(jws: String? = nil, fresh: String? = nil, hasAnswer: Bool = true) {
+        self.hasAnswer = hasAnswer
         state = OSAllocatedUnfairLock(initialState: State(jws: jws, fresh: fresh))
     }
 
@@ -178,6 +193,7 @@ final class FakePurchase: Sendable {
     func purchase(spent: @escaping @Sendable () async -> Void = {}) -> ServerPurchase {
         ServerPurchase(
             ready: {},
+            hasAnswer: { self.hasAnswer },
             current: { self.state.withLock { $0.jws } },
             refresh: {
                 self.state.withLock { state in

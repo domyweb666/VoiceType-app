@@ -170,10 +170,12 @@ final class PaywallTextTests: XCTestCase {
         XCTAssertEqual(PlusNotice(restore: .found), .restored)
         XCTAssertEqual(PlusNotice(restore: .offline), .restoreOffline)
     }
+}
 
-    // MARK: - 材料
+// MARK: - 材料
 
-    private func stage(
+private extension PaywallTextTests {
+    func stage(
         isLoading: Bool = false,
         hasOffers: Bool,
         hasRules: Bool
@@ -186,14 +188,14 @@ final class PaywallTextTests: XCTestCase {
         )
     }
 
-    private func makeText(selected: PlusPlan? = nil, trial: PlusPeriod?) throws -> PaywallText {
+    func makeText(selected: PlusPlan? = nil, trial: PlusPeriod?) throws -> PaywallText {
         try makeText(
             offers: [offer(.monthly, trial: trial), offer(.yearly, trial: trial)],
             selected: selected
         )
     }
 
-    private func makeText(
+    func makeText(
         offers: [PlusOffer],
         selected: PlusPlan? = nil
     ) throws -> PaywallText {
@@ -207,7 +209,7 @@ final class PaywallTextTests: XCTestCase {
         )
     }
 
-    private func offer(_ plan: PlusPlan, trial: PlusPeriod?) -> PlusOffer {
+    func offer(_ plan: PlusPlan, trial: PlusPeriod?) -> PlusOffer {
         switch plan {
         case .monthly:
             PlusOffer(
@@ -229,7 +231,7 @@ final class PaywallTextTests: XCTestCase {
         }
     }
 
-    private func steps(_ text: PaywallText) throws -> [String] {
+    func steps(_ text: PaywallText) throws -> [String] {
         let status = try JSONDecoder().decode(
             ServerStatus.self,
             from: Data(ServerStatusTests.free.utf8)

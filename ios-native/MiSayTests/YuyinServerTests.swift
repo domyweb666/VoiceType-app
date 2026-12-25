@@ -217,14 +217,16 @@ final class YuyinServerTests: XCTestCase {
         await fulfillment(of: [reread], timeout: 10)
         XCTAssertEqual(spentCount.withLock { $0 }, 1)
     }
+}
 
-    // MARK: - 工具
+// MARK: - 材料
 
-    private static func request(_ text: String) -> TidyRequest {
+private extension YuyinServerTests {
+    static func request(_ text: String) -> TidyRequest {
         TidyRequest(text: text, style: .heavy, vocabulary: [])
     }
 
-    private func thrown(_ work: () async throws -> Void) async -> OpenAIClient.Failure? {
+    func thrown(_ work: () async throws -> Void) async -> OpenAIClient.Failure? {
         do {
             try await work()
             XCTFail("應該要拋錯")
@@ -234,7 +236,7 @@ final class YuyinServerTests: XCTestCase {
         }
     }
 
-    private func refusal(_ failure: OpenAIClient.Failure?) -> ServerRefusal? {
+    func refusal(_ failure: OpenAIClient.Failure?) -> ServerRefusal? {
         guard case let .server(refusal) = failure else {
             return nil
         }

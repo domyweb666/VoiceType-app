@@ -1,3 +1,4 @@
+import DeviceCheck
 import Foundation
 
 /// 芋音伺服器：Claude 的金鑰與提示詞都在那邊，手機只送字（2026-12-25 米：「照計畫做完」）。
@@ -43,17 +44,23 @@ struct YuyinServer {
     }
 
     /// 送到成功或不該再送為止，回成功的正文。等的時候收回同意，回來的字也不收。
-    /// `body` 每次送都重叫一次：時間、交易會變，內容不變。
+    /// `body` 每次送都重叫一次：時間、交易會變，內容不變。`retries` 是 false 就只送一次。
     func send(
         _ path: String,
         timeoutSeconds: TimeInterval = OpenAIClient.requestTimeoutSeconds,
+        retries: Bool = true,
         body: (ServerStamp) throws -> Data
     ) async throws -> Data {
         try ServerTransport.checkConsent(for: path)
         let data: Data
         do {
             await purchase.ready()
-            data = try await sendRetrying(path, timeoutSeconds: timeoutSeconds, body: body)
+            data = try await sendRetrying(
+                path,
+                timeoutSeconds: timeoutSeconds,
+                retries: retries,
+                body: body
+            )
         } catch {
             try ServerTransport.checkConsent(for: path)
             throw Self.failure(from: error)
@@ -65,9 +72,12 @@ struct YuyinServer {
     private func sendRetrying(
         _ path: String,
         timeoutSeconds: TimeInterval,
+        retries: Bool,
         body: (ServerStamp) throws -> Data
     ) async throws -> Data {
         var retry = ServerRetry(pace: pace)
+        // 先問回答過沒，再拿交易：倒過來的話，中間剛好回答了，會把沒帶交易的當成真的沒買。
+        let hasAnswer = await purchase.hasAnswer()
         var jws = await purchase.current()
         while true {
             let step: ServerRetry.Step
@@ -78,15 +88,15 @@ struct YuyinServer {
                     try body(ServerStamp(seconds: seconds, account: account, jws: jws))
                 }
             } catch let refused as RefusedReply {
-                step = retry.after(refused, sentPurchase: jws != nil)
+                step = retry.after(refused, mayBePaid: jws != nil || !hasAnswer)
                 problem = refused
                 usedKeyID = refused.keyID
-            } catch let failure as Failure where failure.isRetryable {
+            } catch let lost where Self.isTemporary(lost) {
                 step = retry.afterLost()
-                problem = failure
+                problem = lost
             }
-            Self.log(problem, path: path, isLast: step == .stop)
-            guard try await prepare(step, usedKeyID: usedKeyID, jws: &jws) else {
+            Self.log(problem, path: path, isLast: step == .stop || !retries)
+            guard retries, try await prepare(step, usedKeyID: usedKeyID, jws: &jws) else {
                 throw problem
             }
         }
@@ -151,8 +161,20 @@ struct YuyinServer {
         }
     }
 
-    /// 剩下的是金鑰圈讀不到、App Attest 出錯：都是這支手機證明不了自己，倒向不送。
-    private static func failure(from error: Error) -> Failure {
+    /// 沒收到回覆、金鑰圈一時讀不到、Apple 的驗證一時連不上：隔幾秒再試。
+    private static func isTemporary(_ error: Error) -> Bool {
+        switch error {
+        case let failure as Failure:
+            failure.isRetryable
+        case let refused as DCError:
+            refused.code == .serverUnavailable
+        default:
+            error is ServerIdentity.Failure
+        }
+    }
+
+    /// 剩下的是 App Attest 出錯：這支手機證明不了自己，倒向不送。
+    static func failure(from error: Error) -> Failure {
         switch error {
         case let failure as Failure:
             failure
@@ -162,6 +184,8 @@ struct YuyinServer {
             .server(refusal)
         case is CancellationError:
             .transport(.cancelled)
+        case _ where isTemporary(error):
+            .server(.deviceUnavailable)
         default:
             .server(.deviceUnverified)
         }

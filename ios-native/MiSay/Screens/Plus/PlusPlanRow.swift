@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 一個方案，單選鈕。實際會扣的金額最大，換算和省幾成小一點（Apple 訂閱說明頁）。
 struct PlusPlanRow: View {
+    private static let minPriceScale: CGFloat = 0.5
+
     let offer: PlusOffer
     /// 「每月約 NT$249，省 36%」；沒有就不出現。
     let note: String?
@@ -70,15 +72,31 @@ struct PlusPlanRow: View {
     }
 
     private var price: some View {
-        HStack(alignment: .firstTextBaseline, spacing: .zero) {
-            Text(offer.displayPrice)
-                .font(Token.Fonts.reviewTitle)
-            Text(offer.period.priceSuffix)
-                .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
+        // 金額少一個字都不行：一行放不下，「／年」換到下一行；金額自己還是放不下才縮小。
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: .zero) {
+                amount
+                priceSuffix
+            }
+            VStack(alignment: .leading, spacing: .zero) {
+                amount
+                    .minimumScaleFactor(Self.minPriceScale)
+                priceSuffix
+            }
         }
         .lineLimit(1)
         .layoutPriority(1)
+    }
+
+    private var amount: some View {
+        Text(offer.displayPrice)
+            .font(Token.Fonts.reviewTitle)
+    }
+
+    private var priceSuffix: some View {
+        Text(offer.period.priceSuffix)
+            .font(Token.Fonts.footnote)
+            .foregroundStyle(Token.Colors.textSecondary)
     }
 
     /// 斜線會被唸成「斜線」，讀屏改唸「每月」「每年」。

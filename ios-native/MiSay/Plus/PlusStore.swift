@@ -57,8 +57,7 @@ final class PlusStore {
         // 取消續訂、扣款失敗、到期不會有新交易，只從這裡來。
         renewalUpdates = Task { [weak self] in
             for await _ in Product.SubscriptionInfo.Status.updates {
-                guard await self?.refresh() == true else { continue }
-                await self?.refreshDetails()
+                await self?.refreshAll()
             }
         }
         firstRefresh = Task { [weak self] in
@@ -91,17 +90,6 @@ final class PlusStore {
             }
         }
         return true
-    }
-
-    /// 每次打開芋音、從「管理訂閱」回來都叫：訂閱、會不會續訂、提醒、點數全部對一次。
-    func refreshAll() async {
-        guard route == .server else {
-            return
-        }
-        if await refresh() {
-            await refreshDetails()
-        }
-        await refreshStatus()
     }
 
     /// 沒讀到時上次的還留著；同時問好幾次時只收最後那次的。
@@ -148,7 +136,11 @@ final class PlusStore {
         newRoute.store()
         route = newRoute
         startListening()
-        Task { await refreshAll() }
+        Task {
+            await refreshAll()
+            // 換到自己的金鑰，上面那行什麼都不做：排好的到期通知在這裡刪。
+            await TrialReminder().reconcile(with: self)
+        }
     }
 }
 
@@ -196,13 +188,12 @@ extension PlusStore {
     }
 
     /// 會不會續訂、價格、到期提醒。跟 `refresh` 分開：伺服器要憑證時不用等這些。
-    private func refreshDetails() async {
+    func refreshDetails() async {
         if let current = subscription {
             let answer = await PlusTimeLimit.answer { await PlusReading.renewal(for: current) }
             // 問不到就留著上次知道的：斷線時不能把「已取消」講成「會扣款」。
-            if let renewal = answer.flatMap(\.self),
-               subscription?.transactionID == current.transactionID
-            {
+            let isSameOne = subscription?.transactionID == current.transactionID
+            if isSameOne, let renewal = answer.flatMap(\.self) {
                 subscription?.renewal = renewal
             }
         }

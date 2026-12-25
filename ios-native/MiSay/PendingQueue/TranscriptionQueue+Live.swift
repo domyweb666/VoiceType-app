@@ -10,6 +10,7 @@ extension TranscriptionQueue {
         // 上一段沒收乾淨（例如面板不是按停止關掉的）：先停掉，不讓兩輪同時讀。
         liveRun?.cancel()
         liveRun = nil
+        liveTidyResumesAt = .distantPast
         guard let pendingDirectory = try? pending.directoryURL() else {
             return
         }

@@ -11,9 +11,16 @@ extension YuyinServer {
         static let passage = "/v1/passage"
     }
 
+    /// 只問數字，不叫 AI。
+    private static let statusTimeoutSeconds: TimeInterval = 10
+
     /// 付費頁、設定頁要的數字。不帶使用者的字，沒同意也能問。
-    func status() async throws -> ServerStatus {
-        let data = try await send(ServerTransport.statusPath) { stamp in
+    func status(retries: Bool = true) async throws -> ServerStatus {
+        let data = try await send(
+            ServerTransport.statusPath,
+            timeoutSeconds: Self.statusTimeoutSeconds,
+            retries: retries
+        ) { stamp in
             try Self.encoded(StatusContent(), stamp: stamp)
         }
         guard let status = try? JSONDecoder().decode(ServerStatus.self, from: data) else {

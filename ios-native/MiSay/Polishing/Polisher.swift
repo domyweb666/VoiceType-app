@@ -85,9 +85,9 @@ struct Polisher {
         route()
     }
 
-    /// 剩多少點數、免費字數，只有伺服器那條有。
+    /// 剩多少點數、免費字數，只有伺服器那條有。整理前先看一眼用的：只問一次，不讓整理等它。
     func serverStatus() async throws -> ServerStatus {
-        try await server.status()
+        try await server.status(retries: false)
     }
 
     /// 整理一塊，走芋音伺服器。編號、那一輪、當時的詞彙都在 `request` 裡，先存好再送。

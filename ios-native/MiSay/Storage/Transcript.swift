@@ -201,6 +201,7 @@ struct Transcript: Codable, Identifiable, Hashable {
             ?? Self.joined(ownOriginal, otherOriginal)
         learnedDraft = point.inserting(otherLearned, into: ownLearned)
             ?? Self.joined(ownLearned, otherLearned)
+        tidyRound?.followedAt = Date()
         return true
     }
 

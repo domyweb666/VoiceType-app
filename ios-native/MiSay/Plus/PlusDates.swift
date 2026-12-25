@@ -2,7 +2,7 @@ import Foundation
 
 /// 付費頁、狀態條、通知上的日期。照日曆日算，不用秒數加減：跨日光節約、月底、閏年才不會差一天。
 /// 固定西曆：手機設成民國曆的人，也要跟 Apple 收據上的年份一樣。
-struct PlusDates {
+struct PlusDates: Equatable {
     /// 到期前幾天提醒。通知和首頁狀態條同一天開始。
     static let reminderLeadDays = 3
     /// 最晚哪天取消：往前兩個日曆天，保證超過 Apple 要的 24 小時。

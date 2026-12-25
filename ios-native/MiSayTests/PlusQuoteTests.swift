@@ -164,7 +164,7 @@ final class PlusQuoteTests: XCTestCase {
             plan: .monthly,
             price: 390,
             displayPrice: "NT$390",
-            period: PlusPeriod(unit: .month, value: 1),
+            period: PlusPeriod(value: 1, unit: .month),
             priceFormat: Decimal.FormatStyle.Currency(
                 code: "TWD",
                 locale: Locale(identifier: "en_US")
@@ -203,8 +203,12 @@ final class PlusQuoteTests: XCTestCase {
         )
         XCTAssertEqual(plus.message(rules: nil, dates: dates), "點數不夠。")
     }
+}
 
-    private func assertSaysNothing(_ quote: PlusQuote, line: UInt = #line) {
+// MARK: - 材料
+
+private extension PlusQuoteTests {
+    func assertSaysNothing(_ quote: PlusQuote, line: UInt = #line) {
         XCTAssertNil(quote.points(for: .rewrite, text: draft), line: line)
         XCTAssertNil(quote.badge(nil), line: line)
         XCTAssertNil(quote.notice(costs: [nil]), line: line)
@@ -215,7 +219,7 @@ final class PlusQuoteTests: XCTestCase {
         XCTAssertEqual(quote.spoken("知識文章", points: nil), "知識文章", line: line)
     }
 
-    private func makeQuote(
+    func makeQuote(
         _ json: String,
         route: AIRoute = .server,
         hasSubscription: Bool = false
@@ -229,7 +233,7 @@ final class PlusQuoteTests: XCTestCase {
         )
     }
 
-    private func decoded(_ json: String) throws -> ServerStatus {
+    func decoded(_ json: String) throws -> ServerStatus {
         try JSONDecoder().decode(ServerStatus.self, from: Data(json.utf8))
     }
 }

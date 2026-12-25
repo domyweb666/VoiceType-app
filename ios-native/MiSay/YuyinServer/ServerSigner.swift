@@ -46,13 +46,11 @@ struct ServerSigner {
         guard device.isSupported else {
             throw ServerRefusal.deviceUnverified
         }
-        let keyID = try await registeredKeyID()
         do {
-            return try await signature(of: body, keyID: keyID)
+            return try await signature(of: body)
         } catch let error as DCError where Self.isKeyGone(error) {
-            // 重裝過：keyId 還在金鑰圈，金鑰本身跟著 App 刪掉了。
-            try identity.forgetAttestKeyID(keyID)
-            return try await signature(of: body, keyID: registeredKeyID())
+            // 重裝過：keyId 還在金鑰圈，金鑰本身跟著 App 刪掉了。那把已經丟了，換一把再簽。
+            return try await signature(of: body)
         }
     }
 
@@ -60,31 +58,60 @@ struct ServerSigner {
         error.code == .invalidKey || error.code == .invalidInput
     }
 
-    private func signature(of body: Data, keyID: String) async throws -> Signature {
+    private func signature(of body: Data) async throws -> Signature {
+        let keyID = try await registeredKeyID()
         let hash = Data(SHA256.hash(data: body))
-        let assertion = try await device.assertion(keyID: keyID, bodyHash: hash)
+        let assertion: Data
+        do {
+            assertion = try await device.assertion(keyID: keyID, bodyHash: hash)
+        } catch let error as DCError where Self.isKeyGone(error) {
+            try identity.forgetAttestKeyID(keyID)
+            throw error
+        }
         let headers = ["x-app-key": keyID, "x-app-assertion": assertion.base64EncodedString()]
         return Signature(keyID: keyID, headers: headers)
     }
 
-    /// 註冊成功才存：一把金鑰只能驗一次，半路失敗的留著也不能再用。
+    /// 伺服器收下了才存成能簽的那把。
     private func registeredKeyID() async throws -> String {
         if let stored = try identity.attestKeyID() {
             return stored
         }
-        let keyID = try await device.generateKey()
+        let keyID = try await unregisteredKeyID()
         let challenge = try await newChallenge()
-        // 簽的是那串字的 UTF-8，不先解 base64。
-        let hash = Data(SHA256.hash(data: Data(challenge.utf8)))
-        let attestation = try await device.attestation(keyID: keyID, challengeHash: hash)
+        let proof = try await attest(keyID, challenge: challenge)
         let form = RegisterForm(
             keyId: keyID,
-            attestation: attestation.base64EncodedString(),
+            attestation: proof.base64EncodedString(),
             challenge: challenge
         )
         _ = try await post(ServerTransport.registerPath, JSONEncoder().encode(form))
         try identity.saveAttestKeyID(keyID)
         return keyID
+    }
+
+    private func unregisteredKeyID() async throws -> String {
+        if let stored = try identity.unregisteredKeyID() {
+            return stored
+        }
+        let keyID = try await device.generateKey()
+        try identity.saveUnregisteredKeyID(keyID)
+        return keyID
+    }
+
+    /// Apple 一時連不上時，照它的規定之後拿同一把再試；其他結果那把都不能再驗一次，不留。
+    private func attest(_ keyID: String, challenge: String) async throws -> Data {
+        // 簽的是那串字的 UTF-8，不先解 base64。
+        let hash = Data(SHA256.hash(data: Data(challenge.utf8)))
+        let proof: Data
+        do {
+            proof = try await device.attestation(keyID: keyID, challengeHash: hash)
+        } catch let error as DCError where error.code != .serverUnavailable {
+            try identity.forgetUnregisteredKeyID()
+            throw error
+        }
+        try identity.forgetUnregisteredKeyID()
+        return proof
     }
 
     private func newChallenge() async throws -> String {

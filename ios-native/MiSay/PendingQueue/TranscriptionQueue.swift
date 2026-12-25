@@ -74,6 +74,8 @@ final class TranscriptionQueue {
     var pendingRun: Task<Void, Never>?
     /// 邊錄邊轉那一輪（S4-1）；沒在錄是 nil。
     var liveRun: Task<Void, Never>?
+    /// 錄音中先整理一時沒成功，過了這個時間才再送（`tidyFinishedChunks`）。
+    @ObservationIgnored var liveTidyResumesAt = Date.distantPast
     /// K3 接著錄：錄音檔名 → 要接到哪一篇；口語稿存好後換成「新那篇的 id → 要接到哪一篇」。
     /// 只記在記憶體：App 被殺的話，那段會變成獨立的一篇，字不會丟。
     var appendTargets: [String: AppendTarget] = [:]

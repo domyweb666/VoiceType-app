@@ -63,6 +63,11 @@ struct TrialReminder {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         let pending = await center.pendingNotificationRequests()
+        // 走自己的金鑰時整個 App 沒有 Plus 的畫面，點了通知也沒有地方去。
+        guard store.route == .server else {
+            remove()
+            return
+        }
         guard store.hasAnswer else {
             return
         }

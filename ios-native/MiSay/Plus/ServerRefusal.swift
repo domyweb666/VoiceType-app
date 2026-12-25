@@ -12,6 +12,13 @@ struct ServerRefusal: Error, Equatable {
         case refused
     }
 
+    /// 過一會兒就會好的：不算被拒絕，可以自動接著做。
+    private static let temporaryErrors: Set = [
+        "ai_down", "ai_busy", "unavailable", "too_fast", "busy",
+    ]
+    /// AI 做了但不能用：再送一次就再花一次錢，讓他自己按。
+    private static let unusableAnswers: Set = ["cut_off", "bad_output"]
+
     let statusCode: Int
     let error: String
     let message: String
@@ -28,13 +35,17 @@ struct ServerRefusal: Error, Equatable {
         Code(rawValue: error)
     }
 
-    /// 錄音中先整理碰到這幾種就停：每 15 秒再送一次只會把一天的次數用光，等按停止再說。
+    var isTemporary: Bool {
+        Self.temporaryErrors.contains(error)
+    }
+
+    /// 錄音中先整理碰到這幾種就停到錄完：再送還是一樣，或會再花一次錢。
     var stopsLivePolishing: Bool {
         switch code {
-        case .needsPurchase, .quota, .tooMany, .budget:
+        case .needsPurchase, .quota, .tooMany, .budget, .refused:
             true
-        case .priceChanged, .refused, nil:
-            false
+        case .priceChanged, nil:
+            Self.unusableAnswers.contains(error)
         }
     }
 

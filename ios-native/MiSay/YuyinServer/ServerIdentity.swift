@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// 芋音伺服器認人用的兩筆，都在 Keychain：`account` 與 App Attest 的 keyId。內容不進錯誤、不進紀錄。
+/// 芋音伺服器認人用的，都在 Keychain：`account` 與 App Attest 的 keyId。內容不進錯誤、不進紀錄。
 /// `account` 重裝還在，「清除所有資料」也不刪：每週的免費額度記在它上面，刪了等於再拿一份。
 struct ServerIdentity {
     enum Failure: Error, Equatable {
@@ -12,13 +12,14 @@ struct ServerIdentity {
     private enum Item: String {
         case account
         case attestKey = "attest-key"
+        case unregisteredKey = "attest-key-unregistered"
     }
 
     static let defaultService = "org.domyweb.misay.server"
 
     private let service: String
 
-    /// 測試傳自己的名字，不碰到真的那兩筆。
+    /// 測試傳自己的名字，不碰到真的那幾筆。
     init(service: String = ServerIdentity.defaultService) {
         self.service = service
     }
@@ -48,6 +49,20 @@ struct ServerIdentity {
         if try read(.attestKey) == used {
             try delete(.attestKey)
         }
+    }
+
+    /// 產生了、伺服器還沒收下的那把：不能拿來簽，只能拿來註冊。
+    func unregisteredKeyID() throws -> String? {
+        try read(.unregisteredKey)
+    }
+
+    func saveUnregisteredKeyID(_ keyID: String) throws {
+        try delete(.unregisteredKey)
+        try add(keyID, as: .unregisteredKey)
+    }
+
+    func forgetUnregisteredKeyID() throws {
+        try delete(.unregisteredKey)
     }
 
     private func query(_ item: Item) -> [String: Any] {

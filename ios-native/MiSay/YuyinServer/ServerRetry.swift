@@ -21,7 +21,7 @@ struct ServerRetry {
         case newKey
         /// 手機時間不準：照伺服器的時間（秒）補正再送。
         case fixClock(serverSeconds: Double)
-        /// 手機以為買了、伺服器說沒有：重拿一次交易，真的不一樣才再送。
+        /// 手機可能買了、伺服器說沒有：重拿一次交易，真的不一樣才再送。
         case checkPurchase
         case stop
     }
@@ -53,8 +53,8 @@ struct ServerRetry {
         return .wait(seconds: seconds)
     }
 
-    /// `sentPurchase`：這次有沒有帶訂閱的交易。認不得的代碼一律不再送。
-    mutating func after(_ refused: RefusedReply, sentPurchase: Bool) -> Step {
+    /// `mayBePaid`：這次帶了訂閱的交易，或 Apple 還沒回答有沒有買。認不得的代碼一律不再送。
+    mutating func after(_ refused: RefusedReply, mayBePaid: Bool) -> Step {
         switch refused.code {
         case "ai_down", "ai_busy", "unavailable":
             afterLost()
@@ -67,10 +67,10 @@ struct ServerRetry {
         case "attest_failed":
             signAgain()
         case "needs_purchase":
-            checkPurchase(sentPurchase)
+            checkPurchase(mayBePaid)
         case "quota":
-            // 帶了交易卻照免費的字數算：伺服器不認那筆交易，跟 `needs_purchase` 同一回事。
-            checkPurchase(sentPurchase && refused.unit == "chars")
+            // 可能買了卻照免費的字數算：伺服器沒拿到或不認那筆交易，跟 `needs_purchase` 同一回事。
+            checkPurchase(mayBePaid && refused.unit == "chars")
         default:
             .stop
         }
