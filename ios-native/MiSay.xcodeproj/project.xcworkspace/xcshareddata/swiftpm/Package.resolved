@@ -1,0 +1,15 @@
+{
+  "originHash" : "5c921056013e781fd6f0c58fba996c33b1892fcd80c8714e8dd8e618ef4763aa",
+  "pins" : [
+    {
+      "identity" : "veggiekit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/domyweb666/VeggieKit",
+      "state" : {
+        "revision" : "2e93f151ca1317e9a6277440bc4199c3bc27cb83",
+        "version" : "1.0.2"
+      }
+    }
+  ],
+  "version" : 3
+}

@@ -1,0 +1,26 @@
+# Xcode Cloud 專用的專案描述檔：整份照 project.yml，只把簽章改成自動。
+# GitHub Actions（ios-release.yml、ios-native-ci.yml）還是用 project.yml，這個檔不影響它們。
+#
+# 為什麼要分兩份：Xcode Cloud 封裝時自己帶 CODE_SIGN_STYLE=Automatic，用雲端代管的憑證簽。
+# project.yml 的 Release 寫死了描述檔名稱（手動簽章），兩個同時出現 xcodebuild 會直接報設定衝突。
+#
+# repo 裡的 MiSay.xcodeproj 就是照這份產的；ci_scripts/ci_post_clone.sh 每次編譯前也照這份重產。
+include:
+  - project.yml
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: 3ZT74P4WM2
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  MiSay:
+    settings:
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: ""
+  MiSayWidgets:
+    settings:
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: ""

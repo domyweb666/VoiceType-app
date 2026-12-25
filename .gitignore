@@ -65,8 +65,12 @@ dist/
 # VibeRails hook 計數檔（每台機器自己的）
 .vibe/.turn-count
 
-# 米說 SwiftUI（ios-native/）：Xcode 專案與 Info.plist 由 CI 用 XcodeGen 產生，不進 repo
-ios-native/*.xcodeproj/
+# 米說 SwiftUI（ios-native/）：Info.plist 由 CI 用 XcodeGen 產生，不進 repo。
+# MiSay.xcodeproj 從 2026-12-25 起進 repo：Xcode Cloud 要 repo 裡有專案檔才認得（照 project.xcode-cloud.yml 產的）。
+# 裡面的檔案清單不用手動維護，三條編譯路線開工前都會自己重產。只擋每個人自己的 Xcode 狀態。
+ios-native/*.xcodeproj/xcuserdata/
+ios-native/*.xcodeproj/project.xcworkspace/xcuserdata/
+ios-native/.xcode-cloud.generated.yml
 ios-native/MiSay/Info.plist
 ios-native/MiSayWidgets/Info.plist
 ios-native/DerivedData/

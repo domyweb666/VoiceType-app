@@ -1,4 +1,5 @@
-# 米說 iOS（SwiftUI）的專案描述檔。Xcode 專案不進 repo，CI 用 XcodeGen 照這份產生。
+# 米說 iOS（SwiftUI）的專案描述檔。CI 用 XcodeGen 照這份產生 Xcode 專案。
+# repo 裡那份 MiSay.xcodeproj 是給 Xcode Cloud 認專案用的（照 project.xcode-cloud.yml 產），不用手動改。
 # 名稱、Bundle ID、部署目標與 ios/README-release.md 的上架設定一致，片 A3 接簽章時不用改。
 name: MiSay
 
