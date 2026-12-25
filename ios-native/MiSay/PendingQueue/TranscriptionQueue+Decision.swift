@@ -38,7 +38,7 @@ extension TranscriptionQueue {
         guard decisions.choice(forRecordingAt: url) == .undecided else {
             throw RecordingDecisions.Failure.wrongState
         }
-        try decisions.save(.dropped(at: now), forRecordingAt: url)
+        try decisions.save(.dropped(now), forRecordingAt: url)
     }
 
     /// 「復原」、垃圾桶的「放回去」：都回到還沒決定。

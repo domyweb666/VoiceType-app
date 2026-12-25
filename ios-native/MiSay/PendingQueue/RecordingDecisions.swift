@@ -7,7 +7,7 @@ struct RecordingDecisions {
     enum Choice: Equatable {
         case undecided
         case kept
-        case dropped(at: Date)
+        case dropped(Date)
     }
 
     enum Failure: Error, Equatable {
@@ -44,7 +44,7 @@ struct RecordingDecisions {
         }
         // 沒記到哪天丟的，算不出何時到期：當成還沒決定，回到看得到的地方。
         if stored.choice == Self.droppedValue, let droppedAt = stored.droppedAt {
-            return .dropped(at: droppedAt)
+            return .dropped(droppedAt)
         }
         return .undecided
     }
