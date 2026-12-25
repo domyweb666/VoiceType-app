@@ -5,7 +5,7 @@ import SwiftUI
 extension APIKeySettingsView {
     /// 首次體驗檔第一節：金鑰欄旁要有「去申請」。網址是 Anthropic（Claude API）主控台的金鑰頁。
     static let applyURL = URL(string: "https://console.anthropic.com/settings/keys")
-    static let deleteNote = "之後錄的音會先收在待轉錄。"
+    static let deleteNote = "之後錄完一樣先問你要不要留。留下的會轉成文字，只是不會潤飾。"
 
     /// 沒金鑰時第一列整列可點，取代原本卡片外那行小字連結（I05）。
     @ViewBuilder

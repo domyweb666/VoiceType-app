@@ -76,8 +76,14 @@ struct RecordingSheetView: View {
             hasStarted = true
             await begin()
         }
-        .onAppear { RecordingLauncher.shared.panelOpened(panelID) }
-        .onDisappear { RecordingLauncher.shared.panelClosed(panelID) }
+        .onAppear {
+            RecordingLauncher.shared.panelOpened(panelID)
+            queue.panelOpened(panelID)
+        }
+        .onDisappear {
+            RecordingLauncher.shared.panelClosed(panelID)
+            queue.panelClosed(panelID)
+        }
         .onChange(of: recorder.isPaused) { _, paused in
             if paused {
                 phase = .interrupted

@@ -190,14 +190,16 @@ struct PendingListView: View {
     }
 
     private func delete(_ recording: PendingRecordings.Recording) {
-        do {
-            try PendingRecordings().delete(recording)
-            recordings.removeAll { $0.id == recording.id }
-            deleteFailed = false
-            deleteCount += 1
-            onChange()
-        } catch {
-            deleteFailed = true
+        Task {
+            do {
+                try await queue.deletePending(recording)
+                recordings.removeAll { $0.id == recording.id }
+                deleteFailed = false
+                deleteCount += 1
+                onChange()
+            } catch {
+                deleteFailed = true
+            }
         }
     }
 }

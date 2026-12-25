@@ -41,7 +41,9 @@ final class RecordingDecisionTests: XCTestCase {
     // MARK: - 沒按留下什麼都不送
 
     func test還沒決定_整理_續轉_錄音中_先轉給人看_都不送() async throws {
-        let recording = try makeRecording()
+        // 要長到真的切得出段：不夠長的話錄音中那一輪本來就沒東西可送，漏了也看不出來。
+        let recording = try makeRecording(seconds: 12 * 60)
+        XCTAssertEqual(try WAVSegmenter.finishedSegments(ofLive: recording).count, 2)
         let queue = try makeQueue()
         try leaveOnly(recording, for: queue)
 
@@ -55,6 +57,16 @@ final class RecordingDecisionTests: XCTestCase {
         XCTAssertEqual(single, .notKept)
         XCTAssertEqual(queue.previews[recording.lastPathComponent], .waitsForKeep)
         XCTAssertEqual(FakeOpenAIServer.requestCount, 0, "選了 OpenAI 轉錄，留下前聲音也不准送")
+
+        queue.settings.transcriptionEngine = .appleOnDevice
+        await queue.runLiveRound(ofLive: recording, progressAt: recording)
+        XCTAssertNotNil(
+            try RecordingTranscriptionJob().loadProgress(for: recording).segments,
+            "這一輪真的切了段、試著在手機上轉"
+        )
+        queue.startPreview(recordingAt: recording)
+        await queue.waitForPreview(ofRecordingNamed: recording.lastPathComponent)
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 0, "手機轉不出來也不准改送出去")
         XCTAssertTrue(FileManager.default.fileExists(atPath: recording.path))
     }
 
@@ -233,18 +245,18 @@ private extension RecordingDecisionTests {
         queue.refusedRecordings = Set(others).subtracting([recording.lastPathComponent])
     }
 
-    func makeRecording() throws -> URL {
+    func makeRecording(seconds: Int = 60) throws -> URL {
         let url = try PendingRecordings().directoryURL()
             .appending(path: "rec-\(UUID().uuidString).wav")
         recordings.append(url)
-        try writeSilence(to: url)
+        try writeSilence(to: url, seconds: seconds)
         return url
     }
 
-    /// 一分鐘的靜音：不到一段。
-    func writeSilence(to url: URL) throws {
+    /// 預設一分鐘的靜音：不到一段。
+    func writeSilence(to url: URL, seconds: Int = 60) throws {
         var writer = try WAVFileWriter(creatingAt: url)
-        try writer.append(pcm: Data(repeating: 0, count: 60 * 32000))
+        try writer.append(pcm: Data(repeating: 0, count: seconds * 32000))
         try writer.finish()
     }
 

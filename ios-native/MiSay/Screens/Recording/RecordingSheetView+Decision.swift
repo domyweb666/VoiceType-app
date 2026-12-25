@@ -11,14 +11,14 @@ extension RecordingSheetView {
         case process(URL)
     }
 
+    enum SetAsideKind: Equatable {
+        case dropped
+        case later
+    }
+
     /// 這段沒有留下來整理：丟掉了，或先放著。
     struct SetAside: Equatable {
-        enum Kind: Equatable {
-            case dropped
-            case later
-        }
-
-        let kind: Kind
+        let kind: SetAsideKind
         let recording: PendingRecordings.Recording
     }
 

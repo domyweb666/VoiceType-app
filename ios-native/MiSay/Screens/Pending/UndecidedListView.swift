@@ -80,11 +80,6 @@ struct UndecidedListView: View {
             await previewAll()
         }
         .onChange(of: queue.previews) { _, _ in reloadTexts() }
-        .onChange(of: player.failedURL) { _, failed in
-            if failed != nil {
-                problem = RecordingDecisionView.playFailed
-            }
-        }
         .onDisappear { player.stop() }
     }
 
@@ -154,45 +149,17 @@ struct UndecidedListView: View {
 private extension UndecidedListView {
     func card(_ recording: PendingRecordings.Recording) -> some View {
         let time = Self.dayAndTime(recording.recordedAt)
-        let length = RecordingSheetView.formatSpoken(recording.durationSeconds)
         return VStack(alignment: .leading, spacing: Token.Space.m) {
             HStack(spacing: Token.Space.m) {
                 RecordingPlayButton(
                     isPlaying: player.isPlaying(recording.url),
                     subject: "\(time) 那段"
                 ) {
-                    problem = nil
-                    player.toggle(recording.url)
+                    problem = player.toggle(recording.url) ? nil : RecordingDecisionView.playFailed
                 }
-                VStack(alignment: .leading, spacing: Token.Space.xs) {
-                    Text("\(time) · \(length)")
-                        .font(Token.Fonts.footnote)
-                        .foregroundStyle(Token.Colors.textSecondary)
-                    Text(Self.rowText(
-                        texts[recording.id] ?? "",
-                        state: queue.previews[recording.id]
-                    ))
-                    .font(Token.Fonts.body)
-                    .foregroundStyle(Token.Colors.textPrimary)
-                    .lineLimit(1)
-                }
+                cardText(recording, time: time)
             }
-            HStack(spacing: Token.Space.m) {
-                Button("不要") { drop(recording) }
-                    .buttonStyle(SurfaceButtonStyle(
-                        ink: Token.Colors.danger,
-                        fill: Token.Colors.sunkenBackground,
-                        minHeight: Token.Shape.minTap
-                    ))
-                    .accessibilityLabel("不要 \(time) 那段")
-                Button("整理") { keep(recording) }
-                    .buttonStyle(SurfaceButtonStyle(
-                        ink: Token.Colors.onAccent,
-                        fill: Token.Colors.textPrimary,
-                        minHeight: Token.Shape.minTap
-                    ))
-                    .accessibilityLabel("整理 \(time) 那段")
-            }
+            cardButtons(recording, time: time)
         }
         .padding(Token.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -200,6 +167,41 @@ private extension UndecidedListView {
             Token.Colors.rowBackground,
             in: RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
         )
+    }
+
+    func cardText(_ recording: PendingRecordings.Recording, time: String) -> some View {
+        let length = RecordingSheetView.formatSpoken(recording.durationSeconds)
+        return VStack(alignment: .leading, spacing: Token.Space.xs) {
+            Text("\(time) · \(length)")
+                .font(Token.Fonts.footnote)
+                .foregroundStyle(Token.Colors.textSecondary)
+            Text(Self.rowText(
+                texts[recording.id] ?? "",
+                state: queue.previews[recording.id]
+            ))
+            .font(Token.Fonts.body)
+            .foregroundStyle(Token.Colors.textPrimary)
+            .lineLimit(1)
+        }
+    }
+
+    func cardButtons(_ recording: PendingRecordings.Recording, time: String) -> some View {
+        HStack(spacing: Token.Space.m) {
+            Button("不要") { drop(recording) }
+                .buttonStyle(SurfaceButtonStyle(
+                    ink: Token.Colors.danger,
+                    fill: Token.Colors.sunkenBackground,
+                    minHeight: Token.Shape.minTap
+                ))
+                .accessibilityLabel("不要 \(time) 那段")
+            Button("整理") { keep(recording) }
+                .buttonStyle(SurfaceButtonStyle(
+                    ink: Token.Colors.onAccent,
+                    fill: Token.Colors.textPrimary,
+                    minHeight: Token.Shape.minTap
+                ))
+                .accessibilityLabel("整理 \(time) 那段")
+        }
     }
 
     @ViewBuilder

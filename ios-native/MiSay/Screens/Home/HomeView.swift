@@ -59,7 +59,7 @@ struct HomeView: View {
                     onOpenSettings: openSettingsFromSheet,
                     start: recordingStart,
                     onSetAside: noteSetAside,
-                    onClose: { isRecordingShown = false }
+                    onClose: { [shownID = recordingID] in closeRecording(shownID) }
                 )
                 .id(recordingID)
                 // 分頁列收起來後底下多一截，補回去，停止鈕才會在剛剛按開始的位置。
@@ -142,7 +142,8 @@ struct HomeView: View {
             return
         }
         hasStartedPendingRun = true
-        queue.startPendingRun()
+        // 從「還沒決定」按整理回來也會跑到這裡，那時整理面板正要打開。
+        queue.startPendingRun(isPanelOpening: isRecordingShown)
         CorrectedWordsRunner.start()
     }
 
@@ -165,6 +166,13 @@ struct HomeView: View {
         recordingStart = start
         recordingID = UUID()
         isRecordingShown = true
+    }
+
+    /// 收起來的那次整理可能晚一點才跑完、又叫一次關閉：已經換成新的一段就不理它。
+    private func closeRecording(_ shownID: UUID) {
+        if shownID == recordingID {
+            isRecordingShown = false
+        }
     }
 
     /// 「還沒決定的錄音」按了整理：清單收掉，這頁換成整理中。

@@ -4,15 +4,16 @@ import SwiftUI
 /// 還沒問過就在這時問：錄音停了、字也轉好了，下一步才要送。
 extension RecordingResultView {
     static func keptRawMessage(isInEditor: Bool, isMerged: Bool, isWaiting: Bool) -> String {
-        guard isInEditor else {
-            return "這是剛轉好的口語稿，沒有送給 AI 整理。"
-        }
         if isMerged {
-            return "剛才錄的已經放回文稿裡，沒有送給 AI 整理。"
+            let subject = isInEditor ? "剛才錄的" : "這段"
+            return "\(subject)已經放回文稿裡，沒有送給 AI 整理。"
         }
-        return isWaiting
-            ? "沒有送給 AI 整理，口語稿等一下會放回文稿裡。"
-            : "沒有送給 AI 整理，口語稿另外存成一篇，在文字稿清單裡。"
+        if isWaiting {
+            return "沒有送給 AI 整理，口語稿等一下會放回文稿裡。"
+        }
+        return isInEditor
+            ? "沒有送給 AI 整理，口語稿另外存成一篇，在文字稿清單裡。"
+            : "這是剛轉好的口語稿，沒有送給 AI 整理。"
     }
 
     /// 說過「先不要」的不再問，等他自己按「用 AI 整理」。面板收起來了就沒有畫面可以問。
@@ -33,9 +34,11 @@ extension RecordingResultView {
     }
 
     /// 原篇在忙的時候會晚一點才接上，面板還開著，所以也看流水記的。
+    /// 先放著、之後從錄音頁留下的補錄沒有 `returningTo`，只看流水記的：手上是那段自己，或已經是接好的原篇。
     private func isBackInDraft(_ transcript: Transcript) -> Bool {
         guard let returningTo else {
-            return false
+            return queue.mergedAppends[transcript.id] != nil
+                || queue.mergedAppends.values.contains(transcript.id)
         }
         return transcript.id == returningTo || queue.mergedAppends[transcript.id] == returningTo
     }

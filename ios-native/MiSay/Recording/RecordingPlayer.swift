@@ -11,27 +11,27 @@ final class RecordingPlayer {
     private(set) var playingURL: URL?
     /// 播到幾成，0 到 1；沒在播、播完了是 0。
     private(set) var progress: Double = 0
-    /// 打不開的那一段。
-    private(set) var failedURL: URL?
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private var ticking: Task<Void, Never>?
+    /// 這個播放器開過聲音，停的時候才需要還；沒播過的離開那一頁什麼都不動。
+    @ObservationIgnored private var hasUsedAudioSession = false
 
     func isPlaying(_ url: URL) -> Bool {
         playingURL == url
     }
 
-    func toggle(_ url: URL) {
+    /// 放不出來回 false。用回傳值，不記成狀態：同一段連續兩次放不出來，狀態沒變，畫面第二次收不到。
+    func toggle(_ url: URL) -> Bool {
         if isPlaying(url) {
             player?.pause()
             playingURL = nil
             ticking?.cancel()
-            return
+            return true
         }
         guard let player = loadedPlayer(for: url), player.play() else {
-            failedURL = url
-            return
+            stop()
+            return false
         }
-        failedURL = nil
         playingURL = url
         ticking?.cancel()
         ticking = Task { [weak self] in
@@ -42,9 +42,19 @@ final class RecordingPlayer {
                 }
             }
         }
+        return true
     }
 
+    /// 停下來，並把聲音還給別的 App：播之前正在放的音樂才會接回去。
     func stop() {
+        unload()
+        if hasUsedAudioSession {
+            hasUsedAudioSession = false
+            RecordingAudioSession.deactivateAfterPlayback()
+        }
+    }
+
+    private func unload() {
         ticking?.cancel()
         ticking = nil
         player?.stop()
@@ -68,7 +78,8 @@ final class RecordingPlayer {
         if let player, player.url == url {
             return player
         }
-        stop()
+        unload()
+        hasUsedAudioSession = true
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
             let loaded = try AVAudioPlayer(contentsOf: url)

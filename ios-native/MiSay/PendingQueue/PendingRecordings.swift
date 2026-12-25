@@ -84,6 +84,7 @@ struct PendingRecordings {
             do {
                 let dataByteCount = try WAVFileWriter.repairHeader(at: file)
                 if dataByteCount == 0 {
+                    try deleteSidecars(ofEmptyRecordingNamed: file.lastPathComponent)
                     try fileManager.removeItem(at: file)
                     continue
                 }
@@ -94,6 +95,13 @@ struct PendingRecordings {
             }
         }
         return recovered
+    }
+
+    /// 一開錄就先寫在待轉錄資料夾的兩個小檔（接回哪裡、標的重點）。空檔丟掉時一起刪，不然沒有人會再清它們。
+    private func deleteSidecars(ofEmptyRecordingNamed name: String) throws {
+        let destination = try directoryURL().appending(path: name)
+        RecordingAppendTargets().delete(forRecordingAt: destination)
+        RecordingMarks().delete(forRecordingAt: destination)
     }
 
     /// 片 C6：最新的在最上面。

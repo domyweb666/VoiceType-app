@@ -14,4 +14,9 @@ final class RecordingAudioSessionTests: XCTestCase {
             [.allowBluetoothHFP, .bluetoothHighQualityRecording]
         )
     }
+
+    func test重播停了_已經換成錄音的工作階段不准關() {
+        XCTAssertTrue(RecordingAudioSession.canDeactivateAfterPlayback(.playback))
+        XCTAssertFalse(RecordingAudioSession.canDeactivateAfterPlayback(.record))
+    }
 }

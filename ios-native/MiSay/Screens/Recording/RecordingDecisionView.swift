@@ -70,11 +70,6 @@ struct RecordingDecisionView: View {
             peaks = await Self.loadPeaks(of: recordingURL)
         }
         .onChange(of: previewState) { _, _ in reloadText() }
-        .onChange(of: player.failedURL) { _, failed in
-            if failed != nil {
-                problem = Self.playFailed
-            }
-        }
         .onDisappear { player.stop() }
     }
 
@@ -124,7 +119,7 @@ struct RecordingDecisionView: View {
         }
     }
 
-    private func setAside(_ kind: RecordingSheetView.SetAside.Kind) {
+    private func setAside(_ kind: RecordingSheetView.SetAsideKind) {
         guard !hasChosen else {
             return
         }
@@ -159,8 +154,7 @@ private extension RecordingDecisionView {
                 subject: "這段錄音",
                 isProminent: true
             ) {
-                problem = nil
-                player.toggle(recordingURL)
+                problem = player.toggle(recordingURL) ? nil : Self.playFailed
             }
             bars
             Text(RecordingSheetView.formatElapsed(recording.durationSeconds))

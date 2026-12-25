@@ -5,7 +5,7 @@ import UIKit
 /// 方塊 M2 的流水（片 D5）：停止 → 收檔 → 使用者按「留下」（`+Decision`）→ 判斷有金鑰 → 轉錄 → 口語稿存進歷史後才刪錄音檔 → 潤飾 → 草稿存進同一篇。
 /// 條件齊了從最舊的開始自動續轉；某一筆失敗就停、不重跑（安全標準四）。同一段不會同時送兩次（inFlight）。
 /// 畫面只讀 `activity`；要觸發用 `process` 或 `processPending`。
-/// 拆檔（S2-0）：本檔是一筆的轉錄與存口語稿，`+Polishing` 潤飾、`+Pending` 自動續轉、`+Append` 接著錄接回去。
+/// 拆檔（S2-0）：本檔是一筆的轉錄，`+Saving` 存口語稿，`+Polishing` 潤飾、`+Pending` 自動續轉、`+Append` 接著錄接回去。
 @Observable
 @MainActor
 final class TranscriptionQueue {
@@ -95,6 +95,12 @@ final class TranscriptionQueue {
 
     @ObservationIgnored var previewTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored var waitingForPreview: Set<String> = []
+    /// 正在刪的錄音：等它先轉停下的那一筆醒來時，看到就不往下走。
+    @ObservationIgnored var deletingRecordings: Set<String> = []
+    /// 開著的錄音面板（首頁的、文字稿頁的）。開著就不自動續轉，不然會搶走面板剛留下的那段。
+    @ObservationIgnored var openPanels: Set<UUID> = []
+    /// 面板開著時有人要續轉，收起來再補跑。
+    @ObservationIgnored var runsWhenPanelsClose = false
     var lastBackgroundedAt: Date?
     private let workingHold = BackgroundTimeHold()
 
@@ -127,7 +133,16 @@ final class TranscriptionQueue {
         guard isKept(url) else {
             return .notKept
         }
-        await finishPreviewBeforeProcessing(url.lastPathComponent)
+        let name = url.lastPathComponent
+        await finishPreviewBeforeProcessing(name)
+        // 等的時候這一輪被取消了，或這段被刪掉了：不往下走，也不佔住 `inFlight` 擋到別人。
+        let exists = FileManager.default.fileExists(atPath: url.path)
+        guard !Task.isCancelled, exists, !deletingRecordings.contains(name) else {
+            if !inFlight.contains(name) {
+                resetActivity(ifShowing: name)
+            }
+            return nil
+        }
         return await processKept(recordingAt: url)
     }
 
@@ -205,69 +220,6 @@ final class TranscriptionQueue {
             DiagnosticLog.shared.record("轉錄停下，等一下再試：\(type(of: error))")
             return .failure(StoppedOutcome(value: .transcriptionFailed(.malformedResponse)))
         }
-    }
-
-    /// 口語稿落地之後才准把錄音搬離待轉錄（安全標準二）；搬好之後才清進度檔，
-    /// 不然錄音搬不走時進度也沒了，下一輪只能整段重送。S2-5 起錄音不刪，搬進留存區等文字稿存好再留 7 天。
-    private func saveRawThenRetainRecording(
-        _ rawText: String,
-        recordingAt url: URL,
-        job: RecordingTranscriptionJob
-    ) -> Result<Transcript, StoppedOutcome> {
-        let name = url.lastPathComponent
-        let transcript: Transcript
-        let target: AppendTarget?
-        do {
-            target = try appendTarget(forRecordingAt: url)
-            transcript = try makeTranscript(rawText, recordingAt: url, job: job)
-            try store.save(transcript)
-        } catch RecordingTranscriptionJob.Failure.cannotReadProgress {
-            return .failure(StoppedOutcome(value: .progressUnreadable))
-        } catch RecordingAppendTargets.Failure.cannotRead {
-            return .failure(StoppedOutcome(value: .progressUnreadable))
-        } catch {
-            return .failure(StoppedOutcome(value: .storageFailed))
-        }
-        appendTargets[name] = nil
-        RecordingAppendTargets().delete(forRecordingAt: url)
-        if let target {
-            appendTargetsByTranscript[transcript.id] = target
-        }
-        do {
-            try retained.retain(recordingAt: url, for: transcript.id)
-        } catch {
-            return .failure(StoppedOutcome(value: .recordingNotDeleted(transcript)))
-        }
-        job.cleanUp(recordingAt: url)
-        RecordingMarks().delete(forRecordingAt: url)
-        // 錄音已經搬走，記號留著也沒有東西可以送；刪不掉不算錯。
-        try? RecordingDecisions().clear(forRecordingAt: url)
-        return .success(transcript)
-    }
-
-    /// 進度檔一時讀不到就丟錯：id 對不上會多一篇，錄音與進度都還在，下一輪再來。
-    private func makeTranscript(
-        _ rawText: String,
-        recordingAt url: URL,
-        job: RecordingTranscriptionJob
-    ) throws -> Transcript {
-        let name = url.lastPathComponent
-        let duration = (try? pending.list().first { $0.id == name }?.durationSeconds) ?? 0
-        var transcript = try Transcript(
-            id: job.transcriptID(forRecordingAt: url),
-            durationSeconds: duration,
-            rawText: rawText,
-            possiblyMissingSegments: job.possiblyMissingSegments(forRecordingAt: url),
-            polishedChunks: job.polishedChunks(
-                matching: rawText,
-                polishedWith: polishSettingsKey,
-                forRecordingAt: url
-            )
-        )
-        let marks = RecordingMarks().load(forRecordingAt: url)
-        transcript.marks = marks.isEmpty ? nil : marks
-        transcript.timeline = try job.timeline(forRecordingAt: url)
-        return transcript
     }
 
     private func keepWorkingIfBusy() {

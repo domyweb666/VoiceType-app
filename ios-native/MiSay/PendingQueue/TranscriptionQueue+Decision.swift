@@ -53,10 +53,7 @@ extension TranscriptionQueue {
     /// 垃圾桶的「立刻刪除」與到期清除。還在轉字的先停下、等它收完：不等的話，它會在刪完之後又寫出一份字。
     func deleteDropped(recordingAt url: URL) async throws {
         let name = url.lastPathComponent
-        if let task = previewTasks[name] {
-            task.cancel()
-            await task.value
-        }
+        await stopPreview(ofRecordingNamed: name)
         // 等的時候可能被放回去了，再看一次。
         guard case .dropped = RecordingDecisions().choice(forRecordingAt: url) else {
             throw RecordingDecisions.Failure.wrongState
@@ -64,6 +61,26 @@ extension TranscriptionQueue {
         try pending.deleteDropped(recordingAt: url)
         previews[name] = nil
         appendTargets[name] = nil
+    }
+
+    /// 待轉錄清單的「刪除這個錄音」。跟上面一樣，先等手機先轉的那一步停下來才刪。
+    /// 正在等它的整理流水也會醒來，看到 `deletingRecordings` 就不往下走。
+    func deletePending(_ recording: PendingRecordings.Recording) async throws {
+        let name = recording.id
+        deletingRecordings.insert(name)
+        defer { deletingRecordings.remove(name) }
+        await stopPreview(ofRecordingNamed: name)
+        try pending.delete(recording)
+        previews[name] = nil
+        appendTargets[name] = nil
+    }
+
+    private func stopPreview(ofRecordingNamed name: String) async {
+        guard let preview = previewTasks[name] else {
+            return
+        }
+        preview.cancel()
+        await preview.value
     }
 
     /// 放滿 30 天的真的刪掉（跟文字稿的垃圾桶同一個天數），回刪了幾段。刪不掉的下次再試。
@@ -146,13 +163,19 @@ extension TranscriptionQueue {
     }
 
     /// 按了留下、但手機還在轉：不打斷也不重轉，等它做完再往下走。等的時候「整理中」照樣看得到第幾段。
+    /// 等的這一輪被取消（回到前景時取消卡住的續轉），先轉的也一起停：不停的話這一輪收不完，新的一輪開始不了。
+    /// 轉好的段都在進度檔裡，之後從停下的那段接著做。
     func finishPreviewBeforeProcessing(_ name: String) async {
-        guard previewTasks[name] != nil else {
+        guard let preview = previewTasks[name] else {
             return
         }
         waitingForPreview.insert(name)
         showPreviewProgress(of: name)
-        await waitForPreview(ofRecordingNamed: name)
+        await withTaskCancellationHandler {
+            await preview.value
+        } onCancel: {
+            preview.cancel()
+        }
         waitingForPreview.remove(name)
     }
 

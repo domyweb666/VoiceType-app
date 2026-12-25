@@ -38,23 +38,34 @@ final class AIConsentQueueTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let live = directory.appending(path: "live.wav")
         var writer = try WAVFileWriter(creatingAt: live)
-        try writer.append(pcm: Data(repeating: 0, count: 60 * 32000))
+        // 12 分鐘才切得出錄完的段（每段最長 330 秒）；太短的話沒有東西可送，漏了也看不出來。
+        try writer.append(pcm: Data(repeating: 0, count: 12 * 60 * 32000))
+        let segments = try WAVSegmenter.finishedSegments(ofLive: live)
+        XCTAssertEqual(segments.count, 2)
         let finalURL = directory.appending(path: "final.wav")
         let job = RecordingTranscriptionJob()
-        var progress = RecordingTranscriptionJob.Progress()
         let sentence = String(repeating: "字", count: 999) + "。"
-        progress.segmentTexts[0] = String(repeating: sentence, count: 3)
-        try job.saveProgress(progress, for: finalURL)
         let queue = try makeQueue()
 
-        await queue.runLiveRound(ofLive: live, progressAt: finalURL)
-        settings.grantAIConsent()
-        settings.declineAIConsent()
-        await queue.runLiveRound(ofLive: live, progressAt: finalURL)
-        settings.grantAIConsent()
-        await queue.runLiveRound(ofLive: live, progressAt: finalURL)
-        XCTAssertEqual(FakeOpenAIServer.requestCount, 0)
-        XCTAssertEqual(try job.loadProgress(for: finalURL).polishedDrafts, [])
+        for engine in [TranscriptionEngine.appleOnDevice, .openAI] {
+            queue.settings.transcriptionEngine = engine
+            for answer in [AIConsent.notAsked, .declined, .granted] {
+                switch answer {
+                case .notAsked: settings.resetAIConsent()
+                case .declined: settings.declineAIConsent()
+                case .granted: settings.grantAIConsent()
+                }
+                // 第一段轉好了、夠潤飾一塊；第二段還沒轉。每一輪都從這裡開始，才都有東西可漏。
+                var progress = RecordingTranscriptionJob.Progress()
+                progress.adopt(segments)
+                progress.segmentTexts[0] = String(repeating: sentence, count: 3)
+                try job.saveProgress(progress, for: finalURL)
+
+                await queue.runLiveRound(ofLive: live, progressAt: finalURL)
+                XCTAssertEqual(FakeOpenAIServer.requestCount, 0, "\(engine) \(answer)")
+                XCTAssertEqual(try job.loadProgress(for: finalURL).polishedDrafts, [])
+            }
+        }
     }
 
     func test不同意_口語稿留著_不算失敗_同意後接著整理() async throws {
@@ -136,11 +147,16 @@ final class AIConsentQueueTests: XCTestCase {
     private func makeQueue() throws -> TranscriptionQueue {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
-        let client = ClaudeClient(session: URLSession(configuration: configuration))
+        let session = URLSession(configuration: configuration)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         return TranscriptionQueue(
-            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
+            // 轉錄也接假的伺服器：真的漏送時數得到，也不會連出去。
+            transcriber: Transcriber(
+                client: OpenAIClient(session: session),
+                retryBaseDelaySeconds: 0.01
+            ),
+            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
             settings: AppSettings(defaults: defaults)
         )
     }
