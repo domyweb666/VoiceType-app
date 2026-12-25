@@ -81,6 +81,9 @@ struct TranscriptDetailView: View {
     @FocusState var isTitleFocused: Bool
     @State var showsRecorder = false
     @State var recordInsertion: InsertionPoint?
+    /// 2026-12-25 錄完先問：面板從哪一步開始、剛才那段沒留下來整理的話是丟掉還是先放著（`+RecordHere`）。
+    @State var recorderStart = RecordingSheetView.Start.record
+    @State var recordingSetAside: RecordingSheetView.SetAside?
     @State var editorToken = UUID()
     @FocusState var isSystemEditorFocused: Bool
 

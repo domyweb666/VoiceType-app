@@ -126,6 +126,8 @@ private extension ConsentOfferShownTests {
         var writer = try WAVFileWriter(creatingAt: url)
         try writer.append(pcm: Data(repeating: 0, count: 60 * 32000))
         try writer.finish()
+        // 這裡測的是留下之後的事。
+        try RecordingDecisions().save(.kept, forRecordingAt: url)
         return url
     }
 }

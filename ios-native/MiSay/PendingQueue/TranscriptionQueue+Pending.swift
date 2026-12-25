@@ -1,6 +1,7 @@
 import Foundation
 
-/// 自動續轉（片 D5、S2-4）：首頁出現、回到前景時叫。先把待轉錄的錄音一筆一筆做完，
+/// 自動續轉（片 D5、S2-4）：首頁出現、回到前景時叫。先把留下的錄音一筆一筆做完
+/// （還沒決定的、丟掉的不碰），
 /// 再補潤飾沒做完的篇（停止後鎖屏、斷網、App 被殺都可能停在潤飾中間）。
 extension TranscriptionQueue {
     /// 只補這麼近的篇：更早的沒有文字稿，多半是潤飾一直失敗、使用者自己決定放著，
@@ -50,7 +51,7 @@ extension TranscriptionQueue {
     /// 進度一時讀不到的只跳過那一筆：不擋後面的，下一輪再試。
     func processPending() async {
         // 首頁出現、回到前景都會叫；同一時間只跑一輪，不然兩輪會交錯、「失敗就停」就不準了。
-        guard !isProcessingPending, let recordings = try? pending.list() else {
+        guard !isProcessingPending, let recordings = try? pending.shelves().kept else {
             return
         }
         isProcessingPending = true
@@ -75,7 +76,7 @@ extension TranscriptionQueue {
                 // 自動續轉沒有畫面可以問：補錄的那段先用口語稿接回原篇。
                 _ = mergeIntoAppendTarget(kept)
             case .finished, .polishFailed, .draftNotSaved, .progressUnreadable, .alreadyCombined,
-                 nil:
+                 .notKept, nil:
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)

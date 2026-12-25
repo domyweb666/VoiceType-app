@@ -11,7 +11,7 @@ struct AIConsentSheet: View {
 
     static let title = "要把文字送給 Claude 整理嗎？"
     static let sentNote = "整理、取標題、改寫、看整篇、拆成幾篇、潤飾這段，都會送。"
-        + "送的是口語稿、文字稿、自訂詞彙和你打的要求。錄音時也會一邊錄，一邊送轉好的字。"
+        + "送的是口語稿、文字稿、自訂詞彙和你打的要求。剛錄好的那段，按「留下」之後才送。"
     static let recipientNote = "Anthropic 公司的 Claude。從這支手機直接送過去，用你自己的金鑰，費用也算在那把金鑰上。"
     static let audioNote = "錄音在手機上轉成文字，檔案不會送給 Claude。"
     static let checkNote = "AI 會寫錯。稿子裡的事實、數字和人名，用之前自己查一次。"

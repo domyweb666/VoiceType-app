@@ -180,7 +180,8 @@ extension TranscriptDetailView {
         case nil:
             break
         case .noAPIKey, .transcriptionFailed, .onDeviceTranscriptionFailed, .storageFailed,
-             .recordingUnreadable, .progressUnreadable, .recordingNotDeleted, .alreadyCombined:
+             .recordingUnreadable, .progressUnreadable, .recordingNotDeleted, .alreadyCombined,
+             .notKept:
             polishFailed = true
         }
     }

@@ -55,10 +55,10 @@ extension TranscriptListView {
     @ViewBuilder
     func trashRow(hasVisible: Bool) -> some View {
         let hasRows = hasVisible || unreadableCount > 0
-        if trashCount > 0, hasRows, !isSelecting, query.isEmpty {
+        if hasTrash, hasRows, !isSelecting, query.isEmpty {
             Section {
                 Button(action: openTrash) {
-                    Label(Self.trashTitle(count: trashCount), systemImage: "trash")
+                    Label(trashTitle, systemImage: "trash")
                         .font(Token.Fonts.body)
                 }
                 .tint(Token.Colors.link)
@@ -67,8 +67,24 @@ extension TranscriptListView {
         }
     }
 
-    static func trashTitle(count: Int) -> String {
-        "垃圾桶（\(count) 篇）"
+    var hasTrash: Bool {
+        trashCount + droppedRecordingCount > 0
+    }
+
+    var trashTitle: String {
+        Self.trashTitle(count: trashCount, recordings: droppedRecordingCount)
+    }
+
+    /// 「垃圾桶（3 篇、錄音 1 段）」；沒有的那種不寫。
+    static func trashTitle(count: Int, recordings: Int = 0) -> String {
+        var parts: [String] = []
+        if count >= 1 {
+            parts.append("\(count) 篇")
+        }
+        if recordings > 0 {
+            parts.append("錄音 \(recordings) 段")
+        }
+        return "垃圾桶（" + parts.joined(separator: "、") + "）"
     }
 
     /// 還在等 5 秒的那篇先搬進去，打開垃圾桶才看得到它。
@@ -81,6 +97,7 @@ extension TranscriptListView {
     func reloadTrashCount() {
         let trashedIDs = (try? TranscriptStore().trashedIDs()) ?? []
         trashCount = trashedIDs.subtracting(transcripts.map(\.id)).count
+        droppedRecordingCount = (try? PendingRecordings().shelves().dropped.count) ?? 0
     }
 
     /// 先從畫面拿掉、5 秒後才真的搬；期間按「復原」就放回去。

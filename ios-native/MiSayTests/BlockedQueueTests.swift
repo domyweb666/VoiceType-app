@@ -26,6 +26,7 @@ final class BlockedQueueTests: XCTestCase {
             let progress = RecordingTranscriptionJob.progressURL(for: recording)
             try? FileManager.default.removeItem(at: progress)
             try? FileManager.default.removeItem(at: recording)
+            try? RecordingDecisions().clear(forRecordingAt: recording)
         }
         for transcript in (try? store.loadAll().transcripts) ?? [] {
             try? FileManager.default.removeItem(at: RetainedRecordings().url(for: transcript.id))
@@ -150,6 +151,8 @@ final class BlockedQueueTests: XCTestCase {
             [.creationDate: Date().addingTimeInterval(-minutesAgo * 60)],
             ofItemAtPath: url.path
         )
+        // 這裡測的是留下之後的事。
+        try RecordingDecisions().save(.kept, forRecordingAt: url)
         return url
     }
 

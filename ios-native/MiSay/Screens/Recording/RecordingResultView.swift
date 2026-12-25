@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 錄音面板的後半段（片 D6）：停止之後的整理中、完成、失敗、沒金鑰、潤飾失敗。文案照 06-首次體驗「錄音面板」。
+/// 錄音面板的後半段（片 D6）：按了「留下」之後的整理中、完成、失敗、沒金鑰、潤飾失敗。文案照 06-首次體驗「錄音面板」。
 /// 整理跑在不跟畫面綁的 Task 裡：按「收起來」收起面板，流水照樣在背景跑完；錄音檔在口語稿存好前都在待轉錄。
 /// 2026-11-07 統一風格：完成面板多三行文字稿預覽；純判斷搬到 `RecordingResultView+Status.swift`。
 struct RecordingResultView: View {
@@ -123,8 +123,9 @@ struct RecordingResultView: View {
 
     private func apply(_ outcome: TranscriptionQueue.Outcome?) {
         switch outcome {
-        case nil, .awaitingConsent, .alreadyCombined:
+        case nil, .awaitingConsent, .alreadyCombined, .notKept:
             // 背景那一輪已經在整理這一筆，交給它；面板收起，好了會出現在文字稿。
+            // 沒有留下的記號（一時讀不到）：什麼都沒送，錄音在「還沒決定」裡，收起來就看得到。
             // 等同意的在 `finish` 就接走了，重新轉錄不在面板做，這兩個走不到這裡。
             close()
         case .noAPIKey:
@@ -158,8 +159,10 @@ struct RecordingResultView: View {
 
     /// 面板已經收起（按了「收起來」）就不動剪貼簿：使用者可能正在別處複製東西。
     /// 在編輯頁上錄的也不動：人還在寫，整篇還沒要拿走。
+    /// 先放著、之後才從錄音頁留下的補錄也一樣，已經接回原篇了。
     private func copyIfWanted(_ transcript: Transcript) -> Bool {
-        guard isShown, returningTo == nil, AppSettings.shared.autoCopy else {
+        let isMergedBack = queue.mergedAppends.values.contains(transcript.id)
+        guard isShown, returningTo == nil, !isMergedBack, AppSettings.shared.autoCopy else {
             return false
         }
         DraftPasteboard.copy(transcript.displayText)

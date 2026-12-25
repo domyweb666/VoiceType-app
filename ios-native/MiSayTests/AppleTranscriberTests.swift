@@ -125,6 +125,8 @@ final class AppleTranscriberTests: XCTestCase {
             try writer.append(pcm: oneSecond)
         }
         try writer.finish()
+        // 這裡測的是留下之後的事。
+        try RecordingDecisions().save(.kept, forRecordingAt: url)
         return url
     }
 }

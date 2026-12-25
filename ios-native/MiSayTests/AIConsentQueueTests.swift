@@ -1,7 +1,7 @@
 @testable import MiSay
 import XCTest
 
-/// 2026-12-20 同意：整理流水那一半。沒同意時錄音中不先送、口語稿留著、不算失敗，同意了接著做。
+/// 2026-12-20 同意：整理流水那一半。錄音中不送、口語稿留著、不算失敗，同意了接著做。
 /// 只准在模擬器跑：會存假金鑰、寫進歷史資料夾、改 App 的同意設定，測完清掉。
 @MainActor
 final class AIConsentQueueTests: XCTestCase {
@@ -31,27 +31,30 @@ final class AIConsentQueueTests: XCTestCase {
         }
     }
 
-    func test錄音中先整理_還沒問和收回後都不送_同意了才送() async throws {
+    /// 2026-12-25 錄完先問要不要留：錄音中還沒人按「留下」，同意了也一塊都不送（以前這裡會送第一塊）。
+    func test錄音中_還沒問_收回_同意了都不送() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let recording = directory.appending(path: "live.wav")
+        let live = directory.appending(path: "live.wav")
+        var writer = try WAVFileWriter(creatingAt: live)
+        try writer.append(pcm: Data(repeating: 0, count: 60 * 32000))
+        let finalURL = directory.appending(path: "final.wav")
         let job = RecordingTranscriptionJob()
         var progress = RecordingTranscriptionJob.Progress()
         let sentence = String(repeating: "字", count: 999) + "。"
         progress.segmentTexts[0] = String(repeating: sentence, count: 3)
-        try job.saveProgress(progress, for: recording)
+        try job.saveProgress(progress, for: finalURL)
         let queue = try makeQueue()
 
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
+        await queue.runLiveRound(ofLive: live, progressAt: finalURL)
         settings.grantAIConsent()
         settings.declineAIConsent()
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        XCTAssertEqual(FakeOpenAIServer.requestCount, 0)
-
+        await queue.runLiveRound(ofLive: live, progressAt: finalURL)
         settings.grantAIConsent()
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        XCTAssertEqual(FakeOpenAIServer.requestCount, 1, "最後一塊還會變長，只送第一塊")
+        await queue.runLiveRound(ofLive: live, progressAt: finalURL)
+        XCTAssertEqual(FakeOpenAIServer.requestCount, 0)
+        XCTAssertEqual(try job.loadProgress(for: finalURL).polishedDrafts, [])
     }
 
     func test不同意_口語稿留著_不算失敗_同意後接著整理() async throws {

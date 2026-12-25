@@ -39,6 +39,7 @@ final class AIConsentFollowUpTests: XCTestCase {
         }
         for recording in recordings {
             try? FileManager.default.removeItem(at: recording)
+            try? RecordingDecisions().clear(forRecordingAt: recording)
         }
     }
 
@@ -256,6 +257,8 @@ private extension AIConsentFollowUpTests {
             .appending(path: "rec-\(UUID().uuidString).wav")
         recordings.append(url)
         try writeSilence(to: url)
+        // 這裡測的是留下之後的事。
+        try RecordingDecisions().save(.kept, forRecordingAt: url)
         return url
     }
 

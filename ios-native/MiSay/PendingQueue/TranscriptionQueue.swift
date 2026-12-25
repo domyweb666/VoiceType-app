@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import UIKit
 
-/// 方塊 M2 的流水（片 D5）：停止 → 收檔 → 判斷有金鑰 → 轉錄 → 口語稿存進歷史後才刪錄音檔 → 潤飾 → 草稿存進同一篇。
+/// 方塊 M2 的流水（片 D5）：停止 → 收檔 → 使用者按「留下」（`+Decision`）→ 判斷有金鑰 → 轉錄 → 口語稿存進歷史後才刪錄音檔 → 潤飾 → 草稿存進同一篇。
 /// 條件齊了從最舊的開始自動續轉；某一筆失敗就停、不重跑（安全標準四）。同一段不會同時送兩次（inFlight）。
 /// 畫面只讀 `activity`；要觸發用 `process` 或 `processPending`。
 /// 拆檔（S2-0）：本檔是一筆的轉錄與存口語稿，`+Polishing` 潤飾、`+Pending` 自動續轉、`+Append` 接著錄接回去。
@@ -18,6 +18,8 @@ final class TranscriptionQueue {
 
     /// 一筆錄音整理完的結局。口語稿一存進歷史，錄音檔就刪了（PRD）；潤飾失敗時口語稿還在歷史裡。
     enum Outcome: Equatable {
+        /// 使用者還沒按「留下」（或丟掉了）：什麼都沒送，錄音沒動。
+        case notKept
         case noAPIKey
         case transcriptionFailed(OpenAIClient.Failure)
         /// 設定選了 Apple 本機，手機上沒轉出來：錄音還在待轉錄，沒送出去、沒扣款。
@@ -48,7 +50,7 @@ final class TranscriptionQueue {
     }
 
     /// K3 接著錄要接到哪一篇；`insertion` 是打字時記下的游標位置，nil 就接在最後面。
-    struct AppendTarget: Equatable {
+    struct AppendTarget: Codable, Equatable {
         let transcriptID: UUID
         let insertion: InsertionPoint?
     }
@@ -72,7 +74,8 @@ final class TranscriptionQueue {
     /// 邊錄邊轉那一輪（S4-1）；沒在錄是 nil。
     var liveRun: Task<Void, Never>?
     /// K3 接著錄：錄音檔名 → 要接到哪一篇；口語稿存好後換成「新那篇的 id → 要接到哪一篇」。
-    /// 只記在記憶體：App 被殺的話，那段會變成獨立的一篇，字不會丟。
+    /// 檔名那份也存在錄音旁邊（`RecordingAppendTargets`），先放著、重開 App 之後才留下也接得回去；
+    /// 換成 id 之後只記在記憶體：整理到一半 App 被殺，那段會變成獨立的一篇，字不會丟。
     var appendTargets: [String: AppendTarget] = [:]
     var appendTargetsByTranscript: [UUID: AppendTarget] = [:]
     /// 已經接回原篇的那幾段（那段的 id → 原篇）：手上還拿著舊的那段時，不准再整理一次又存出來。
@@ -85,6 +88,13 @@ final class TranscriptionQueue {
     @ObservationIgnored var openEditors: [UUID: OpenEditor] = [:]
     /// 整理好了，等編輯頁收鍵盤才接回去的那幾段。只記在記憶體：App 被殺就留成獨立的一篇。
     @ObservationIgnored var waitingAppends: [WaitingAppend] = []
+    /// 還沒決定的那幾段先在手機上轉到哪、正在轉的、按了留下正在等它的（`+Decision`）。
+    var previews: [String: PreviewState] = [:] {
+        didSet { keepWorkingIfBusy() }
+    }
+
+    @ObservationIgnored var previewTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored var waitingForPreview: Set<String> = []
     var lastBackgroundedAt: Date?
     private let workingHold = BackgroundTimeHold()
 
@@ -108,8 +118,20 @@ final class TranscriptionQueue {
         self.settings = settings
     }
 
-    /// 整理一筆。已經在飛的那一筆直接回 nil（不重送）。
+    /// 整理一筆。待轉錄的錄音要送出手機只有這一個入口：沒有「留下」的記號就不往下走。
+    /// 已經在飛的那一筆直接回 nil（不重送）。
     func process(recordingAt url: URL) async -> Outcome? {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return .recordingUnreadable
+        }
+        guard isKept(url) else {
+            return .notKept
+        }
+        await finishPreviewBeforeProcessing(url.lastPathComponent)
+        return await processKept(recordingAt: url)
+    }
+
+    private func processKept(recordingAt url: URL) async -> Outcome? {
         let name = url.lastPathComponent
         guard !inFlight.contains(name) else {
             return nil
@@ -194,15 +216,21 @@ final class TranscriptionQueue {
     ) -> Result<Transcript, StoppedOutcome> {
         let name = url.lastPathComponent
         let transcript: Transcript
+        let target: AppendTarget?
         do {
+            target = try appendTarget(forRecordingAt: url)
             transcript = try makeTranscript(rawText, recordingAt: url, job: job)
             try store.save(transcript)
         } catch RecordingTranscriptionJob.Failure.cannotReadProgress {
             return .failure(StoppedOutcome(value: .progressUnreadable))
+        } catch RecordingAppendTargets.Failure.cannotRead {
+            return .failure(StoppedOutcome(value: .progressUnreadable))
         } catch {
             return .failure(StoppedOutcome(value: .storageFailed))
         }
-        if let target = appendTargets.removeValue(forKey: name) {
+        appendTargets[name] = nil
+        RecordingAppendTargets().delete(forRecordingAt: url)
+        if let target {
             appendTargetsByTranscript[transcript.id] = target
         }
         do {
@@ -212,6 +240,8 @@ final class TranscriptionQueue {
         }
         job.cleanUp(recordingAt: url)
         RecordingMarks().delete(forRecordingAt: url)
+        // 錄音已經搬走，記號留著也沒有東西可以送；刪不掉不算錯。
+        try? RecordingDecisions().clear(forRecordingAt: url)
         return .success(transcript)
     }
 
@@ -241,7 +271,7 @@ final class TranscriptionQueue {
     }
 
     private func keepWorkingIfBusy() {
-        let isBusy = activity != .idle
+        let isBusy = activity != .idle || isPreviewing
         UIApplication.shared.isIdleTimerDisabled = isBusy
         if isBusy {
             workingHold.begin()

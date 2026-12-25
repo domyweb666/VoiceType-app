@@ -53,9 +53,11 @@ struct PendingRecordings {
     }
 
     /// 把錄好的檔搬進來（同一個 volume 是改名，不是複製）。回搬進來之後的位置。
+    /// 收進來的一律從「還沒決定」開始：同名的舊記號先清掉，清不掉就不收，免得沒問過就送出去。
     func accept(recordingAt source: URL) throws -> URL {
         let destination = try directoryURL().appending(path: source.lastPathComponent)
         do {
+            try RecordingDecisions().clear(forRecordingAt: destination)
             try fileManager.moveItem(at: source, to: destination)
         } catch {
             throw Failure.cannotMoveIn
@@ -107,19 +109,21 @@ struct PendingRecordings {
         } catch {
             throw Failure.cannotList
         }
+        let recordings = files.filter { $0.pathExtension == "wav" }.map(Self.recording(at:))
+        return recordings.sorted { $0.recordedAt > $1.recordedAt }
+    }
+
+    static func recording(at file: URL) -> Recording {
         let bytesPerFrame = WAVFileWriter.channelCount * WAVFileWriter.bitsPerSample / 8
         let bytesPerSecond = Double(WAVFileWriter.sampleRate * bytesPerFrame)
-        let recordings = files.filter { $0.pathExtension == "wav" }.map { file -> Recording in
-            let values = try? file.resourceValues(forKeys: Set(keys))
-            let size = Double(values?.fileSize ?? WAVFileWriter.headerByteCount)
-            let seconds = max(0, size - Double(WAVFileWriter.headerByteCount)) / bytesPerSecond
-            return Recording(
-                url: file,
-                recordedAt: values?.creationDate ?? .distantPast,
-                durationSeconds: seconds
-            )
-        }
-        return recordings.sorted { $0.recordedAt > $1.recordedAt }
+        let values = try? file.resourceValues(forKeys: [.creationDateKey, .fileSizeKey])
+        let size = Double(values?.fileSize ?? WAVFileWriter.headerByteCount)
+        let seconds = max(0, size - Double(WAVFileWriter.headerByteCount)) / bytesPerSecond
+        return Recording(
+            url: file,
+            recordedAt: values?.creationDate ?? .distantPast,
+            durationSeconds: seconds
+        )
     }
 
     /// 片 C6「刪掉這一個」。畫面要先用系統動作表確認過才准呼叫（⚠️ 刪檔）。
@@ -130,6 +134,8 @@ struct PendingRecordings {
         try? fileManager.removeItem(at: segments)
         try? fileManager.removeItem(at: RecordingTranscriptionJob.progressURL(for: recording.url))
         RecordingMarks().delete(forRecordingAt: recording.url)
+        RecordingAppendTargets().delete(forRecordingAt: recording.url)
+        try? RecordingDecisions().clear(forRecordingAt: recording.url)
     }
 
     /// D5：口語稿存進歷史之後由流水呼叫；畫面上的刪除走上面那個。

@@ -10,6 +10,7 @@ extension TranscriptDetailView {
     static let takenInNote = "剛才錄的放進來了。"
     static let movedToEndNote = "剛才錄的那段找不到原本的位置（那附近改過了），接在最後面。"
     static let pendingNote = "整理好會放回這篇，可以先繼續寫。"
+    static let undecidedNote = "先放著了。到錄音頁右上的「還沒決定」按整理，就會放回這篇。"
     static let pendingRawNote = "轉成文字後會放回這篇，可以先繼續寫。"
 
     /// 面板、登記成「正開著」、鍵盤收起來時接上等著的那段。包在這裡，主檔的 body 不用再長。
@@ -23,7 +24,9 @@ extension TranscriptDetailView {
                     onOpenSettings: {},
                     appendingTo: transcript.id,
                     insertingAt: recordInsertion,
-                    isInEditor: true
+                    isInEditor: true,
+                    start: recorderStart,
+                    onSetAside: { recordingSetAside = $0 }
                 )
                 .presentationDetents([.medium])
                 .presentationCornerRadius(Token.Shape.radiusSheet)
@@ -156,12 +159,41 @@ extension TranscriptDetailView {
         endTyping()
         isEditing = false
         isTitleFocused = false
+        recordingSetAside = nil
+        recorderStart = .record
         showsRecorder = true
+    }
+
+    /// 剛才那段按了「不要這段」：底下講一聲、給復原。正在整理、存不進去那幾句比較要緊，先讓它們講。
+    var droppedRecording: PendingRecordings.Recording? {
+        guard let recordingSetAside, recordingSetAside.kind == .dropped, !isTyping else {
+            return nil
+        }
+        switch statusKind {
+        case .polishing, .polishFailed, .saveFailed, .titleSaveFailed:
+            return nil
+        default:
+            return recordingSetAside.recording
+        }
+    }
+
+    /// 復原：回到「這段要留嗎？」。要接回哪個位置存在錄音旁邊，不用重記。
+    func undoDrop(_ recording: PendingRecordings.Recording) {
+        recordingSetAside = nil
+        do {
+            try queue.restoreDropped(recordingAt: recording.url)
+            recorderStart = .decide(recording.url)
+            showsRecorder = true
+        } catch {
+            showNote(RecordingSheetView.undoFailed)
+        }
     }
 
     /// 面板收起來，那段還在整理或等網路：講一聲會回到哪裡。已經接好的這時才看得到，現在播。
     private func recorderClosed() {
-        if queue.hasUnfinishedAppend(to: transcript.id) {
+        if recordingSetAside?.kind == .later {
+            showNote(Self.undecidedNote)
+        } else if recordingSetAside == nil, queue.hasKeptAppend(to: transcript.id) {
             showNote(AIConsentRequest.isNeeded ? Self.pendingRawNote : Self.pendingNote)
         }
         playLandings()

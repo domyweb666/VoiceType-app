@@ -1,7 +1,9 @@
 import Foundation
 
-/// 邊錄邊轉（S4-1，米 11/08 放行做法 D）：錄音中每隔一陣子看一次，有段錄完了就先送去轉錄。
-/// 按停止時只剩最後一段和潤飾，一分鐘內做完；手機收進口袋也一樣，因為錄音中 App 本來就醒著。
+/// 邊錄邊轉（S4-1，米 11/08 放行做法 D）：錄音中每隔一陣子看一次，有段錄完了就先在手機上轉。
+/// 按停止時字多半已經轉好，馬上看得到自己講了什麼；手機收進口袋也一樣，因為錄音中 App 本來就醒著。
+/// 2026-12-25 錄完先問要不要留：錄音中還沒人按「留下」，所以只准用 iPhone 內建的轉錄，
+/// 選了 OpenAI 就不先轉；原本錄音中先送 Claude 潤飾的那一步拿掉了，留下之後從頭潤飾。
 extension TranscriptionQueue {
     static let liveCheckIntervalSeconds = 15
 
@@ -19,26 +21,25 @@ extension TranscriptionQueue {
             // 錄音檔搬走或不見了（停止、被撿回）就收工。
             while !Task.isCancelled, FileManager.default.fileExists(atPath: liveURL.path) {
                 try? await Task.sleep(for: .seconds(Self.liveCheckIntervalSeconds))
-                guard !Task.isCancelled, let job = self?.liveJobIfAllowed() else {
+                guard !Task.isCancelled else {
                     continue
                 }
-                await job.transcribeFinishedSegments(ofLive: liveURL, progressAt: finalURL)
-                await self?.polishFinishedChunks(job: job, progressAt: finalURL)
+                await self?.runLiveRound(ofLive: liveURL, progressAt: finalURL)
             }
         }
     }
 
-    /// 現在可以邊錄邊轉的話，照當下的設定開一個；不行是 nil。
-    /// 每一輪重讀（2026-12-09）：錄到一半把轉錄換成 Apple 本機，下一輪起聲音就不再送 OpenAI。
-    private func liveJobIfAllowed() -> RecordingTranscriptionJob? {
-        guard canTranscribeWhileRecording() else {
-            return nil
+    /// 一輪：把錄完的段轉好。引擎寫死成手機內建，這條路不可能把聲音送出去。每一輪重讀設定。
+    func runLiveRound(ofLive liveURL: URL, progressAt finalURL: URL) async {
+        guard settings.transcriptionEngine == .appleOnDevice else {
+            return
         }
-        return RecordingTranscriptionJob(
+        let job = RecordingTranscriptionJob(
             transcriber: transcriber,
             vocabulary: settings.vocabulary,
-            engine: settings.transcriptionEngine
+            engine: .appleOnDevice
         )
+        await job.transcribeFinishedSegments(ofLive: liveURL, progressAt: finalURL)
     }
 
     /// 按停止、錄音檔搬進待轉錄之前叫。手上那段直接取消，不讓使用者等它；停止後整理流水會補送那一段。
@@ -52,59 +53,8 @@ extension TranscriptionQueue {
         DiagnosticLog.shared.record("邊錄邊轉停下")
     }
 
-    /// 錄音中也先潤飾（方案 D「停止時只剩最後一段和最後一塊」）：一小時的稿潤飾要 8 塊、約 80 秒，
-    /// 全留到停止後，收進口袋 30 秒就被系統暫停了。最後一塊還會變長，不送。失敗就等下一輪。
-    /// 還沒同意、收回同意時，`ClaudeClient` 會擋下來，一塊都不送，錄音也不打斷。
-    func polishFinishedChunks(job: RecordingTranscriptionJob, progressAt finalURL: URL) async {
-        guard var progress = try? job.loadProgress(for: finalURL) else {
-            return
-        }
-        let chunks = Array(PolishChunks.split(progress.contiguousText).dropLast())
-        // 設定換了：先前用舊設定潤飾的塊不算數，用新的從頭做。
-        if progress.polishedWith != polishSettingsKey {
-            progress.polishedSources = []
-            progress.polishedDrafts = []
-            progress.polishedWith = polishSettingsKey
-        }
-        let kept = progress.polishedPrefixCount(matching: chunks)
-        progress.polishedSources = Array(progress.polishedSources.prefix(kept))
-        progress.polishedDrafts = Array(progress.polishedDrafts.prefix(kept))
-        let model = settings.polishModel
-        let style = settings.polishStyle
-        for index in kept ..< chunks.count {
-            guard !Task.isCancelled else {
-                return
-            }
-            let label = "錄音中先潤飾第 \(index + 1) 塊"
-            guard case let .success(draft) = await polishChunk(
-                chunks[index],
-                model: model,
-                style: style,
-                label: label
-            ) else {
-                return
-            }
-            progress.polishedSources.append(chunks[index])
-            progress.polishedDrafts.append(draft)
-            guard (try? job.saveProgress(progress, for: finalURL)) != nil else {
-                return
-            }
-        }
-    }
-
-    /// 先潤飾的塊記下用哪個模型、哪種潤飾，停止時對不上就不沿用。
+    /// 潤飾好的塊記下用哪個模型、哪種潤飾，對不上就不沿用（重新轉錄、舊版錄音中先潤飾好的）。
     var polishSettingsKey: String {
         "\(settings.polishModel)|\(settings.polishStyle.rawValue)"
-    }
-
-    /// 沒金鑰就不送（一直失敗沒意義）；設了只用 Wi-Fi 而現在走行動網路，也先不送，停止後再整理。
-    func canTranscribeWhileRecording() -> Bool {
-        if settings.liveTranscriptionWiFiOnly, NetworkPath.shared.isExpensive {
-            return false
-        }
-        guard settings.transcriptionEngine == .openAI else {
-            return true
-        }
-        return (try? APIKeyStore(.openAI).read()) != nil
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 /// 平常不用碰的放這裡。2026-11-26 米（QC-0014）：說明都拿掉。
 /// 2026-12-21「錄音一直留著」補回一句：錄音會被清掉，要讓人知道。
 /// 2026-12-10 轉錄只剩 iPhone 內建，「轉錄」那個選項拿掉；語音模型第一次轉錄時自己下載。
+/// 2026-12-25 「錄音中先整理只用 Wi-Fi」拿掉：錄音中只在手機上轉，什麼都不送。
 /// 2026-11-26 照蔬菜家族規格：備份與清除所有資料搬到設定頁第一層的「資料」區。
 struct AdvancedSettingsView: View {
     @Bindable private var settings = AppSettings.shared
@@ -14,12 +15,6 @@ struct AdvancedSettingsView: View {
     var body: some View {
         Form {
             airPodsSection
-
-            Section {
-                Toggle("錄音中先整理只用 Wi-Fi", isOn: $settings.liveTranscriptionWiFiOnly)
-            }
-            .font(Token.Fonts.body)
-            .listRowBackground(Token.Colors.rowBackground)
 
             Section {
                 Toggle("錄音一直留著", isOn: $settings.keepsRecordingsForever)

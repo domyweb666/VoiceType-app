@@ -7,8 +7,8 @@ struct RootView: View {
     @State private var page = RootPage.home
     /// 剛從哪一頁切回錄音頁，錄音頁看完就清掉。
     @State private var arrivedFrom: RootPage?
-    /// 錄音頁推進去的待轉錄清單。
-    @State private var isPendingShown = false
+    /// 錄音頁推進去的清單：待轉錄、還沒決定的。
+    @State private var homeRoute: HomeRoute?
     @State private var settingsPath: [SettingsView.Route] = []
     /// 換一個就整疊重建：停在「進階」這種子頁時去設定金鑰，不會疊在它上面。
     @State private var settingsStackID = UUID()
@@ -47,7 +47,7 @@ struct RootView: View {
             .onChange(of: NotificationRouter.shared.openTranscriptID) { _, id in
                 openFromNotification(id)
             }
-            // K7：語音備忘錄、檔案 App 用「分享 → 米說」送進來的音檔。收進待轉錄，回到錄音頁看得到那一列。
+            // K7：語音備忘錄、檔案 App 用「分享 → 米說」送進來的音檔。收進「還沒決定」，回到錄音頁看得到。
             .onOpenURL { url in
                 // 正在錄就不換頁：在編輯頁上錄的，換頁會把錄音面板拆掉，麥克風還開著。
                 if !recorder.isRecording {
@@ -113,7 +113,7 @@ struct RootView: View {
             HomeView(
                 arrivedFrom: $arrivedFrom,
                 isRecordingShown: $isRecordingShown,
-                isPendingShown: $isPendingShown,
+                route: $homeRoute,
                 onOpenTranscript: open,
                 onOpenSettings: openKeySettings,
                 onShowHome: showHome
@@ -154,6 +154,7 @@ struct RootView: View {
 
     /// 讀不到、刪不掉就留著，下次回到前景再清；診斷紀錄只記篇數。
     private func deleteExpiredTrash() {
+        Task { await queue.deleteExpiredDropped() }
         do {
             let deletedIDs = try TranscriptStore().deleteExpiredTrash()
             guard !deletedIDs.isEmpty else {
@@ -204,14 +205,14 @@ private extension RootView {
     }
 
     func openSettings(_ route: [SettingsView.Route]) {
-        isPendingShown = false
+        homeRoute = nil
         rebuildSettings(route)
         select(.settings)
     }
 
     /// 錄音面板「打開這篇」、點通知：換到文字稿，再推那一篇。
     func open(_ transcript: Transcript) {
-        isPendingShown = false
+        homeRoute = nil
         closeSettingsIfShown()
         rebuildTranscripts(opening: transcript)
         select(.transcripts)
@@ -220,7 +221,7 @@ private extension RootView {
     /// 要開錄、分享音檔進來時回到錄音頁，推進去的頁一起收掉。
     /// 文字稿那邊開著的稿子也收掉：留著的話，之後在設定清除所有資料，切回來還看得到那篇的字。
     func showHome() {
-        isPendingShown = false
+        homeRoute = nil
         if page == .transcripts {
             rebuildTranscripts(opening: nil)
         }

@@ -9,7 +9,6 @@ final class AppSettings {
 
     private enum Key {
         static let autoCopy = "autoCopy"
-        static let liveTranscriptionWiFiOnly = "liveTranscriptionWiFiOnly"
         static let keepsRecordingsForever = "keepsRecordingsForever"
         static let vocabulary = "vocabulary"
         /// 2026-11-08 起不讀舊的 "polishPrompt"（提示詞全文不再給改），只存選了哪一項。
@@ -38,7 +37,6 @@ final class AppSettings {
     init(defaults: UserDefaults = .standard, now: Date = Date()) {
         self.defaults = defaults
         autoCopy = defaults.object(forKey: Key.autoCopy) as? Bool ?? false
-        liveTranscriptionWiFiOnly = defaults.bool(forKey: Key.liveTranscriptionWiFiOnly)
         keepsRecordingsForever = defaults.bool(forKey: Key.keepsRecordingsForever)
         vocabulary = defaults.stringArray(forKey: Key.vocabulary) ?? []
         // 2026-11-18 預設換成「改得好讀」：已經錄過音（看過費用說明）卻沒選過的人，照舊用保留原聲。
@@ -127,11 +125,6 @@ final class AppSettings {
     /// 整理完自動複製（F1）。2026-11-24 起預設關：稿子在米說裡寫完才帶走。自己選過的照舊。
     var autoCopy: Bool {
         didSet { defaults.set(autoCopy, forKey: Key.autoCopy) }
-    }
-
-    /// S4-2：錄音中先整理只用 Wi-Fi。預設關（米 11/08 照建議）：走路時沒有 Wi-Fi，開了等於沒有邊錄邊轉。
-    var liveTranscriptionWiFiOnly: Bool {
-        didSet { defaults.set(liveTranscriptionWiFiOnly, forKey: Key.liveTranscriptionWiFiOnly) }
     }
 
     /// 文字稿用米說自己的編輯框（`PlainDraftEditor`）。2026-11-24 轉正，預設開；存過選擇的人照舊。

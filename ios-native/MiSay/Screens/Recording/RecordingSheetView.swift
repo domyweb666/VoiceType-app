@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// 錄音面板（半頁模態，不可下滑關閉：03-線框「錄到一半誤滑就丟掉」）。
-/// 片 C1：錄音中、失敗、停止；片 C2：麥克風被拒；片 D6：停止後交給 `RecordingResultView`。
+/// 片 C1：錄音中、失敗、停止；片 C2：麥克風被拒；2026-12-25：停止後先問要不要留（`+Decision`）；
+/// 片 D6：留下了交給 `RecordingResultView`。
 /// 組塊 S：錄音狀態在 App 層的 `Recorder`，這裡只讀；被打斷時換字，接回來就換回去。
 /// 2026-11-07 統一風格：面板白底、計時 56、「正在聽」帶紅點、主要按鈕玉米黃膠囊、文字鈕金色；
 /// 給人唸的字串搬到 `RecordingSheetView+Text.swift`。
@@ -15,7 +16,9 @@ struct RecordingSheetView: View {
         case interrupted
         case microphoneDenied
         case failed(String)
-        /// 已收進待轉錄，這個位置的檔交給流水整理。
+        /// 收好了，等使用者說要不要留。
+        case deciding(URL)
+        /// 按了留下，這個位置的檔交給流水整理。
         case processing(URL)
     }
 
@@ -29,6 +32,10 @@ struct RecordingSheetView: View {
     var insertingAt: InsertionPoint?
     /// Y4：在編輯頁上開的。整理好就收起來，字回到那一頁。
     var isInEditor = false
+    /// 不是每次打開都要開錄（`+Decision`）。
+    var start = Start.record
+    /// 按了「不要這段」「先放著」：底下那頁要講一聲、給復原。
+    var onSetAside: (SetAside) -> Void = { _ in }
     /// 首頁原地版收起來時叫它；nil 是半頁面板，收起來用系統的 dismiss。
     var onClose: (() -> Void)?
 
@@ -67,7 +74,7 @@ struct RecordingSheetView: View {
                 return
             }
             hasStarted = true
-            await startRecording()
+            await begin()
         }
         .onAppear { RecordingLauncher.shared.panelOpened(panelID) }
         .onDisappear { RecordingLauncher.shared.panelClosed(panelID) }
@@ -93,11 +100,13 @@ struct RecordingSheetView: View {
             MicrophoneDeniedContent { close() }
         case let .failed(message):
             failedContent(message)
+        case let .deciding(recordingURL):
+            decisionContent(recordingURL)
         case let .processing(recordingURL):
             RecordingResultView(
                 queue: queue,
                 recordingURL: recordingURL,
-                captureGaps: recorder.lastGaps,
+                captureGaps: gapsOfThisRecording,
                 onOpenTranscript: onOpenTranscript,
                 onOpenSettings: onOpenSettings,
                 returningTo: isInEditor ? appendingTo : nil,
@@ -120,12 +129,24 @@ struct RecordingSheetView: View {
         switch new {
         case .recording:
             Token.Haptics.recordStart
-        case .processing:
+        case .deciding:
             old == .recording || old == .interrupted ? Token.Haptics.recordStop : nil
         case .microphoneDenied, .failed:
             Token.Haptics.failed
-        case .starting, .interrupted:
+        case .starting, .interrupted, .processing:
             nil
+        }
+    }
+
+    @MainActor
+    private func begin() async {
+        switch start {
+        case .record:
+            await startRecording()
+        case let .decide(url):
+            phase = .deciding(url)
+        case let .process(url):
+            phase = .processing(url)
         }
     }
 
@@ -180,7 +201,7 @@ struct RecordingSheetView: View {
             await queue.finishLive()
             do {
                 let pendingURL = try PendingRecordings().accept(recordingAt: recordedURL)
-                phase = .processing(pendingURL)
+                phase = .deciding(pendingURL)
             } catch {
                 phase = .failed("錄音停不下來或存不進去，檔案還在，重開芋音會撿回來。")
             }
@@ -190,9 +211,9 @@ struct RecordingSheetView: View {
     /// 一開錄就用檔名記，不等到停止：面板被拆掉、停止時出錯，這段之後還認得要接回哪一篇。
     private func rememberAppendTarget(for recordingURL: URL) {
         if let appendingTo {
-            queue.appendTargets[recordingURL.lastPathComponent] = .init(
-                transcriptID: appendingTo,
-                insertion: insertingAt
+            queue.rememberAppendTarget(
+                .init(transcriptID: appendingTo, insertion: insertingAt),
+                forRecordingNamed: recordingURL.lastPathComponent
             )
         }
     }

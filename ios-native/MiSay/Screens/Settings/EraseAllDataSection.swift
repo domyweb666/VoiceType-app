@@ -64,7 +64,7 @@ struct EraseAllDataSection: View {
 
     private var isBusy: Bool {
         recorder.isRecording || queue.activity != .idle || queue.isProcessingPending
-            || !queue.inFlight.isEmpty
+            || !queue.inFlight.isEmpty || queue.isPreviewing
     }
 
     /// 2026-11-26 米（QC-0014）：不放說明，只講結果和按鈕為什麼按不了。
