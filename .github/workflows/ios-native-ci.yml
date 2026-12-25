@@ -17,6 +17,12 @@ on:
 permissions:
   contents: read
 
+# 同一個分支有新的推送，就取消這個分支還在排隊或跑到一半的舊那輪。
+# 2026-12-25：帳號下所有專案共用約 5 台 macOS 機器，舊的那輪結果已經沒人看，卻佔著位子讓別的專案排隊。
+concurrency:
+  group: ios-native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   XCODEGEN_VERSION: "2.46.0"
   # 2026-10-31 從官方 release 下載後算出；版本與內容一起釘死（安全標準八）。
@@ -31,7 +37,7 @@ env:
 
 jobs:
   build-and-test:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     defaults:
       run:
         working-directory: ios-native
