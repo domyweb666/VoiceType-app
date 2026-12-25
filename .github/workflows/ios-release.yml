@@ -25,7 +25,7 @@ env:
   APP_PROFILE_NAME: "MiSay App Store"
   WIDGET_PROFILE_NAME: "MiSay Widgets App Store"
   # 分支推送送 TestFlight 時用的版本號（tag 推送仍以 tag 為準）
-  BRANCH_MARKETING_VERSION: "0.3.7"
+  BRANCH_MARKETING_VERSION: "0.3.8"
 
 jobs:
   release:
@@ -34,7 +34,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       startsWith(github.ref, 'refs/tags/v') ||
       contains(github.event.head_commit.message, '[testflight]')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     defaults:
       run:
         working-directory: ios-native
