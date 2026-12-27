@@ -266,7 +266,11 @@ private extension RetranscribeTests {
                 client: OpenAIClient(session: session),
                 retryBaseDelaySeconds: 0.01
             ),
-            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(
+                client: ClaudeClient(session: session),
+                retryBaseDelaySeconds: 0.01,
+                route: { .ownKey }
+            ),
             settings: settings
         )
     }

@@ -48,7 +48,11 @@ final class ClaudeClientTests: XCTestCase {
     func test改寫請求帶被拒時換模型的beta標頭_取標題的Haiku不帶() async throws {
         let reply = #"{"content":[{"type":"text","text":"好了"}],"stop_reason":"end_turn"}"#
         FakeOpenAIServer.reply = .http(status: 200, body: reply)
-        let polisher = Polisher(client: makeClient(), retryBaseDelaySeconds: 0.01)
+        let polisher = Polisher(
+            client: makeClient(),
+            retryBaseDelaySeconds: 0.01,
+            route: { .ownKey }
+        )
         _ = try await polisher.rewrite(
             text: "x",
             kind: .article,

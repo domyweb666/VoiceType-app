@@ -168,7 +168,7 @@ private extension RawOriginalAppendTests {
         let client = ClaudeClient(session: URLSession(configuration: configuration))
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         let queue = TranscriptionQueue(
-            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey }),
             settings: AppSettings(defaults: defaults)
         )
         queue.appendTargetsByTranscript[added.id] = .init(transcriptID: target.id, insertion: nil)

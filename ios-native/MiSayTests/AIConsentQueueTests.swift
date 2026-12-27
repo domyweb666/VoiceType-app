@@ -137,7 +137,7 @@ final class AIConsentQueueTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         return TranscriptionQueue(
-            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey }),
             settings: AppSettings(defaults: defaults)
         )
     }

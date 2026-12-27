@@ -262,7 +262,7 @@ private extension RetranscribeAgainTests {
         let client = ClaudeClient(session: makeSession())
         return TranscriptionQueue(
             transcriber: makeTranscriber(),
-            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey }),
             settings: settings
         )
     }

@@ -136,6 +136,6 @@ final class PassageRewriteTests: XCTestCase {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
         let client = ClaudeClient(session: URLSession(configuration: configuration))
-        return Polisher(client: client, retryBaseDelaySeconds: 0.01)
+        return Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey })
     }
 }

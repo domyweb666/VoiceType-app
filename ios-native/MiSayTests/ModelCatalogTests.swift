@@ -169,7 +169,8 @@ final class ModelCatalogTests: XCTestCase {
         let polisher = Polisher(
             client: makeClient(),
             retryBaseDelaySeconds: 0.01,
-            catalog: catalog
+            catalog: catalog,
+            route: { .ownKey }
         )
         return try await polisher.polish(
             rawText: "x",

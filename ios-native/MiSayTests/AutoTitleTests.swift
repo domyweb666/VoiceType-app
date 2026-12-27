@@ -221,7 +221,7 @@ final class AutoTitleTests: XCTestCase {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
         let client = ClaudeClient(session: URLSession(configuration: configuration))
-        return Polisher(client: client, retryBaseDelaySeconds: 0.01)
+        return Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey })
     }
 
     private func makeQueue() throws -> TranscriptionQueue {
@@ -231,7 +231,11 @@ final class AutoTitleTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         return TranscriptionQueue(
             transcriber: Transcriber(client: OpenAIClient(session: session)),
-            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(
+                client: ClaudeClient(session: session),
+                retryBaseDelaySeconds: 0.01,
+                route: { .ownKey }
+            ),
             settings: AppSettings(defaults: defaults)
         )
     }

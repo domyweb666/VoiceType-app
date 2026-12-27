@@ -133,7 +133,11 @@ final class BlockedQueueTests: XCTestCase {
         settings.transcriptionEngine = .openAI
         return TranscriptionQueue(
             transcriber: Transcriber(client: client, retryBaseDelaySeconds: 0.01),
-            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(
+                client: ClaudeClient(session: session),
+                retryBaseDelaySeconds: 0.01,
+                route: { .ownKey }
+            ),
             settings: settings
         )
     }

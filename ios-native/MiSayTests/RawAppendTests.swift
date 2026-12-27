@@ -173,7 +173,7 @@ private extension RawAppendTests {
         let client = ClaudeClient(session: URLSession(configuration: configuration))
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         return TranscriptionQueue(
-            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey }),
             settings: AppSettings(defaults: defaults)
         )
     }
