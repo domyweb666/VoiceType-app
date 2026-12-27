@@ -215,7 +215,6 @@ enum Token {
         static let onGold = fixed(0x2A1740) // 壓在金色上的字
         static let glare = Color.white // 大貼紙上跟著角度走的反光
         static let stickerShadow = Color.black.opacity(0.18)
-        static let lockedOpacity: Double = 0.35 // 沒拿到的貼紙：同一張圖變淡
 
         /// 貼紙多高；寬照圖自己的比例
         static let skySticker: CGFloat = 106 // 設定頁站在弧線上的
@@ -226,6 +225,8 @@ enum Token {
         /// 弧線上兩張貼紙的中心隔螢幕寬的幾成、貼紙底離弧線中央多高（弧線自己有一半粗在上面）
         static let skyPitch: CGFloat = 117 / 402
         static let skyLift: CGFloat = 12
+        /// 設定頁兩側的郵票往外斜幾度，像隨手貼上去的
+        static let skyTilt: Double = 5
         static let pillLine: CGFloat = 1.5 // 詳情頁日期膠囊的框線
         static let newTag = DomyTokens.TypeScale.caption.font.weight(.bold) // 「新」
         /// 貼紙的影子，照貼紙高度的比例

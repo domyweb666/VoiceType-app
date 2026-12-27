@@ -142,7 +142,7 @@ struct AchievementDetailView: View {
             endPoint: UnitPoint(x: center + StickerTilt.glareSpan, y: 1)
         )
         .mask {
-            Image(item.achievement.imageName)
+            Image(item.imageName)
                 .resizable()
                 .scaledToFit()
         }

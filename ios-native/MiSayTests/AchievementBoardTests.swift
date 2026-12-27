@@ -195,6 +195,7 @@ final class AchievementBoardTests: XCTestCase {
         for achievement in MiSayAchievements.all {
             XCTAssertEqual(achievement.imageName, "Stickers/" + achievement.id)
             XCTAssertNotNil(UIImage(named: achievement.imageName), achievement.id)
+            XCTAssertNotNil(UIImage(named: achievement.lockedImageName), achievement.id)
         }
     }
 }

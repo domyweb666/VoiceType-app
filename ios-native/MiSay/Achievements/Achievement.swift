@@ -18,6 +18,11 @@ struct Achievement: Identifiable, Hashable, Sendable {
     var imageName: String {
         "Stickers/" + id
     }
+
+    /// 還沒拿到時的那張：同一個圖案，整張淡紫。
+    var lockedImageName: String {
+        imageName + "-locked"
+    }
 }
 
 /// 一個成就現在走到哪。解鎖過就算解鎖，數字後來變少（刪了文字稿）也不收回。
@@ -32,6 +37,11 @@ struct AchievementProgress: Identifiable, Equatable, Sendable {
 
     var isUnlocked: Bool {
         unlockedAt != nil
+    }
+
+    /// 現在該畫哪一張。
+    var imageName: String {
+        isUnlocked ? achievement.imageName : achievement.lockedImageName
     }
 
     /// 0～1，畫進度條用；解鎖過就是滿的。

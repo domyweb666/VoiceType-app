@@ -15,10 +15,11 @@ struct AchievementsEntry: View {
             seeAllButton
             if !stickers.isEmpty {
                 CrestShelf {
-                    ForEach(stickers) { item in
+                    ForEach(Array(stickers.enumerated()), id: \.element.id) { index, item in
                         AchievementCard(item: item, isFresh: board.isFresh(item), place: .sky) {
                             onOpen(item)
                         }
+                        .rotationEffect(.degrees(Self.tilt(at: index, of: stickers.count)))
                     }
                 }
             }
@@ -42,6 +43,11 @@ struct AchievementsEntry: View {
         // 清單的一列裡有好幾顆鈕時，不寫這個整列都會變成那顆鈕。
         .buttonStyle(.plain)
         .accessibilityHint("點兩下看全部成就")
+    }
+
+    /// 左邊往左斜、右邊往右斜，正中間那張是直的。
+    static func tilt(at index: Int, of count: Int) -> Double {
+        (Double(index) - Double(count - 1) / 2) * Token.Achievements.skyTilt
     }
 
     /// 「3／13 張」
