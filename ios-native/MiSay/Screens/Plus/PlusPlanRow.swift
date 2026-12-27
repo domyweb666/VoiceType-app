@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// 一個方案，單選鈕。實際會扣的金額最大，換算和省幾成小一點（Apple 訂閱說明頁）。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 選中的換成深紫粗框、深紫勾。
 struct PlusPlanRow: View {
     private static let minPriceScale: CGFloat = 0.5
 
@@ -47,15 +49,15 @@ struct PlusPlanRow: View {
 
     private var border: some View {
         shape.strokeBorder(
-            isSelected ? Token.Colors.textPrimary : Token.Colors.textSecondary,
-            lineWidth: isSelected ? PlusOutlineButtonStyle.thickLine : Token.Shape.hairline
+            isSelected ? Token.Horizon.line : Token.Colors.textSecondary,
+            lineWidth: isSelected ? Token.Horizon.selectedLine : Token.Shape.hairline
         )
     }
 
     private var mark: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
             .font(Token.Fonts.icon)
-            .foregroundStyle(isSelected ? Token.Colors.textPrimary : Token.Colors.textSecondary)
+            .foregroundStyle(isSelected ? Token.Horizon.line : Token.Colors.textSecondary)
     }
 
     private var name: some View {

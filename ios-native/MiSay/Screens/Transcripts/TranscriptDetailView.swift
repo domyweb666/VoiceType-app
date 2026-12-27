@@ -8,6 +8,8 @@ import SwiftUI
 /// 重新潤飾拿掉了（會把改好的字整篇蓋掉）；只剩還沒有文字稿的那篇有「整理這篇」。
 /// 改字、整理、複製那些動作在 `TranscriptDetailView+Editing.swift`，所以狀態不加 private。
 /// 2026-11-24 Y4：正文上面有標題；錄音面板直接升在這頁上。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：底換成米白，
+/// 底下動作列放在弧線下面的淡紫上，弧線就是字數目標走到哪；打字時整塊收掉，字數搬到頂上中間。
 struct TranscriptDetailView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(TranscriptionQueue.self) var queue
@@ -129,7 +131,7 @@ struct TranscriptDetailView: View {
     var body: some View {
         withHedges(withGrowth(withRepolish(withSplit(withRecording(withManuscript(page))))))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Token.Colors.rowBackground)
+            .background(Token.Colors.groupedBackground)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
@@ -186,7 +188,6 @@ private extension TranscriptDetailView {
     var page: some View {
         VStack(alignment: .leading, spacing: Token.Space.xs) {
             titleField
-            goalBar
             if transcript.draftText == nil {
                 unpolishedPage
             } else {
@@ -199,7 +200,9 @@ private extension TranscriptDetailView {
     @ViewBuilder
     var dateTitle: some View {
         if isTyping {
-            if !showsGoalBar {
+            if showsGoalBar {
+                goalBar
+            } else {
                 progressMenu
             }
         } else {
@@ -223,7 +226,7 @@ private extension TranscriptDetailView {
         }
     }
 
-    /// 這頁唯一的主要按鈕（紅底白字）：打字時才出現，按了收鍵盤（字早就自動存了）。
+    /// 打字時才出現，按了收鍵盤（字早就自動存了）。深紫底，紅色留給底下「AI」那顆。
     var doneButton: some View {
         Button {
             isEditing = false
@@ -235,27 +238,39 @@ private extension TranscriptDetailView {
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.circle)
-        .tint(Token.Colors.accent)
+        .tint(Token.Horizon.line)
         .accessibilityLabel("完成")
     }
 
-    /// 底下：有狀態就先講狀態（一次一件），不打字時再加動作列。
+    /// 底下：有狀態就先講狀態（一次一件），排在弧線上面，打字時照樣看得到；不打字時再加弧線那塊。
     var bottomLine: some View {
         VStack(spacing: .zero) {
             statusStrip
             if !isTyping {
-                rewriteCards
-                TranscriptActionBar(
-                    hasText: !currentText.isEmpty,
-                    canUseAI: aiPanel.hasEnabledItem,
-                    canRecord: !isLocked,
-                    onCopy: copy,
-                    onExport: openExport,
-                    onAI: openAIPanel,
-                    onRecord: appendRecording
-                )
+                shelf
+                    .horizonShelf(progress: goalProgress?.fraction)
             }
         }
         .stripSlides(on: statusKind)
+    }
+
+    /// 弧線下面淡紫那塊：字數目標、改寫卡、動作列。
+    var shelf: some View {
+        VStack(spacing: .zero) {
+            goalBar
+            rewriteCards
+            TranscriptActionBar(
+                hasText: !currentText.isEmpty,
+                canUseAI: aiPanel.hasEnabledItem,
+                canRecord: !isLocked,
+                onCopy: copy,
+                onExport: openExport,
+                onAI: openAIPanel,
+                onRecord: appendRecording
+            )
+        }
+        // 沒有字數那行時，最上面換成靠左的字與圖示；弧線左右兩端比中間低，再往下讓一點才不會壓到。
+        .padding(.top, showsGoalBar ? .zero : Token.Space.s)
+        .padding(.bottom, Token.Space.s)
     }
 }

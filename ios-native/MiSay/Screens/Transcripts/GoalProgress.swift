@@ -5,7 +5,7 @@ struct GoalProgress: Equatable {
     let count: Int
     let goal: Int
 
-    /// 0～1，畫細條用；超過目標就是滿的。
+    /// 0～1，畫弧線用；超過目標就是滿的。
     var fraction: Double {
         min(Double(max(count, 0)) / Double(max(goal, 1)), 1)
     }

@@ -21,7 +21,7 @@ extension PaywallView {
         .background(Token.Colors.groupedBackground)
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(Token.Colors.separator)
+                .fill(Token.Horizon.track)
                 .frame(height: Token.Shape.hairline)
         }
     }
@@ -53,7 +53,6 @@ extension PaywallView {
         if let notice {
             StatusStrip(glyph: notice.glyph, message: notice.message)
                 .accessibilityElement(children: .combine)
-                .id(Self.noticeID)
         }
     }
 

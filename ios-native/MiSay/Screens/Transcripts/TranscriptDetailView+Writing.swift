@@ -144,7 +144,9 @@ extension TranscriptDetailView {
             Menu {
                 goalPicker
             } label: {
-                label.foregroundStyle(Token.Colors.link)
+                // 跟有設目標時那行（`GoalBar`）同一個樣子。
+                label.fontWeight(.semibold)
+                    .foregroundStyle(Token.Horizon.line)
                     .frame(minHeight: Token.Shape.minTap)
                     .contentShape(Rectangle())
             }
@@ -180,7 +182,7 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 標題下面那條（`GoalBar`）也用這一份，所以不加 private。
+    /// 有設目標時那行（`GoalBar`）也用這一份，所以不加 private。
     var goalPicker: some View {
         Picker("字數目標", selection: goalBinding) {
             Text("不設").tag(Int?.none)

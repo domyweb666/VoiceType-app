@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 文字稿清單 →「垃圾桶」（2026-11-24）：刪掉的篇放 30 天。每篇右邊一顆「⋯」，可以放回清單、立刻刪掉
 /// （2026-12-21 左右滑拿掉）。立刻刪掉一定先問，那篇留著的錄音跟著刪。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 矮天空，跟文字稿清單一樣；卡片在淡紫上。
 struct TrashView: View {
     /// 放回或刪掉之後叫：清單要重讀。
     let onChange: () -> Void
@@ -29,6 +31,9 @@ struct TrashView: View {
 
     var body: some View {
         List {
+            HorizonSkySection(gap: Token.Space.s) {
+                Color.clear.frame(height: .zero)
+            }
             if unlistedCount > 0 {
                 Text(Self.unlistedNote(unlistedCount))
                     .font(Token.Fonts.secondary)
@@ -41,6 +46,7 @@ struct TrashView: View {
                 } footer: {
                     Text(Self.note)
                         .font(Token.Fonts.footnote)
+                        .foregroundStyle(Token.Horizon.groundSecondary)
                 }
                 .listRowBackground(Token.Colors.rowBackground)
             }
@@ -52,8 +58,7 @@ struct TrashView: View {
                 )
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Token.Colors.groupedBackground)
+        .horizonPage()
         .overlay { emptyNote }
         .safeAreaInset(edge: .bottom) {
             if let problem {

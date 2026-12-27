@@ -3,9 +3,12 @@ import SwiftUI
 
 /// 付費頁：最上面比較表，下面扣款時間軸、兩個方案、說明。放在 `.sheet` 裡，自己收掉。
 /// 方案不先選好；哪天扣、扣多少、哪天以前取消，跟鈕一起固定在畫面底部。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 弧線上面只放「芋音 Plus」，捲上去換成導覽列中間那行；下面淡紫放白卡，字與順序沒動。
 struct PaywallView: View {
     static let plansID = "plans"
     static let noticeID = "notice"
+    private static let title = "芋音 Plus"
     /// 底部那塊高過半個畫面，使用條款那列才跟著內容捲。
     private static let maxFooterShare: CGFloat = 0.5
 
@@ -29,6 +32,7 @@ struct PaywallView: View {
     @State private var isLoading = true
     /// Apple 沒回答有沒有訂閱，就不能當成沒訂再賣一次。
     @State private var hasAppleAnswer = false
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = Token.Horizon.pageTitleSize
 
     let store = PlusStore.shared
 
@@ -77,12 +81,12 @@ struct PaywallView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView { content }
+                    .horizonPage(collapsedTitle: Self.title)
                     .safeAreaInset(edge: .bottom, spacing: .zero) { footer(proxy) }
                     .onChange(of: notice) { _, newNotice in
                         show(newNotice, with: proxy)
                     }
             }
-            .background(Token.Colors.groupedBackground)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 PlusSheetToolbar(
@@ -144,21 +148,27 @@ struct PaywallView: View {
 /// 往上捲的那一塊。
 extension PaywallView {
     private var content: some View {
-        VStack(alignment: .leading, spacing: Token.Space.m) {
-            Text("芋音 Plus")
-                .font(Token.Fonts.statValue)
-                .foregroundStyle(Token.Colors.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            PlusComparisonTable(comparison: PlusComparison(rules: store.status?.rules))
-            if stage == .selling, let rules = store.status?.rules {
-                selling(rules)
+        VStack(spacing: Token.Space.s) {
+            HorizonSky {
+                Text(Self.title)
+                    .font(Token.Horizon.headline(titleSize))
+                    .foregroundStyle(Token.Colors.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Token.Space.screen)
+                    .accessibilityAddTraits(.isHeader)
             }
-            if scrollsLinks {
-                links
+            VStack(alignment: .leading, spacing: Token.Space.m) {
+                PlusComparisonTable(comparison: PlusComparison(rules: store.status?.rules))
+                if stage == .selling, let rules = store.status?.rules {
+                    selling(rules)
+                }
+                if scrollsLinks {
+                    links
+                }
             }
+            .padding(.horizontal, Token.Space.screen)
+            .padding(.bottom, Token.Space.l)
         }
-        .padding(.horizontal, Token.Space.screen)
-        .padding(.bottom, Token.Space.l)
     }
 
     @ViewBuilder
@@ -170,6 +180,7 @@ extension PaywallView {
         plans
         if putsNoticeInContent {
             noticeStrip
+                .scrollStop(Self.noticeID)
         }
         PaywallDetails(rules: rules)
     }
@@ -190,7 +201,18 @@ extension PaywallView {
         }
         // 付款框開著的時候不能換方案：畫面上寫的會跟正在買的不一樣。
         .disabled(isBusy)
-        .id(Self.plansID)
+        .scrollStop(Self.plansID)
+    }
+}
+
+private extension View {
+    /// 用程式捲到這裡時，上緣停在弧線下面。捲上去後弧線蓋著最上面一截，直接停在頂上會被蓋住。
+    func scrollStop(_ id: String) -> some View {
+        let covered = Token.Horizon.pinnedTop + Token.Horizon.lineWidth
+            + HorizonCurve.sag(width: Token.Horizon.designWidth)
+        return padding(.top, covered)
+            .id(id)
+            .padding(.top, -covered)
     }
 }
 

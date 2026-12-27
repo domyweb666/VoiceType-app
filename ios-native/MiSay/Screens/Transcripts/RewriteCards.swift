@@ -34,6 +34,7 @@ struct RewriteCard: Identifiable, Hashable {
 
 /// 動作列上面那排改寫卡（2026-12-20 米：「開工」，依 12/20 交接）：改寫好的以前要進「AI」的面板才看得到。
 /// 這排固定佔著底下，所以只放兩行字，正文才夠高。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：跟動作列一起放在淡紫上，卡片補白底。
 struct RewriteCards: View {
     let cards: [RewriteCard]
     /// 改寫中、拆篇中先不給開：離開詳情頁會停掉。
@@ -50,7 +51,7 @@ struct RewriteCards: View {
         VStack(alignment: .leading, spacing: Token.Space.xs) {
             Text("從這篇改寫出來的")
                 .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(Token.Horizon.groundSecondary)
                 .padding(.horizontal, Token.Space.screen)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -64,8 +65,6 @@ struct RewriteCards: View {
             }
         }
         .padding(.top, Token.Space.s)
-        // 舊的編輯框與還沒整理的那頁，正文會捲到這排底下，沒有底色字會疊在一起。
-        .background(Token.Colors.rowBackground)
     }
 
     private func cardButton(_ card: RewriteCard) -> some View {
@@ -88,6 +87,7 @@ struct RewriteCards: View {
                 minHeight: Token.Shape.minTap,
                 alignment: .leading
             )
+            .background(Token.Colors.rowBackground, in: shape)
             .overlay {
                 shape.strokeBorder(Token.Colors.separator, lineWidth: Token.Shape.hairline)
             }

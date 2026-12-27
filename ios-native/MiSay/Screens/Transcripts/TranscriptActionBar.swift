@@ -7,7 +7,9 @@ import SwiftUI
 /// 2026-12-15 米：「圖1下方的選單排版我覺得很醜，你優化一下」：原本整條白底、上緣細線、四欄一樣寬，
 /// 每欄一顆粗膠囊，像 Android 的分頁列，四顆一樣重，看不出哪顆是主要的。改成浮在頁面上的兩顆：
 /// 左邊一顆工具膠囊裝三個工具（圖示在上、小字在下，沒有各自的底，像 iOS 26 的分頁列），
-/// 右邊分開一顆紅色「AI」，主要動作一眼就分得出來。工具膠囊用系統的玻璃。
+/// 右邊分開一顆紅色「AI」，主要動作一眼就分得出來。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：底下有淡紫的弧，
+/// 三個工具直接放在上面，不再墊玻璃膠囊。
 struct TranscriptActionBar: View {
     let hasText: Bool
     /// 面板裡至少一項按得下去。
@@ -19,9 +21,9 @@ struct TranscriptActionBar: View {
     let onRecord: () -> Void
 
     var body: some View {
-        // 撐成一樣高：紅色那顆跟著工具膠囊的高（字放大時工具膠囊會長高）。
+        // 撐成一樣高：紅色那顆跟著三個工具的高（字放大時工具會長高）。
         HStack(spacing: Token.Space.m) {
-            toolCapsule
+            tools
             aiButton
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -29,7 +31,7 @@ struct TranscriptActionBar: View {
         .padding(.top, Token.Space.s)
     }
 
-    private var toolCapsule: some View {
+    private var tools: some View {
         HStack(spacing: .zero) {
             tool("複製", systemImage: "doc.on.doc", action: onCopy)
                 .disabled(!hasText)
@@ -39,8 +41,6 @@ struct TranscriptActionBar: View {
             tool("接著錄", systemImage: "mic.badge.plus", action: onRecord)
                 .disabled(!canRecord)
         }
-        .padding(.horizontal, Token.Space.s)
-        .glassEffect(.regular, in: Capsule())
     }
 
     private var aiButton: some View {
@@ -64,7 +64,7 @@ struct TranscriptActionBar: View {
     }
 }
 
-/// 工具膠囊裡的一格：圖示在上、小字在下。三個圖示高矮不一，放進一樣高的格子，下面的字才對得齊。
+/// 工具的一格：圖示在上、小字在下。三個圖示高矮不一，放進一樣高的格子，下面的字才對得齊。
 /// 按不了時整格變淡（讀 `isEnabled`，`.disabled` 加在外面的鈕上）。
 private struct ToolLabel: View {
     let title: String
@@ -89,7 +89,7 @@ private struct ToolLabel: View {
     }
 }
 
-/// 右邊分開的紅色主要按鈕，紅膠囊白字。高度由外面撐成跟工具膠囊一樣。
+/// 右邊分開的紅色主要按鈕，紅膠囊白字。高度由外面撐成跟工具一樣。
 private struct AIButtonLabel: View {
     @Environment(\.isEnabled) private var isEnabled
 

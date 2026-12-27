@@ -19,7 +19,7 @@ struct PlusFilledButtonStyle: PrimitiveButtonStyle {
 
 /// 白底黑框：還沒選方案的那顆、「管理訂閱」。紅色只留給真的會付款的。
 struct PlusOutlineButtonStyle: ButtonStyle {
-    /// 選中的方案、還沒選的那顆鈕，框粗一倍。
+    /// 還沒選的那顆鈕、時間軸接到下一步的線，粗一倍。
     static let thickLine = Token.Shape.hairline * 2
 
     var isCompact = false

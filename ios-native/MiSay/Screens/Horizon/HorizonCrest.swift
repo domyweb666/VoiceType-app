@@ -11,8 +11,27 @@ final class HorizonCrest {
     private(set) var top = Token.Horizon.pinnedTop
     /// 天空整塊捲走了，弧線停在頂上，內容從它底下過。
     private(set) var isPinned = false
+    /// 天空最後一次回報的底。
+    @ObservationIgnored private var lastBottom: CGFloat?
 
     func skyMoved(to bottom: CGFloat) {
+        lastBottom = bottom
+        show(bottom)
+    }
+
+    /// 清單會把捲走的列收掉，收掉之後就不再回報，當成捲走了。
+    func skyLeft() {
+        show(-.infinity)
+    }
+
+    /// 推進別頁、切分頁也會走 `skyLeft`；回來時天空沒移動就不會重新回報，要自己把弧線放回原位。
+    func skyReturned() {
+        if let lastBottom {
+            show(lastBottom)
+        }
+    }
+
+    private func show(_ bottom: CGFloat) {
         // 捲走以後每一格都是同一個數，不用再通知底板重畫。
         let shown = max(bottom, Token.Horizon.pinnedTop)
         if shown != top {
@@ -22,11 +41,6 @@ final class HorizonCrest {
         if reachesTop != isPinned {
             isPinned = reachesTop
         }
-    }
-
-    /// 清單會把捲走的列收掉，收掉之後就不再回報，當成捲走了。
-    func skyLeft() {
-        skyMoved(to: -.infinity)
     }
 }
 

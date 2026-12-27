@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// 訂閱狀態頁：哪天扣多少、還有幾點、方案，管理訂閱和恢復購買。可以推進去，也可以放進 `NavigationStack`。
+/// 訂閱狀態頁：還有幾點、哪天扣多少、方案，管理訂閱和恢復購買。可以推進去，也可以放進 `NavigationStack`。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 弧線上面只放點數，弧線本身就是這一期還剩幾成；其他都在下面的白卡。
 struct PlusStatusView: View {
     @State private var notice: PlusNotice?
     @State private var showsNothingFound = false
     @State private var managesSubscriptions = false
     @State private var isLoading = true
+    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = Token.Horizon.pageNumberSize
 
     private let store = PlusStore.shared
 
@@ -13,21 +16,29 @@ struct PlusStatusView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Token.Space.l) {
-                if let subscription = store.subscription {
-                    sections(text(for: subscription))
-                } else if isLoading {
-                    ProgressView()
-                } else {
-                    card { restoreRow }
+            VStack(spacing: Token.Space.s) {
+                HorizonSky {
+                    if let statusText {
+                        pointsSky(statusText.points)
+                    } else if isLoading {
+                        ProgressView()
+                            .frame(minHeight: Token.Shape.iconCircle)
+                    }
                 }
-                PlusLinks()
+                VStack(spacing: Token.Space.l) {
+                    if let statusText {
+                        sections(statusText)
+                    } else if !isLoading {
+                        card { restoreRow }
+                    }
+                    PlusLinks()
+                }
+                .padding(.horizontal, Token.Space.screen)
+                .padding(.bottom, Token.Space.l)
             }
-            .padding(.horizontal, Token.Space.screen)
-            .padding(.vertical, Token.Space.l)
         }
+        .horizonPage(progress: statusText?.points.fraction)
         .safeAreaInset(edge: .bottom) { noticeStrip }
-        .background(Token.Colors.groupedBackground)
         .navigationTitle("芋音 Plus")
         .navigationBarTitleDisplayMode(.inline)
         .plusAccountDialogs(
@@ -40,8 +51,12 @@ struct PlusStatusView: View {
         }
     }
 
-    private func text(for subscription: PlusSubscription) -> PlusStatusText {
-        PlusStatusText(
+    /// 沒有訂閱就沒有。
+    private var statusText: PlusStatusText? {
+        guard let subscription = store.subscription else {
+            return nil
+        }
+        return PlusStatusText(
             subscription: subscription,
             status: store.isStatusCurrent ? store.status : nil,
             prices: subscription.prices(offers: store.offers)
@@ -71,14 +86,60 @@ struct PlusStatusView: View {
     }
 }
 
-/// 各張卡。
+/// 弧線上面的點數。
+extension PlusStatusView {
+    private func pointsSky(_ points: PlusStatusText.Points) -> some View {
+        VStack(spacing: Token.Space.xs) {
+            if let number = points.number {
+                skyCaption(points.caption + "還有")
+                HStack(alignment: .firstTextBaseline, spacing: Token.Space.s) {
+                    Text(number)
+                        .font(Token.Horizon.headline(numberSize))
+                    Text("點")
+                        .font(Token.Fonts.statValue)
+                }
+                // 字很大時數字不能換行，放不下就縮。
+                .lineLimit(1)
+                .minimumScaleFactor(Token.Horizon.labelMinScale)
+            } else {
+                skyCaption(points.caption)
+                Text(points.headline)
+                    .font(Token.Fonts.reviewTitle)
+            }
+            if let detail = points.detail {
+                Text(detail)
+                    .font(Token.Fonts.body)
+            }
+        }
+        .foregroundStyle(Token.Colors.textPrimary)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, Token.Space.screen)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(points.spoken)
+    }
+
+    private func skyCaption(_ text: String) -> some View {
+        Text(text)
+            .font(Token.Fonts.rowTitle)
+            .foregroundStyle(Token.Colors.textSecondary)
+    }
+}
+
+/// 弧線下面的各張卡。
 extension PlusStatusView {
     @ViewBuilder
     private func sections(_ text: PlusStatusText) -> some View {
+        if let note = text.points.footnote {
+            Text(note)
+                .font(Token.Fonts.secondary)
+                .foregroundStyle(Token.Horizon.groundSecondary)
+                .multilineTextAlignment(.center)
+                // 跟上面的點數合成一句唸過了。
+                .accessibilityHidden(true)
+        }
         if let notice = text.notice {
             noticeCard(notice)
         }
-        pointsCard(text.points)
         if let nextCharge = text.nextChargeText {
             card {
                 valueRow("方案", text.planText)
@@ -98,7 +159,7 @@ extension PlusStatusView {
             }
         }
         if let note = text.manageNote {
-            footnote(note)
+            footnote(note, color: Token.Horizon.groundSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Token.Space.l)
         }
@@ -121,30 +182,6 @@ extension PlusStatusView {
                     .padding(.top, Token.Space.s)
             }
             .padding(.vertical, Token.Space.l)
-        }
-    }
-
-    private func pointsCard(_ points: PlusStatusText.Points) -> some View {
-        card {
-            VStack(alignment: .leading, spacing: Token.Space.s) {
-                footnote(points.caption)
-                Text(points.headline)
-                    .font(Token.Fonts.reviewTitle)
-                if let fraction = points.fraction {
-                    ProgressView(value: fraction)
-                        .tint(Token.Colors.textPrimary)
-                        .accessibilityHidden(true)
-                }
-                if let detail = points.detail {
-                    Text(detail)
-                        .font(Token.Fonts.secondary)
-                }
-                if let note = points.footnote {
-                    footnote(note)
-                }
-            }
-            .padding(.vertical, Token.Space.l)
-            .accessibilityElement(children: .combine)
         }
     }
 
@@ -211,9 +248,12 @@ extension PlusStatusView {
             .frame(height: Token.Shape.hairline)
     }
 
-    private func footnote(_ text: String) -> some View {
+    private func footnote(
+        _ text: String,
+        color: Color = Token.Colors.textSecondary
+    ) -> some View {
         Text(text)
             .font(Token.Fonts.footnote)
-            .foregroundStyle(Token.Colors.textSecondary)
+            .foregroundStyle(color)
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 稿子上的手感（2026-12-20 米：「開工」，依 12/20 交接）：補錄卡進去、這次的小結、字數目標細條、
+/// 稿子上的手感（2026-12-20 米：「開工」，依 12/20 交接）：補錄卡進去、這次的小結、字數目標、
 /// 上次停在這裡。芋音是編輯平台，同一張稿會一直長大，所以只講「這一次」，沒有完成畫面。
 /// 「剛補的」「上次停在這裡」只有預設的編輯框畫得出來；舊的那種照舊能用，只是沒有標記。
 extension TranscriptDetailView {
@@ -15,7 +15,7 @@ extension TranscriptDetailView {
         /// 現在這句小結是比哪兩份字算出來的；點了就搬到 `openedRecap`，那張頁打開。
         var recapPair: PolishRecapPair?
         var openedRecap: PolishRecapPair?
-        /// 這次打開已經為哪個目標貼過芋頭：同一個目標只貼一次。
+        /// 這次打開已經為哪個目標打過勾：同一個目標只打一次。
         var stampedGoal: Int?
         var stampCount = 0
         /// 注音選到一半時的注音也算在字數裡，所以選字前的字數先記著，選好才拿來比。
@@ -160,21 +160,28 @@ extension TranscriptDetailView {
 
     // MARK: 字數目標
 
-    /// 有設目標、也有文字稿才有那一行。打字時頂上就不再重複字數。
+    /// 有設目標、也有文字稿才有那一行：不打字時在弧線下面，打字時在頂上中間。
     var showsGoalBar: Bool {
         transcript.draftText != nil && transcript.goalCharacters != nil
     }
 
+    /// 弧線走到幾成也看這個；沒設目標是 nil，弧線整條深紫。
+    var goalProgress: GoalProgress? {
+        guard showsGoalBar, let goal = transcript.goalCharacters else {
+            return nil
+        }
+        return GoalProgress(count: DictationStats.countCharacters(draftEdit), goal: goal)
+    }
+
     @ViewBuilder
     var goalBar: some View {
-        if showsGoalBar, let goal = transcript.goalCharacters {
-            let count = DictationStats.countCharacters(draftEdit)
-            let settled = isComposing ? feel.countBeforeComposing ?? count : count
+        if let progress = goalProgress {
+            let settled = isComposing
+                ? feel.countBeforeComposing ?? progress.count : progress.count
             GoalBar(
-                text: Self.progress(count: count, goal: goal),
-                menuTitle: Self.goalMenuTitle(goal),
-                progress: GoalProgress(count: count, goal: goal),
-                isStamped: GoalProgress(count: settled, goal: goal).isReached,
+                text: Self.progress(count: progress.count, goal: progress.goal),
+                menuTitle: Self.goalMenuTitle(progress.goal),
+                isStamped: GoalProgress(count: settled, goal: progress.goal).isReached,
                 stampCount: feel.stampCount
             ) {
                 goalPicker
@@ -186,7 +193,7 @@ extension TranscriptDetailView {
         usesPlainEditor && editorHandle.isComposing
     }
 
-    /// 打字跨過目標那一下才貼、才震。補錄、換回舊版一口氣超過的不算，芋頭直接放著。
+    /// 打字跨過目標那一下才跳、才震。補錄、換回舊版一口氣超過的不算，勾直接放著。
     private func watchGoal(from old: String, to new: String) {
         guard let goal = transcript.goalCharacters else {
             return
@@ -201,7 +208,7 @@ extension TranscriptDetailView {
         if counted != nil {
             feel.countBeforeComposing = nil
         }
-        // 貼過的、不是打字改的先走，長稿不用每個字都重數。
+        // 打過勾的、不是打字改的先走，長稿不用每個字都重數。
         guard isEditing, feel.stampedGoal != goal else {
             return
         }

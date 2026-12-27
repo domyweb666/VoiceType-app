@@ -81,10 +81,15 @@ final class PlusStatusTextTests: XCTestCase {
         let text = try makeText(isTrial: false, renews: true, status: status)
         XCTAssertEqual(text.points.caption, "點數")
         XCTAssertEqual(text.points.headline, "還有 575 點")
+        XCTAssertEqual(text.points.number, "575")
         XCTAssertEqual(try XCTUnwrap(text.points.fraction), 575.0 / 600.0, accuracy: 0.001)
         XCTAssertEqual(text.points.detail, "可以整理約 11.5 小時錄音，或改寫約 57 篇。")
         let footnote = try XCTUnwrap(text.points.footnote)
         XCTAssertTrue(footnote.hasSuffix("再給 600 點，沒用完的不留。"))
+        XCTAssertEqual(
+            text.points.spoken,
+            "點數，還有 575 點，可以整理約 11.5 小時錄音，或改寫約 57 篇。，\(footnote)"
+        )
     }
 
     func test點數_取消續訂的不寫到期後再給() throws {
@@ -103,6 +108,7 @@ final class PlusStatusTextTests: XCTestCase {
     func test點數_沒讀到不放數字() throws {
         let points = try makeText(isTrial: false, renews: true).points
         XCTAssertEqual(points.headline, "連上網路後更新")
+        XCTAssertNil(points.number)
         XCTAssertNil(points.detail)
         XCTAssertNil(points.footnote)
     }

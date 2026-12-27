@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 免費版和 Plus 的比較表。讀屏一格一格唸，每格都帶欄名。
 /// 字放到很大時三欄擠不下，改成一個功能一塊、免費版和 Plus 上下排。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// Plus 那欄從粉紅換成淡紫底、深紫字。
 struct PlusComparisonTable: View {
     let comparison: PlusComparison
 
@@ -53,14 +55,15 @@ extension PlusComparisonTable {
             VStack(spacing: .zero) {
                 Text(PlusComparison.plusColumn)
                     .font(Token.Fonts.rowTitle)
+                    .foregroundStyle(Token.Horizon.line)
                 if let note = comparison.plusNote {
-                    noteText(note)
+                    noteText(note, isPlus: true)
                 }
             }
             .accessibilityElement(children: .combine)
             .padding(.vertical, Token.Space.xs)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Token.Colors.accentSoft, in: plusShape(isFirst: true, isLast: false))
+            .background(Token.Horizon.ground, in: plusShape(isFirst: true, isLast: false))
         }
         .foregroundStyle(Token.Colors.textPrimary)
         .fixedSize(horizontal: false, vertical: true)
@@ -76,7 +79,7 @@ extension PlusComparisonTable {
                 .accessibilityLabel(row.spoken(row.free, column: PlusComparison.freeColumn))
             cell(row.plus, isPlus: true)
                 .background(
-                    Token.Colors.accentSoft,
+                    Token.Horizon.ground,
                     in: plusShape(isFirst: false, isLast: isLast)
                 )
                 .accessibilityLabel(row.spoken(row.plus, column: PlusComparison.plusColumn))
@@ -85,7 +88,7 @@ extension PlusComparisonTable {
         .fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(Token.Colors.separator)
+                .fill(Token.Horizon.track)
                 .frame(height: Token.Shape.hairline)
         }
     }
@@ -95,7 +98,7 @@ extension PlusComparisonTable {
             Text(cell.text)
                 .font(isPlus ? Token.Fonts.secondary.bold() : Token.Fonts.secondary)
             if let note = cell.note {
-                noteText(note)
+                noteText(note, isPlus: isPlus)
             }
         }
         .multilineTextAlignment(.center)
@@ -132,18 +135,23 @@ extension PlusComparisonTable {
                     stackedCell(PlusComparison.freeColumn, text: row.free.text, note: row.free.note)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(row.spoken(row.free, column: PlusComparison.freeColumn))
-                    stackedCell(PlusComparison.plusColumn, text: row.plus.text, note: row.plus.note)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(Token.Space.s)
-                        .background(
-                            Token.Colors.accentSoft,
-                            in: RoundedRectangle(
-                                cornerRadius: Token.Shape.radiusField,
-                                style: .continuous
-                            )
+                    stackedCell(
+                        PlusComparison.plusColumn,
+                        text: row.plus.text,
+                        note: row.plus.note,
+                        isPlus: true
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Token.Space.s)
+                    .background(
+                        Token.Horizon.ground,
+                        in: RoundedRectangle(
+                            cornerRadius: Token.Shape.radiusField,
+                            style: .continuous
                         )
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(row.spoken(row.plus, column: PlusComparison.plusColumn))
+                    )
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.spoken(row.plus, column: PlusComparison.plusColumn))
                 }
             }
         }
@@ -151,13 +159,18 @@ extension PlusComparisonTable {
         .padding(Token.Space.s)
     }
 
-    private func stackedCell(_ column: String, text: String, note: String?) -> some View {
+    private func stackedCell(
+        _ column: String,
+        text: String,
+        note: String?,
+        isPlus: Bool = false
+    ) -> some View {
         VStack(alignment: .leading, spacing: .zero) {
-            noteText(column)
+            noteText(column, isPlus: isPlus)
             Text(text)
                 .font(Token.Fonts.secondary.bold())
             if let note {
-                noteText(note)
+                noteText(note, isPlus: isPlus)
             }
         }
     }
@@ -176,9 +189,12 @@ extension PlusComparisonTable {
         .accessibilityLabel(row.spokenHeader)
     }
 
-    private func noteText(_ text: String) -> some View {
+    /// Plus 那欄是淡紫底，平常的灰壓上去不夠清楚，換深一點的。
+    private func noteText(_ text: String, isPlus: Bool = false) -> some View {
         Text(text)
             .font(Token.Fonts.footnote)
-            .foregroundStyle(Token.Colors.textSecondary)
+            .foregroundStyle(
+                isPlus ? Token.Horizon.groundSecondary : Token.Colors.textSecondary
+            )
     }
 }

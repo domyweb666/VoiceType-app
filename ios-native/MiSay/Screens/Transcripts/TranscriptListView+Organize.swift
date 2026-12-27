@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// 文字稿清單的列與 W6 整理（2026-11-09）：列（日期、兩行預覽、標籤）、照標籤篩、選幾篇合併成一篇。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：列在淡紫上，次要字換深一點的。
 /// 為了讓 `TranscriptListView.swift` 留在 300 行內，列與日期的寫法一起搬過來。
 extension TranscriptListView {
     /// 今天、本週（同一個行事曆週）、更早。只是給人看的分組，不影響排序。
@@ -101,17 +102,17 @@ extension TranscriptListView {
                 Spacer(minLength: .zero)
                 Text(Self.rowDate(for: transcript.updatedAt, group: group))
                     .font(Token.Fonts.footnote)
-                    .foregroundStyle(Token.Colors.textSecondary)
+                    .foregroundStyle(Token.Horizon.groundSecondary)
                     .fixedSize()
             }
             Text(second.joined(separator: "・"))
                 .font(Token.Fonts.secondary)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(Token.Horizon.groundSecondary)
                 .lineLimit(1)
             if let tags = transcript.tags, !tags.isEmpty {
                 Text(Self.tagLine(tags))
                     .font(Token.Fonts.footnote)
-                    .foregroundStyle(Token.Colors.textSecondary)
+                    .foregroundStyle(Token.Horizon.line)
                     .lineLimit(1)
             }
         }
@@ -149,7 +150,7 @@ extension TranscriptListView {
             HStack(spacing: Token.Space.m) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(Token.Fonts.icon)
-                    .foregroundStyle(isSelected ? Token.Colors.link : Token.Colors.textSecondary)
+                    .foregroundStyle(isSelected ? Token.Colors.link : Token.Horizon.groundSecondary)
                     .accessibilityHidden(true)
                 row(transcript, group: group)
             }
@@ -198,14 +199,16 @@ extension TranscriptListView {
             }
             Text("照錄的時間接成新的一篇，原本那幾篇不會動。")
                 .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(Token.Horizon.groundSecondary)
             Button(Self.mergeButtonTitle(selectedCount: selectedIDs.count), action: mergeSelected)
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(selectedIDs.count < Transcript.minimumMergeCount)
         }
+        // 弧線兩端往下垂，多讓一點才不會壓到字。
+        .padding(.top, Token.Space.s)
         .padding(.horizontal, Token.Space.xl)
         .padding(.bottom, Token.Space.s)
-        .background(Token.Colors.groupedBackground)
+        .horizonShelf()
     }
 
     static func mergeButtonTitle(selectedCount: Int) -> String {

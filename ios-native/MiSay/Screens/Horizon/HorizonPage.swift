@@ -42,6 +42,7 @@ struct HorizonSky<Content: View>: View {
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width = $0 }
+        .onAppear { crest?.skyReturned() }
         .onDisappear { crest?.skyLeft() }
     }
 }

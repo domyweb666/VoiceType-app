@@ -7,6 +7,8 @@ import SwiftUI
 /// 2026-11-14 照 domy-design：列本來就是 domy 的 ListRow（日期在上、內容兩行），顏色與圓角跟著代號換。
 /// W6：照標籤篩、選幾篇合併成一篇，在 `TranscriptListView+Organize.swift`。
 /// 2026-11-24：照最後改的時間排、分草稿與已發布（`+Filter`）；刪掉的進垃圾桶（`+Deletion`）。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 弧頂在搜尋列下面，列放在淡紫上；一篇都沒有時整頁換成 `TranscriptListEmptyPage`。
 /// 2026-11-26 米（QC-0014）嫌擠，選設計稿 A「清爽列表」：不放卡片和箭頭、日期縮短放右邊、一列兩行。
 struct TranscriptListView: View {
     static let todayTitle = "今天"
@@ -34,6 +36,8 @@ struct TranscriptListView: View {
     @State var transcripts: [Transcript] = []
     @State var unreadableCount = 0
     @State private var loadFailed = false
+    /// 讀過了才知道是不是真的一篇都沒有，不然剛打開會先閃一下空的那頁。
+    @State private var hasLoaded = false
     @State var deleteFailed = false
     @State var query = ""
     /// 真的拿去搜的字：停手 `searchDelayMilliseconds` 才跟上 `query`，清空時馬上跟上（性能檢查 H3）。
@@ -69,43 +73,18 @@ struct TranscriptListView: View {
     var body: some View {
         // 篩選＋全文搜尋只算一次，分組、空狀態、垃圾桶那列共用；之前一次重畫要搜到五次（性能檢查 H3）。
         let visible = visibleTranscripts
-        List {
-            if let bannerText {
-                unreadableBanner(bannerText)
+        // 外面這層一直在：清單和空的那頁互換時，讀檔、推進去的頁、復原條都不會重來。
+        ZStack {
+            if isBlank(visible) {
+                TranscriptListEmptyPage(
+                    trashTitle: hasTrash ? trashTitle : nil,
+                    onOpenHome: onOpenHome,
+                    onOpenTrash: openTrash
+                )
+            } else {
+                list(of: visible)
             }
-            ForEach(Self.groups(of: visible), id: \.title) { group in
-                Section {
-                    ForEach(group.transcripts) { transcript in
-                        if isSelecting {
-                            selectableRow(transcript, group: group.title)
-                        } else {
-                            openableRow(transcript, group: group.title)
-                                // 2026-12-22 換頁改回分頁列，左滑放回來；長按也留著。
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    publishButton(transcript).tint(Token.Colors.link)
-                                }
-                                .contextMenu { publishButton(transcript) }
-                        }
-                    }
-                    // 設計稿 A：列不放白卡，直接在底色上，左右貼齊大標題，中間一條細線。
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(Self.rowInsets)
-                    .listRowSeparatorTint(Token.Colors.separator)
-                } header: {
-                    Text(group.title)
-                        .font(Token.Fonts.footnote)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Token.Colors.textSecondary)
-                        .textCase(nil)
-                        .listRowInsets(Self.headerInsets)
-                }
-            }
-            trashRow(hasVisible: !visible.isEmpty)
         }
-        .scrollContentBackground(.hidden)
-        .background(Token.Colors.groupedBackground)
-        .searchable(text: $query, prompt: "搜尋文字稿")
-        .overlay { emptyOverlay(isEmpty: visible.isEmpty) }
         .safeAreaInset(edge: .bottom) {
             if isSelecting {
                 mergeBar
@@ -154,6 +133,54 @@ struct TranscriptListView: View {
         }
     }
 
+    private func list(of visible: [Transcript]) -> some View {
+        List {
+            // 矮矮一塊，弧頂剛好在搜尋列下面。
+            HorizonSkySection(gap: Token.Space.s) {
+                Color.clear.frame(height: .zero)
+            }
+            if let bannerText {
+                unreadableBanner(bannerText)
+            }
+            ForEach(Self.groups(of: visible), id: \.title) { group in
+                Section {
+                    ForEach(group.transcripts) { transcript in
+                        if isSelecting {
+                            selectableRow(transcript, group: group.title)
+                        } else {
+                            openableRow(transcript, group: group.title)
+                                // 2026-12-22 換頁改回分頁列，左滑放回來；長按也留著。
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    publishButton(transcript).tint(Token.Colors.link)
+                                }
+                                .contextMenu { publishButton(transcript) }
+                        }
+                    }
+                    // 設計稿 A：列不放白卡，直接在底色上，左右貼齊大標題，中間一條細線。
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(Self.rowInsets)
+                    .listRowSeparatorTint(Token.Horizon.track)
+                } header: {
+                    Text(group.title)
+                        .font(Token.Fonts.footnote)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Token.Horizon.groundSecondary)
+                        .textCase(nil)
+                        .listRowInsets(Self.headerInsets)
+                }
+            }
+            trashRow(hasVisible: !visible.isEmpty)
+        }
+        .horizonPage()
+        // 不寫明的話 iOS 26 會把搜尋列放到底部。
+        .searchable(
+            text: $query,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "搜尋文字稿"
+        )
+        .overlay { emptyOverlay(isEmpty: visible.isEmpty) }
+    }
+
     private func detail(of transcript: Transcript) -> some View {
         // 返回時清單的 `.task` 比這頁收尾早（空白的還沒丟、補錄還沒接），離開後要再補讀；只讀那一篇，不多讀一次全部（性能檢查 H2）。
         TranscriptDetailView(
@@ -183,6 +210,7 @@ struct TranscriptListView: View {
             transcripts = Self.listOrder(result.transcripts)
             unreadableCount = result.unreadableCount
             loadFailed = false
+            hasLoaded = true
             reloadTrashCount()
         } catch {
             loadFailed = true
@@ -192,6 +220,12 @@ struct TranscriptListView: View {
 
 /// 讀不到的橫幅與空狀態。列在 `TranscriptListView+Organize.swift`。
 private extension TranscriptListView {
+    /// 真的一篇都沒有，不是在搜、在篩，也不是讀不到。
+    func isBlank(_ visible: [Transcript]) -> Bool {
+        visible.isEmpty && hasLoaded && !loadFailed && unreadableCount == 0
+            && query.isEmpty && searchKeyword.isEmpty && !isFiltering
+    }
+
     /// 整頁空的時候讀取失敗由空狀態講，不講兩次。
     var bannerText: String? {
         if loadFailed, !transcripts.isEmpty || unreadableCount > 0 {
@@ -246,8 +280,12 @@ private extension TranscriptListView {
             } actions: {
                 showAllButton
             }
-        } else if isEmpty, unreadableCount == 0 {
-            emptyState
+        } else if isEmpty, loadFailed, unreadableCount == 0 {
+            ContentUnavailableView {
+                Label("文字稿一時讀不到", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text("檔案都還在，等一下再打開這頁。")
+            }
         }
     }
 
@@ -257,36 +295,5 @@ private extension TranscriptListView {
             publishFilter = nil
         }
         .buttonStyle(PrimaryButtonStyle(isCompact: true))
-    }
-
-    /// 玉米只在這裡出現（使用規則第 3 條），當系統空狀態的圖。讀不到時不裝可愛，只講讀取失敗。
-    @ViewBuilder
-    var emptyState: some View {
-        if loadFailed {
-            ContentUnavailableView {
-                Label("文字稿一時讀不到", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text("檔案都還在，等一下再打開這頁。")
-            }
-        } else {
-            ContentUnavailableView {
-                Label {
-                    Text("還沒有文字稿")
-                } icon: {
-                    CornIllustration()
-                }
-            } description: {
-                Text("回錄音頁按下面的紅色鈕，說一段話。說完的字會排在這裡，最新的在最上面。")
-            } actions: {
-                Button("去錄音") {
-                    onOpenHome()
-                }
-                .buttonStyle(PrimaryButtonStyle(isCompact: true))
-                if hasTrash {
-                    Button(trashTitle, action: openTrash)
-                        .buttonStyle(TextButtonStyle())
-                }
-            }
-        }
     }
 }

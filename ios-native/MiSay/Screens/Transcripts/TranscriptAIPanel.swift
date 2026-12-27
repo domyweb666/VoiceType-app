@@ -3,6 +3,8 @@ import SwiftUI
 /// 文字稿頁底下「AI」那顆升起來的面板（2026-12-15 米選文字稿頁 V2）：整篇要叫 AI 做的事收在這裡，
 /// 上半六種改寫，下半這篇本身（看整篇、拆篇、再整理），右上「⋯」只剩這篇的資料。
 /// 這張只負責選：點了交回詳情頁，等這張收好才開那件事自己的頁，兩張頁不疊著升。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 標題與點數那句在弧線上面，兩張白卡在淡紫上。
 struct TranscriptAIPanel: View {
     enum Choice {
         /// `points` 是按的那一刻那一列寫的點數，送的時候照這個。
@@ -30,6 +32,8 @@ struct TranscriptAIPanel: View {
     /// 上次「再整理一次」做到一半的那一輪，接著做扣得比較少。
     let repolishRound: TidyRound?
     let onChoose: (Choice) -> Void
+
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = Token.Horizon.pageTitleSize
 
     /// 一項都按不了，底下那顆就變淡。
     var hasEnabledItem: Bool {
@@ -66,14 +70,7 @@ struct TranscriptAIPanel: View {
             costs: [costs.rewrite, costs.review, costs.split, costs.tidy]
         )
         List {
-            if let notice {
-                Section {
-                    PlusQuoteNotice(notice: notice) { onChoose(.plans) }
-                } header: {
-                    header
-                }
-                .listRowBackground(Token.Colors.rowBackground)
-            }
+            HorizonSkySection { sky(notice) }
 
             Section {
                 ForEach(RewriteKind.allCases) { kindRow($0, points: costs.rewrite) }
@@ -81,9 +78,7 @@ struct TranscriptAIPanel: View {
                     actionRow(rewritesTitle, systemImage: "square.stack", choice: .rewrites)
                 }
             } header: {
-                if notice == nil {
-                    header
-                }
+                sectionTitle("改寫成別的文體，會另外存一份")
             }
             .listRowBackground(Token.Colors.rowBackground)
 
@@ -91,36 +86,17 @@ struct TranscriptAIPanel: View {
                 Section {
                     draftRows(costs)
                 } header: {
-                    Text("這篇本身")
+                    sectionTitle("這篇本身")
                 }
                 .listRowBackground(Token.Colors.rowBackground)
             }
         }
         .font(Token.Fonts.body)
-        .scrollContentBackground(.hidden)
-        .background(Token.Colors.groupedBackground)
+        .horizonPage()
+        // 這張沒有導覽列：往上捲時弧線停在拉把下面，不跟拉把疊在一起。
+        .safeAreaPadding(.top, Token.Space.l)
         .presentationDetents([.medium, .large])
         .presentationCornerRadius(Token.Shape.radiusSheet)
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Token.Space.xs) {
-            Label {
-                Text("整篇交給 AI")
-                    .foregroundStyle(Token.Colors.textPrimary)
-            } icon: {
-                // 跟底下「AI」那顆同一個圖示（2026-12-16 換成魔法棒）
-                Image(systemName: "wand.and.stars")
-                    .foregroundStyle(Token.Colors.link)
-            }
-            .font(Token.Fonts.sectionTitle)
-            .accessibilityAddTraits(.isHeader)
-            Text("改寫成別的文體，會另外存一份")
-                .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
-        }
-        .textCase(nil)
-        .padding(.bottom, Token.Space.s)
     }
 
     @ViewBuilder
@@ -232,5 +208,57 @@ struct TranscriptAIPanel: View {
                 .font(Token.Fonts.secondary)
                 .foregroundStyle(Token.Colors.textSecondary)
         }
+    }
+}
+
+/// 弧線上面那塊，與兩張白卡上面的小標。
+private extension TranscriptAIPanel {
+    @ViewBuilder
+    func sky(_ notice: PlusQuote.Notice?) -> some View {
+        Text("整篇交給 AI")
+            .font(Token.Horizon.headline(titleSize))
+            .foregroundStyle(Token.Colors.textPrimary)
+            .multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, Token.Space.screen)
+            .padding(.top, Token.Space.s)
+        if let notice {
+            // 放不下一行時，「看方案」換到下一行。
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Token.Space.s) { noticeParts(notice) }
+                VStack(spacing: .zero) { noticeParts(notice) }
+            }
+            .padding(.horizontal, Token.Space.screen)
+        }
+    }
+
+    /// 天空裡要置中，清單用的 `PlusQuoteNotice` 是靠左撐滿的，所以另外排。
+    @ViewBuilder
+    func noticeParts(_ notice: PlusQuote.Notice) -> some View {
+        Text(notice.message)
+            .font(Token.Fonts.secondary)
+            .foregroundStyle(Token.Colors.textSecondary)
+            .multilineTextAlignment(.center)
+        if notice.offersPlans {
+            Button {
+                onChoose(.plans)
+            } label: {
+                Text(PlusQuote.plansTitle)
+                    .font(Token.Fonts.secondary.weight(.semibold))
+                    .underline()
+                    .foregroundStyle(Token.Colors.textPrimary)
+                    .frame(minHeight: Token.Shape.minTap)
+                    .contentShape(Rectangle())
+            }
+            // 清單的一列裡有鈕時，不寫這個整列都會變成那顆鈕。
+            .buttonStyle(.borderless)
+        }
+    }
+
+    func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(Token.Fonts.footnote.weight(.semibold))
+            .foregroundStyle(Token.Horizon.groundSecondary)
+            .textCase(nil)
     }
 }

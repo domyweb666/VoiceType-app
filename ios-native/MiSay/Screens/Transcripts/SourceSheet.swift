@@ -91,8 +91,9 @@ struct SourceSheet: View {
         recordingURL != nil
     }
 
+    /// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：三種都用米白。
     private var pageColor: Color {
-        mode == .audio ? Token.Colors.groupedBackground : Token.Colors.rowBackground
+        Token.Colors.groupedBackground
     }
 
     @ViewBuilder

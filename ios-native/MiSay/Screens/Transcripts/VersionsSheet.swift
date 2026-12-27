@@ -119,7 +119,8 @@ private struct VersionPreview: View {
                 .padding(.horizontal, Token.Space.screen)
                 .padding(.top, Token.Space.s)
         }
-        .background(Token.Colors.rowBackground)
+        // 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」
+        .background(Token.Colors.groupedBackground)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: Token.Space.s) {
                 Text("現在的樣子會先留一版，換錯了回得來。")

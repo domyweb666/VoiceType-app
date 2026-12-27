@@ -4,6 +4,8 @@ import SwiftUI
 /// 「整理這一個」只整理那一筆（S2-8，流程檔「可單獨重試」）。從首頁待轉錄列推入。
 /// 2026-12-21：左右滑拿掉，兩件事都收進右邊的「⋯」，跟垃圾桶一樣。
 /// 2026-11-07 統一風格：正在整理的那筆標「整理中」、被拒那行圖示＋紅字、刪不掉用狀態條講。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 標題搬到弧線上面，卡片在淡紫上。
 struct PendingListView: View {
     /// 刪掉一個之後通知首頁重算數字。
     let onChange: () -> Void
@@ -19,35 +21,40 @@ struct PendingListView: View {
     @State private var consentRequest: AIConsentRequest?
     /// 轉到一半離開這頁，就沒有畫面可以問同意。
     @State private var isShown = false
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = Token.Horizon.pageTitleSize
+
+    private static let title = "待轉錄"
 
     var body: some View {
         List {
-            Section {
-                ForEach(recordings) { recording in
-                    row(recording)
-                        .listRowBackground(Token.Colors.rowBackground)
-                }
-            } footer: {
-                if !recordings.isEmpty {
+            HorizonSkySection {
+                Text(Self.title)
+                    .font(Token.Horizon.headline(titleSize))
+                    .foregroundStyle(Token.Colors.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, Token.Space.s)
+                    .padding(.horizontal, Token.Space.screen)
+            }
+            if recordings.isEmpty {
+                emptyNote
+            } else {
+                Section {
+                    ForEach(recordings) { recording in
+                        row(recording)
+                            .listRowBackground(Token.Colors.rowBackground)
+                    }
+                } footer: {
                     Text("這些錄音還沒變成文字，有網路時會自己開始整理。"
                         + "按右邊的「⋯」可以先整理一段，或把它刪掉，刪之前會再問一次。")
                         .font(Token.Fonts.footnote)
+                        .foregroundStyle(Token.Horizon.groundSecondary)
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Token.Colors.groupedBackground)
-        .overlay {
-            if recordings.isEmpty {
-                Text(loadFailed ? "待轉錄清單讀不到，錄音檔都還在。" : "沒有待轉錄的錄音")
-                    .font(Token.Fonts.secondary)
-                    .foregroundStyle(Token.Colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Token.Space.xl)
-            }
-        }
+        .horizonPage(collapsedTitle: Self.title)
         .safeAreaInset(edge: .bottom) {
-            // 清單還有東西時 overlay 不出現，刪不掉要另外講，不然按了像沒反應。
+            // 刪不掉要另外講，不然按了像沒反應。
             if deleteFailed {
                 StatusStrip(glyph: .failed, message: "沒刪掉，錄音還在，再試一次。")
                     .padding(.horizontal, Token.Space.screen)
@@ -62,7 +69,8 @@ struct PendingListView: View {
             }
         }
         .sensoryFeedbackIfEnabled(Token.Haptics.deleted, trigger: deleteCount)
-        .navigationTitle("待轉錄")
+        .navigationTitle(Self.title)
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             "這段還沒轉成文字，刪了就沒有了。",
             isPresented: $isConfirmingDelete,
@@ -78,6 +86,16 @@ struct PendingListView: View {
         .task { reload() }
         .onAppear { isShown = true }
         .onDisappear { isShown = false }
+    }
+
+    private var emptyNote: some View {
+        Text(loadFailed ? "待轉錄清單讀不到，錄音檔都還在。" : "沒有待轉錄的錄音")
+            .font(Token.Fonts.body)
+            .foregroundStyle(Token.Horizon.groundSecondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 
     private func processOne(_ recording: PendingRecordings.Recording) {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 稿子上的手感用的數字（2026-12-20 米：「開工」，依 12/20 交接）：補錄卡進去、這次的小結、
-/// 字數目標細條、上次停在這裡。`Tokens.swift` 快到 300 行，只有數字的照 `Tokens+Waveform.swift` 拆出來；
+/// 字數目標、上次停在這裡。`Tokens.swift` 快到 300 行，只有數字的照 `Tokens+Waveform.swift` 拆出來；
 /// 顏色用現成的 `Achievements.gold`、`Colors`，這裡不加色碼。
 /// 設計代號抄本 `.uiux/05-設計代號/Tokens.swift` 不收這塊。
 extension Token {
@@ -30,11 +30,9 @@ extension Token {
         /// 「這次：刪了 8 個字…」停幾秒自己收
         static let recapSeconds: Double = 3
 
-        /// 字數目標那條細條的粗細，與右邊那張小芋頭
-        static let goalTrackHeight: CGFloat = 4
-        static let stampSize: CGFloat = 40
-        /// 貼好之後微微斜的，像手貼的
-        static let stampRotation: Double = -8
+        /// 到字數目標時右邊那個小勾；跨過那一下從大一點彈回來
+        static let stampSize: CGFloat = 18
+        static let stampFromScale: CGFloat = 1.4
         static let stampSeconds = 0.62
         static let stampBounce = 0.35
         static let stampFadeInSeconds = 0.1
@@ -45,10 +43,6 @@ extension Token {
         /// 底下狀態條滑出來、滑回去；減少動態時不動
         static func strip(_ reduce: Bool) -> Animation? {
             reduce ? nil : .easeInOut(duration: Motion.modeSwitch)
-        }
-
-        static func goalFill(_ reduce: Bool) -> Animation? {
-            reduce ? nil : .easeOut(duration: Motion.modeSwitch)
         }
     }
 }

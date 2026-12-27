@@ -33,6 +33,8 @@ extension Token {
         /// 其他頁面天空裡的大標與大數字，畫面用 @ScaledMetric 包
         static let pageTitleSize: CGFloat = 30
         static let pageNumberSize: CGFloat = 76
+        /// 付費頁選中的方案那圈深紫粗框
+        static let selectedLine: CGFloat = 3
         /// 圓頂到錄音鈕上緣
         static let buttonDrop: CGFloat = 76
 

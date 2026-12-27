@@ -4,11 +4,14 @@ import VeggieKit
 /// 第一次要把文字送給 Claude 之前問一次（2026-12-20，Apple 審核指南 5.1.2(i)）。
 /// 2026-12-27 米：「換成短版」（字太多會讓人走掉）：先開半頁，只講經過誰、送給誰、錄音不送；
 /// 四件事的細節收進「看會送哪些內容」。「先不要」改成一行字，但一定要看得到、按得到，沒得選就不算同意。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 標題在弧線上面，說明與兩顆鈕在淡紫上；字一個都沒動。
 struct AIConsentSheet: View {
     let onAgree: () -> Void
     let onDecline: () -> Void
 
     @ScaledMetric(relativeTo: .headline) private var circle = Token.Shape.reviewKindCircle
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = Token.Horizon.pageTitleSize
     @State private var showsDetails = false
     @State private var detent = PresentationDetent.medium
 
@@ -27,30 +30,44 @@ struct AIConsentSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Token.Space.xl) {
-                Text(Self.title)
-                    .font(Token.Fonts.sectionTitle)
-                    .foregroundStyle(Token.Colors.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(Self.summary)
-                    .font(Token.Fonts.body)
-                    .foregroundStyle(Token.Colors.textPrimary)
-                if showsDetails {
-                    details
-                } else {
-                    detailsButton
+            VStack(spacing: .zero) {
+                // 半頁要放得下說明，弧線上面留得比別頁少。
+                HorizonSky(gap: Token.Space.l) {
+                    Text(Self.title)
+                        .font(Token.Horizon.headline(titleSize))
+                        .foregroundStyle(Token.Colors.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, Token.Space.xl)
+                        .padding(.top, Token.Space.m)
                 }
+                explanation
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Token.Space.xl)
-            .padding(.vertical, Token.Space.xxl)
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) { buttons }
-        .background(Token.Colors.groupedBackground)
+        .horizonPage()
+        // 這張沒有導覽列：往上捲時弧線停在拉把下面，不跟拉把疊在一起。
+        .safeAreaPadding(.top, Token.Space.l)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Token.Shape.radiusSheet)
+    }
+
+    private var explanation: some View {
+        VStack(alignment: .leading, spacing: showsDetails ? Token.Space.xl : Token.Space.s) {
+            Text(Self.summary)
+                .font(Token.Fonts.body)
+                .foregroundStyle(Token.Colors.textPrimary)
+            if showsDetails {
+                details
+            } else {
+                detailsButton
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Token.Space.xl)
+        .padding(.vertical, Token.Space.s)
     }
 
     /// 點了就把這張拉高、細節接在下面，不另外開一頁。
@@ -65,8 +82,8 @@ struct AIConsentSheet: View {
                     .font(Token.Fonts.footnote.weight(.semibold))
                     .accessibilityHidden(true)
             }
-            .font(Token.Fonts.secondary)
-            .foregroundStyle(Token.Colors.textSecondary)
+            .font(Token.Fonts.secondary.weight(.semibold))
+            .foregroundStyle(Token.Horizon.line)
             .frame(minHeight: Token.Shape.minTap)
             .contentShape(Rectangle())
         }
@@ -92,7 +109,7 @@ struct AIConsentSheet: View {
                 .font(Token.Fonts.secondary)
                 .foregroundStyle(Token.Colors.link)
                 .frame(width: circle, height: circle)
-                .background(Token.Colors.accentSoft, in: Circle())
+                .background(Token.Colors.rowBackground, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Token.Space.xs) {
                 Text(title)
@@ -130,6 +147,7 @@ struct AIConsentSheet: View {
         }
         .padding(.horizontal, Token.Space.xl)
         .padding(.vertical, Token.Space.m)
-        .background(Token.Colors.groupedBackground)
+        // 展開細節時字會捲到兩顆鈕底下，要蓋住；跟淡紫同色才看不出接縫。
+        .background(Token.Horizon.ground)
     }
 }

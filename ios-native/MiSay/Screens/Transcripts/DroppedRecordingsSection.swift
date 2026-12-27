@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// 垃圾桶裡「不要的錄音」那一區（2026-12-25）：放回去會回到「還沒決定」，立刻刪一定先問。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：淡紫上的次要字換深一點的。
 struct DroppedRecordingsSection: View {
     let items: [PendingRecordings.Dropped]
     let onRestore: (PendingRecordings.Dropped) -> Void
@@ -15,9 +16,11 @@ struct DroppedRecordingsSection: View {
             ForEach(items) { row($0) }
         } header: {
             Text(Self.title)
+                .foregroundStyle(Token.Horizon.groundSecondary)
         } footer: {
             Text(Self.note)
                 .font(Token.Fonts.footnote)
+                .foregroundStyle(Token.Horizon.groundSecondary)
         }
         .listRowBackground(Token.Colors.rowBackground)
     }

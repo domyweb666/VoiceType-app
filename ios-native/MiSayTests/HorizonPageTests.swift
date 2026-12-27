@@ -25,6 +25,18 @@ final class HorizonPageTests: XCTestCase {
         XCTAssertFalse(crest.isPinned)
     }
 
+    func testCrestReturnsWhenComingBackToThePage() {
+        let crest = HorizonCrest()
+        crest.skyReturned()
+        XCTAssertEqual(crest.top, Token.Horizon.pinnedTop)
+
+        crest.skyMoved(to: 180)
+        crest.skyLeft()
+        crest.skyReturned()
+        XCTAssertEqual(crest.top, 180)
+        XCTAssertFalse(crest.isPinned)
+    }
+
     func testProgressCountsOnlyTheVisiblePart() {
         let width = Token.Horizon.designWidth
         XCTAssertEqual(HorizonCurve.arcShare(of: 0.5, width: width), 0.5, accuracy: 0.0001)

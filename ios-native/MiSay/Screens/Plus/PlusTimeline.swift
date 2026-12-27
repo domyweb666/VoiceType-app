@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// 扣款時間軸：今天、提醒那天、第一次扣款那天。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 圖示的圓從粉紅換成深紫。
 struct PlusTimeline: View {
     let steps: [PaywallText.Step]
 
@@ -47,10 +49,11 @@ struct PlusTimeline: View {
             Image(systemName: step.systemImage)
                 .font(Token.Fonts.secondary)
                 .frame(width: circle, height: circle)
-                .background(Token.Colors.accentSoft, in: Circle())
+                .foregroundStyle(Token.Horizon.ground)
+                .background(Token.Horizon.line, in: Circle())
             if !isLast {
                 Rectangle()
-                    .fill(Token.Colors.separator)
+                    .fill(Token.Horizon.track)
                     .frame(width: PlusOutlineButtonStyle.thickLine)
                     .frame(minHeight: Token.Space.s, maxHeight: .infinity)
             }

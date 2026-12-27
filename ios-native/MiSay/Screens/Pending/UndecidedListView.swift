@@ -2,6 +2,8 @@ import SwiftUI
 
 /// 還沒決定的錄音（2026-12-25 米選做法 A）：按了「先放著」的、匯入的、App 被殺撿回來的、更新前就在排隊的。
 /// 放在這裡什麼都不送，也不會自己刪。待轉錄（留下了、還沒整理好）是另一張清單，不混在一起。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 標題和那句說明搬到弧線上面，卡片在淡紫上。
 struct UndecidedListView: View {
     /// 丟掉或復原之後通知首頁重算數字。
     let onChange: () -> Void
@@ -15,6 +17,7 @@ struct UndecidedListView: View {
     @State private var dropped: PendingRecordings.Recording?
     @State private var problem: String?
     @State private var player = RecordingPlayer()
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = Token.Horizon.pageTitleSize
 
     static let title = "還沒決定的錄音"
     static let note = "放在這裡的不會送給 AI，也不會自己刪掉。"
@@ -57,24 +60,20 @@ struct UndecidedListView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Token.Space.m) {
-                ForEach(recordings) { card($0) }
-                if !recordings.isEmpty {
-                    Text(Self.note)
-                        .font(Token.Fonts.footnote)
-                        .foregroundStyle(Token.Colors.textSecondary)
-                        .padding(.horizontal, Token.Space.l)
+            VStack(spacing: .zero) {
+                HorizonSky { heading }
+                LazyVStack(alignment: .leading, spacing: Token.Space.m) {
+                    ForEach(recordings) { card($0) }
+                    emptyNote
                 }
+                .padding(.horizontal, Token.Space.screen)
+                .padding(.vertical, Token.Space.m)
             }
-            .padding(.horizontal, Token.Space.screen)
-            .padding(.vertical, Token.Space.m)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Token.Colors.groupedBackground)
-        .overlay { emptyNote }
+        .horizonPage(collapsedTitle: Self.title)
         .safeAreaInset(edge: .bottom) { strip }
         .navigationTitle(Self.title)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             reload()
             await previewAll()
@@ -147,6 +146,21 @@ struct UndecidedListView: View {
 }
 
 private extension UndecidedListView {
+    var heading: some View {
+        VStack(spacing: Token.Space.s) {
+            Text(Self.title)
+                .font(Token.Horizon.headline(titleSize))
+                .foregroundStyle(Token.Colors.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text(Self.note)
+                .font(Token.Fonts.secondary)
+                .foregroundStyle(Token.Colors.textSecondary)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.top, Token.Space.s)
+        .padding(.horizontal, Token.Space.screen)
+    }
+
     func card(_ recording: PendingRecordings.Recording) -> some View {
         let time = Self.dayAndTime(recording.recordedAt)
         return VStack(alignment: .leading, spacing: Token.Space.m) {
@@ -197,7 +211,7 @@ private extension UndecidedListView {
             Button("整理") { keep(recording) }
                 .buttonStyle(SurfaceButtonStyle(
                     ink: Token.Colors.onAccent,
-                    fill: Token.Colors.textPrimary,
+                    fill: Token.Horizon.line,
                     minHeight: Token.Shape.minTap
                 ))
                 .accessibilityLabel("整理 \(time) 那段")
@@ -208,10 +222,11 @@ private extension UndecidedListView {
     var emptyNote: some View {
         if recordings.isEmpty {
             Text(loadFailed ? "這張清單讀不到，錄音檔都還在。" : "沒有還沒決定的錄音")
-                .font(Token.Fonts.secondary)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .font(Token.Fonts.body)
+                .foregroundStyle(Token.Horizon.groundSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, Token.Space.xl)
+                .frame(maxWidth: .infinity)
+                .padding(.top, Token.Space.xxl)
         }
     }
 

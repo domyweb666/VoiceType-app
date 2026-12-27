@@ -1,16 +1,21 @@
 import SwiftUI
 
 /// 方案下面的說明：點數怎麼算、六種稿、付款說明、改寫範例。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：
+/// 說明直接放在淡紫上，次要字換深一點的；範例留在白卡。
 struct PaywallDetails: View {
     let rules: PlusRules
 
     var body: some View {
         VStack(alignment: .leading, spacing: Token.Space.l) {
-            section("點數怎麼算", Self.pointsNote(rules))
-            section("改寫的六種稿", Self.kindsNote)
-            Text("款項由你的 Apple 帳號付，到期自動續訂。取消的地方在 iPhone「設定 → 你的姓名 → 訂閱項目」。")
-                .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
+            Group {
+                section("點數怎麼算", Self.pointsNote(rules))
+                section("改寫的六種稿", Self.kindsNote)
+                Text("款項由你的 Apple 帳號付，到期自動續訂。取消的地方在 iPhone「設定 → 你的姓名 → 訂閱項目」。")
+                    .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Horizon.groundSecondary)
+            }
+            .padding(.horizontal, Token.Space.s)
             example
         }
         .foregroundStyle(Token.Colors.textPrimary)

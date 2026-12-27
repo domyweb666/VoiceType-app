@@ -33,7 +33,8 @@ struct RewriteTextView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Token.Space.l)
         }
-        .background(Token.Colors.rowBackground)
+        // 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」
+        .background(Token.Colors.groupedBackground)
         .safeAreaInset(edge: .bottom) { editBar }
         .navigationTitle(RewriteKind.title(forStored: rewrite.kind))
         .navigationBarTitleDisplayMode(.inline)

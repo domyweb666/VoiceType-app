@@ -13,10 +13,19 @@ struct PlusStatusText {
     struct Points: Equatable {
         let caption: String
         let headline: String
+        /// `headline` 裡的數字「360」，畫面要單獨放大。沒讀到點數就沒有。
+        var number: String?
         var detail: String?
         var footnote: String?
         /// 進度條：這一期給的點數還剩幾成，0 到 1。沒讀到狀態就沒有。
         var fraction: Double?
+
+        /// 讀屏把點數這塊當一句唸；畫面上數字拆開放大、下面那行在弧線底下，不能各唸各的。
+        var spoken: String {
+            [caption, headline, detail, footnote]
+                .compactMap(\.self)
+                .joined(separator: "，")
+        }
     }
 
     static let manage = "管理訂閱"
@@ -60,11 +69,13 @@ struct PlusStatusText {
         guard let status, let points = status.points else {
             return Points(caption: caption, headline: Self.offlineNote)
         }
+        let left = PlusNumber.text(points.left)
         let hours = PlusNumber.text(points.hours)
         let rewrites = PlusNumber.text(points.rewrites)
         return Points(
             caption: caption,
-            headline: "還有 \(PlusNumber.text(points.left)) 點",
+            headline: "還有 \(left) 點",
+            number: left,
             detail: "可以整理約 \(hours) 小時錄音，或改寫約 \(rewrites) 篇。",
             footnote: pointsFootnote(status),
             fraction: fraction(left: points.left, rules: status.rules)
