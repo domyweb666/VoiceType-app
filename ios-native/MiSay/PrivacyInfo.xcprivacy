@@ -7,7 +7,7 @@
   CA92.1 只讀寫 App 自己的設定。
   錄音在 iPhone 上轉成文字，聲音不離開手機，所以不報 AudioData。
   送出去的是文字（口語稿、文字稿、自訂詞彙、改寫要求），經過芋音伺服器再送到 Anthropic，Anthropic 會留一段時間，報 OtherUserContent。
-  Linked 報 true：文字跟訂閱憑證在同一個請求裡。測試版可以換成自己的 Claude 金鑰、手機直連 Anthropic，要報的一樣。
+  Linked 報 true：文字跟訂閱憑證在同一個請求裡。
   2026-12-25 訂閱版多報的：交易與方案（PurchaseHistory）、App 自己產生的帳號代碼（UserID）、
   App Attest 的金鑰編號（DeviceID）、點數與用量（OtherUsageData，也用來看整體用量、調點數）、
   伺服器的錯誤種類與等候秒數（OtherDiagnosticData，跟下面支援對話的同一項）。

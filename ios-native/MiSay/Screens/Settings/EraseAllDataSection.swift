@@ -4,7 +4,7 @@ import VeggieKit
 /// 設定 →「資料」區最後一列「清除所有資料」（S2-9，安全標準六 🔴；2026-11-26 照蔬菜家族規格從進階搬上來、改名）：
 /// 文字稿（含垃圾桶）、待轉錄的錄音、留著的錄音、錄到一半的檔、進度檔、診斷紀錄一起刪，
 /// 以前加密文字稿的那把舊鑰匙也刪；外觀、觸覺回饋回到預設（準則 3-10）。
-/// Claude 金鑰另有鈕，不動；其他設定與詞彙不動。
+/// 以前存的金鑰在「關於 → 隱私」另有鈕，不動；其他設定與詞彙不動。
 /// 一定先過確認框；正在錄音或整理時不給按，免得刪到一半又被寫回去。
 struct EraseAllDataSection: View {
     enum Failure: Error, Equatable {
@@ -36,7 +36,7 @@ struct EraseAllDataSection: View {
                 Button("全部刪除", role: .destructive, action: erase)
                 Button("取消", role: .cancel) {}
             } message: {
-                Text(Self.confirmNote(for: PlusStore.shared.route))
+                Text(Self.confirmNote)
             }
         } footer: {
             if let footerText {
@@ -50,12 +50,9 @@ struct EraseAllDataSection: View {
         .onDisappear { resultMessage = nil }
     }
 
-    static func confirmNote(for route: AIRoute) -> String {
-        let untouched = route == .server ? "其他設定" : "金鑰和其他設定"
-        return "文字稿（連垃圾桶）、還沒轉的錄音、留著的錄音和診斷紀錄都會刪掉，救不回來。"
-            + "觸覺回饋回到預設、成就重新算、要不要用 AI 會再問一次；"
-            + "\(untouched)不會動，已經匯出或自動備份出去的檔也還在。"
-    }
+    static let confirmNote = "文字稿（連垃圾桶）、還沒轉的錄音、留著的錄音和診斷紀錄都會刪掉，救不回來。"
+        + "觸覺回饋回到預設、成就重新算、要不要用 AI 會再問一次；"
+        + "其他設定不會動，已經匯出或自動備份出去的檔也還在。"
 
     /// 準則 3-10：外觀、觸覺回饋是家族共用的偏好，清資料時一起回到預設。畫面上的外觀由呼叫的人重套。
     /// 2026-12-10：成就是從文字稿算的，文字稿刪光了解鎖紀錄也一起清。2026-12-15：看過哪幾張貼紙也一起清。

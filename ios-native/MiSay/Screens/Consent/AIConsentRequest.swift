@@ -12,20 +12,7 @@ struct AIConsentRequest: Identifiable {
     let onAgree: () -> Void
 
     static var isNeeded: Bool {
-        isNeeded(on: AIRoute.stored())
-    }
-
-    /// 走自己的金鑰、沒金鑰先不問：那時送不出去，畫面會先講金鑰，不連跳兩張。
-    /// 走芋音伺服器用不到金鑰，沒同意就問。
-    static func isNeeded(on route: AIRoute) -> Bool {
-        guard AppSettings.shared.aiConsent != .granted else {
-            return false
-        }
-        guard route == .ownKey else {
-            return true
-        }
-        let key = (try? APIKeyStore(.claude).read()) ?? ""
-        return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        AppSettings.shared.aiConsent != .granted
     }
 
     /// 不用問就直接做；要問就升起那張頁，同意了才做。

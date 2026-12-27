@@ -10,7 +10,7 @@ struct RootView: View {
     /// 錄音頁推進去的待轉錄清單。
     @State private var isPendingShown = false
     @State private var settingsPath: [SettingsView.Route] = []
-    /// 換一個就整疊重建：停在「進階」這種子頁時去設定金鑰，不會疊在它上面。
+    /// 換一個就整疊重建：停在「進階」這種子頁時換到別的子頁，不會疊在它上面。
     @State private var settingsStackID = UUID()
     /// 錄音面板「打開這篇」要推的那一篇。
     @State private var openingTranscript: Transcript?
@@ -41,10 +41,6 @@ struct RootView: View {
                 if phase == .active {
                     deleteExpiredTrash()
                     Task { await AutoBackup.shared.runIfDue() }
-                    // 走芋音伺服器時手機不直接連 Anthropic，存過金鑰也不問。
-                    if PlusStore.shared.route == .ownKey {
-                        Task { await ModelCatalog().refreshIfDue() }
-                    }
                     Task { await SupportChatSetup.refreshUnread() }
                 }
             }
@@ -119,7 +115,6 @@ struct RootView: View {
                 isRecordingShown: $isRecordingShown,
                 isPendingShown: $isPendingShown,
                 onOpenTranscript: open,
-                onOpenSettings: openKeySettings,
                 onShowHome: showHome
             )
             // 2026-12-10 成就：錄音頁頂上的解鎖提示，點了先進設定再進成就頁（返回會回到設定）。
@@ -130,11 +125,9 @@ struct RootView: View {
     private var settingsStack: some View {
         NavigationStack(path: $settingsPath) {
             SettingsView(onOpenAchievements: { settingsPath.append(.achievements) })
-                // U3a：「去設定金鑰」一次到金鑰頁，目的地要登記在最外層才接得到。
+                // 別頁會直接推到成就、訂閱狀態，目的地要登記在最外層才接得到。
                 .navigationDestination(for: SettingsView.Route.self) { route in
                     switch route {
-                    case .apiKey:
-                        APIKeySettingsView()
                     case .achievements:
                         AchievementsView()
                     case .plus:
@@ -201,13 +194,6 @@ private extension RootView {
             arrivedFrom = page
         }
         page = target
-    }
-
-    /// 錄音頁的金鑰卡、沒金鑰結局的「去設定金鑰」、金鑰錯誤結局的「去設定」都走這裡（改版第 3 項）：
-    /// 換到設定、直接打開金鑰頁，返回一次就是設定第一層。
-    /// 走芋音伺服器時沒有金鑰頁，停在設定第一層。
-    func openKeySettings() {
-        openSettings(PlusStore.shared.route == .ownKey ? [.apiKey] : [])
     }
 
     /// 點了到期通知。文字稿那邊開著的面板會蓋住整個螢幕，先整疊收掉；手上的字收掉前會存好。

@@ -7,7 +7,7 @@ struct RecordingResultView: View {
     enum Status: Equatable {
         case processing
         case noAPIKey
-        case transcriptionFailed(reason: String, needsNewKey: Bool)
+        case transcriptionFailed(reason: String)
         case storageFailed
         case progressUnreadable
         case polishFailed(Transcript)
@@ -28,8 +28,7 @@ struct RecordingResultView: View {
     let recordingURL: URL
     let captureGaps: CaptureWatch.Gaps
     let onOpenTranscript: (Transcript) -> Void
-    let onOpenSettings: () -> Void
-    /// Y4：在編輯頁上錄的，字要回到這一篇。有值就不給「打開這篇」「去設定」：人就在那一頁，不換頁。
+    /// Y4：在編輯頁上錄的，字要回到這一篇。有值就不給「打開這篇」：人就在那一頁，不換頁。
     var returningTo: UUID?
     /// 首頁原地版（2026-11-26）收起來時叫它；nil 是半頁面板，用系統的 dismiss。
     var onClose: (() -> Void)?
@@ -139,11 +138,11 @@ struct RecordingResultView: View {
         case let .transcriptionFailed(failure):
             status = Self.failedStatus(for: failure)
         case let .onDeviceTranscriptionFailed(failure):
-            status = .transcriptionFailed(reason: Self.reason(for: failure), needsNewKey: false)
+            status = .transcriptionFailed(reason: Self.reason(for: failure))
         case .storageFailed, .progressUnreadable:
             status = outcome == .progressUnreadable ? .progressUnreadable : .storageFailed
         case .recordingUnreadable:
-            status = .transcriptionFailed(reason: "這段錄音讀不出來，再試一次。", needsNewKey: false)
+            status = .transcriptionFailed(reason: "這段錄音讀不出來，再試一次。")
         case let .recordingNotDeleted(transcript):
             status = .recordingNotDeleted(transcript)
         case let .polishFailed(transcript, _):
@@ -184,7 +183,7 @@ extension RecordingResultView {
             processingStage
         case .noAPIKey:
             noAPIKeyStage
-        case let .transcriptionFailed(reason, _):
+        case let .transcriptionFailed(reason):
             failedStage(lead: "錄音還在待轉錄，沒有被扣款。", reason: reason)
         case .storageFailed:
             // 這時已經轉好、已經扣款，所以不說「沒有被扣款」。
@@ -217,10 +216,8 @@ extension RecordingResultView {
                 .buttonStyle(TextButtonStyle())
         case .noAPIKey:
             noAPIKeyTray
-        case let .transcriptionFailed(_, needsNewKey):
-            retryTray(needsNewKey: needsNewKey)
-        case .storageFailed, .progressUnreadable:
-            retryTray(needsNewKey: false)
+        case .transcriptionFailed, .storageFailed, .progressUnreadable:
+            retryTray
         case let .polishFailed(transcript), let .draftNotSaved(transcript):
             polishFailedTray(transcript)
         case let .recordingNotDeleted(transcript):

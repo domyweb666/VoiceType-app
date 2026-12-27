@@ -29,7 +29,7 @@ struct PendingListView: View {
                 }
             } footer: {
                 if !recordings.isEmpty {
-                    Text("這些錄音還沒變成文字，\(OwnKeyNote.currentCondition)會自己開始整理。"
+                    Text("這些錄音還沒變成文字，有網路時會自己開始整理。"
                         + "按右邊的「⋯」可以先整理一段，或把它刪掉，刪之前會再問一次。")
                         .font(Token.Fonts.footnote)
                 }
@@ -55,7 +55,7 @@ struct PendingListView: View {
             } else if processFailed {
                 StatusStrip(
                     glyph: .failed,
-                    message: "這段沒整理成功，錄音還在。\(OwnKeyNote.currentCondition)再試一次。"
+                    message: "這段沒整理成功，錄音還在。有網路時再試一次。"
                 )
                 .padding(.horizontal, Token.Space.screen)
                 .padding(.bottom, Token.Space.s)

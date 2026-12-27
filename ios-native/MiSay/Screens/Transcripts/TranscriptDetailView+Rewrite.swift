@@ -210,21 +210,14 @@ extension TranscriptDetailView {
     /// 跟上面拆開：兩層 switch 寫在一起，SwiftLint 的複雜度會超過 10。
     private static func rewriteFailureMessage(for failure: OpenAIClient.Failure) -> String {
         switch failure {
-        case _ where failure.isAboutOwnKey && AIRoute.stored() == .server:
-            "Claude 沒有收下，再按一次試試。"
-        case .missingAPIKey:
-            "還沒設定 Claude 金鑰，到設定貼上。"
         case .consentRequired:
             "你還沒同意把文字送給 Claude，這次沒有做。再按一次會問你。"
-        case .invalidAPIKey:
-            "金鑰沒有用，到設定換一把。"
-        case .quotaExhausted:
-            "Claude 說額度用完了，到 Anthropic 主控台處理。"
         case .timedOut, .transport:
             "現在沒有網路，連上後再按一次。"
         case .rateLimited, .serverError:
             "Claude 現在忙，等一下再按一次。"
-        case .rejected, .malformedResponse, .invalidPath:
+        case .missingAPIKey, .invalidAPIKey, .quotaExhausted, .rejected, .malformedResponse,
+             .invalidPath:
             "Claude 沒有收下，再按一次試試。"
         case let .server(refusal):
             refusal.message

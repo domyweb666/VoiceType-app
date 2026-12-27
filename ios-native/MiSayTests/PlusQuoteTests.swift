@@ -131,13 +131,6 @@ final class PlusQuoteTests: XCTestCase {
         XCTAssertEqual(quote.points(for: .tidy, text: draft), 4)
     }
 
-    func test待轉錄的提示照路線與引擎() {
-        XCTAssertEqual(OwnKeyNote.condition(on: .ownKey, engine: .appleOnDevice), "有網路、有金鑰時")
-        XCTAssertEqual(OwnKeyNote.condition(on: .ownKey, engine: .openAI), "有網路、有金鑰時")
-        XCTAssertEqual(OwnKeyNote.condition(on: .server, engine: .openAI), "有網路、有金鑰時")
-        XCTAssertEqual(OwnKeyNote.condition(on: .server, engine: .appleOnDevice), "有網路時")
-    }
-
     @MainActor
     func test改寫失敗在伺服器路線不提金鑰() {
         let failure = OpenAIClient.Failure.serverError(statusCode: 502)

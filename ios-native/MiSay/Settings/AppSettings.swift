@@ -94,7 +94,7 @@ final class AppSettings {
         guard aiConsent != .granted else {
             return
         }
-        AIConsentRoute.remember(AIRoute.stored(in: defaults), in: defaults)
+        AIConsentRoute.remember(AIRoute.stored(), in: defaults)
         aiConsentGrantedAt = Date()
         aiConsent = .granted
         aiConsentDeclinedAt = nil

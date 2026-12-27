@@ -8,6 +8,6 @@ final class RootPageTests: XCTestCase {
     }
 
     func test從設定切回錄音頁要接著整理() {
-        XCTAssertTrue(RootPage.settings.restartsPendingRunOnReturn, "剛貼好金鑰，待轉錄要接著跑")
+        XCTAssertTrue(RootPage.settings.restartsPendingRunOnReturn, "剛訂閱，待轉錄要接著跑")
     }
 }

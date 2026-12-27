@@ -84,22 +84,6 @@ final class TidyShortageTextTests: XCTestCase {
         XCTAssertEqual(TranscriptStatusStrip.untidiedMessage(1500), "後面約 1,500 字先留口語稿。")
     }
 
-    func test金鑰提示_走伺服器時講清楚是OpenAI的() {
-        XCTAssertEqual(
-            RecordingResultView.failedStatus(for: .invalidAPIKey(statusCode: 401), route: .server),
-            .transcriptionFailed(reason: "OpenAI 金鑰沒有用，到設定換一把。", needsNewKey: true)
-        )
-        XCTAssertEqual(
-            RecordingResultView.failedStatus(for: .invalidAPIKey(statusCode: 401), route: .ownKey),
-            .transcriptionFailed(reason: "金鑰沒有用，到設定換一把。", needsNewKey: true)
-        )
-        XCTAssertEqual(
-            RecordingResultView.noAPIKeyMessage(on: .server),
-            "設定 OpenAI 金鑰後會自動整理。"
-        )
-        XCTAssertEqual(RecordingResultView.noAPIKeyMessage(on: .ownKey), "設定金鑰後會自動整理。")
-    }
-
     private func shortage(
         _ plan: TidyShortage.Plan,
         need: Int,

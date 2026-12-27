@@ -4,7 +4,7 @@ import SwiftUI
 /// 片 A2 的殼；片 C1 把鈕接上錄音面板（方向 D：點一下升起半頁）；片 C6 的待轉錄列在鈕下方，0 個時整列不出現。
 /// 片 C4：出現時先把上次被殺掉留下的救回檔撿進待轉錄。
 /// 片 D6：出現時、回到前景時自動續轉待轉錄。
-/// 2026-11-02 米：左右滑換頁（11/08 改成底部分頁列 `RootTabView`），首頁不再有「文字稿」「⋯」兩顆鈕；面板的「打開這篇」「去設定」交給外層換頁。
+/// 2026-11-02 米：左右滑換頁（11/08 改成底部分頁列 `RootTabView`），首頁不再有「文字稿」「⋯」兩顆鈕；面板的「打開這篇」交給外層換頁。
 /// 2026-12-10 底部分頁列拿掉（`RootView`），文字稿、設定回到頂上兩顆鈕。
 /// 2026-11-07 統一風格：錄音鈕改快門式（`RecordButtonLabel`）、提示改「按中間的鈕」、沒金鑰時鈕上方多一張卡。
 /// 2026-11-09 米：提示改成長錄音的講法。
@@ -17,6 +17,7 @@ import SwiftUI
 /// 2026-12-10 米：「標題文字拿掉」「不需要底層選單」：大標「錄音」拿掉，底部分頁也拿掉，
 /// 頂上那行改成左「文字稿」、右「設定」兩顆鈕（待轉錄膠囊照舊在設定左邊）。
 /// 2026-12-22 米：「介面還是改為ios原生選單」：兩顆鈕換成底部分頁列，頂上只剩待轉錄膠囊；錄音那一套在畫面上時分頁列收起來。
+/// 2026-12-27 米：「要將自己填金鑰的部分拿掉了」：沒金鑰那張卡拿掉，那個位置固定是訂閱狀態條。
 struct HomeView: View {
     /// 剛從哪一頁切回來；剛打開、從待轉錄退回來是 nil。看完就清掉。
     @Binding var arrivedFrom: RootPage?
@@ -25,7 +26,6 @@ struct HomeView: View {
     /// 待轉錄清單推進來了沒。放外層管：有人要開錄時要能把它收掉，不然錄音畫面會被它蓋住。
     @Binding var isPendingShown: Bool
     let onOpenTranscript: (Transcript) -> Void
-    let onOpenSettings: () -> Void
     /// 有人要開錄，面板要從首頁升起來，先切過來。
     let onShowHome: () -> Void
 
@@ -34,7 +34,6 @@ struct HomeView: View {
     @Environment(TranscriptionQueue.self) private var queue
     @Environment(Recorder.self) private var recorder
     @State private var pendingCount = 0
-    @State private var hasAPIKey = true
     @State private var plusRequest: PlusDeskRequest?
     /// 這次打開 App 跑過第一輪沒。點通知冷啟動會先到文字稿，那次切過來也要跑滿。
     @State private var hasStartedPendingRun = false
@@ -49,7 +48,6 @@ struct HomeView: View {
                     queue: queue,
                     recorder: recorder,
                     onOpenTranscript: openFromSheet,
-                    onOpenSettings: openSettingsFromSheet,
                     onClose: { isRecordingShown = false }
                 )
                 // 分頁列收起來後底下多一截，補回去，停止鈕才會在剛剛按開始的位置。
@@ -95,13 +93,11 @@ struct HomeView: View {
             guard phase == .active else {
                 return
             }
-            reloadKey()
             queue.returnedToForeground()
         }
         .onChange(of: isRecordingShown) { _, shown in
             if !shown {
                 reloadPending()
-                reloadKey()
                 takeRecordingRequest()
             }
         }
@@ -116,7 +112,6 @@ struct HomeView: View {
     private func refreshOnAppear() {
         let restartsPendingRun = arrivedFrom?.restartsPendingRunOnReturn ?? true
         arrivedFrom = nil
-        reloadKey()
         recoverThenReloadPending()
         guard restartsPendingRun || !hasStartedPendingRun else {
             return
@@ -145,11 +140,6 @@ struct HomeView: View {
         onOpenTranscript(transcript)
     }
 
-    private func openSettingsFromSheet() {
-        isRecordingShown = false
-        onOpenSettings()
-    }
-
     /// 首頁每次出現（含從別頁返回）都會跑。正在錄的檔也放在救回資料夾裡，
     /// 撿走就會被轉錄、刪掉，後面講的話全沒了，所以錄音中不撿（組塊 S 片 S5）。
     private func recoverThenReloadPending() {
@@ -164,24 +154,14 @@ struct HomeView: View {
         // 讀不到清單時列就不出現；進清單頁會看到讀取失敗的字。
         pendingCount = (try? PendingRecordings().list().count) ?? 0
     }
-
-    /// 讀不到 Keychain 就當沒金鑰：卡片多出現一次不傷人，設定頁會講讀取失敗。
-    private func reloadKey() {
-        let key = (try? APIKeyStore(.claude).read()) ?? ""
-        hasAPIKey = !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
 }
 
-/// 首頁待機（B1）：上半部頂上那行鈕與待轉錄膠囊、沒金鑰的卡、灰的計時與聲波；托盤裡是錄音鈕。
+/// 首頁待機（B1）：上半部頂上那行鈕與待轉錄膠囊、訂閱狀態條、灰的計時與聲波；托盤裡是錄音鈕。
 private extension HomeView {
     var idleContent: some View {
         RecordingTrayLayout {
             titleRow
-            if PlusStore.shared.route == .server {
-                PlusHomeStrip { plusRequest = .status }
-            } else if !hasAPIKey {
-                noKeyCard
-            }
+            PlusHomeStrip { plusRequest = .status }
             VStack(alignment: .leading, spacing: Token.Space.s) {
                 RecordingTimer(recorder: nil, isDimmed: true)
                 Text("按下面的鈕開始，講多久都可以，講完會整理成文字稿。")
@@ -223,37 +203,6 @@ private extension HomeView {
         } else {
             button.buttonStyle(RecordButtonStyle())
         }
-    }
-
-    /// 06-首次體驗：金鑰橫幅在頂上那行下面。整張可點，直接到設定的金鑰頁（改版第 3 項）。
-    var noKeyCard: some View {
-        Button(action: onOpenSettings) {
-            HStack(spacing: Token.Space.m) {
-                Image(systemName: "key.fill")
-                    .font(Token.Fonts.icon)
-                    .foregroundStyle(Token.Colors.link)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Token.Space.xs) {
-                    Text("還沒有 Claude 金鑰")
-                        .font(Token.Fonts.rowTitle)
-                        .foregroundStyle(Token.Colors.textPrimary)
-                    Text("沒金鑰也能錄，也會轉成文字，只是不會潤飾。")
-                        .font(Token.Fonts.secondary)
-                        .foregroundStyle(Token.Colors.textSecondary)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(Token.Colors.textSecondary)
-                    .accessibilityHidden(true)
-            }
-            .padding(Token.Space.l)
-            .background(
-                Token.Colors.rowBackground,
-                in: RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
-            )
-        }
-        .buttonStyle(.plain)
     }
 
     /// 待轉錄（03-線框首頁 D；B1 改成大標右邊的淡金膠囊）：0 個時不出現，點了推入待轉錄清單。

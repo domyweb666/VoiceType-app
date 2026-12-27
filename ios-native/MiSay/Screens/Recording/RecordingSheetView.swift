@@ -22,7 +22,6 @@ struct RecordingSheetView: View {
     let queue: TranscriptionQueue
     let recorder: Recorder
     let onOpenTranscript: (Transcript) -> Void
-    let onOpenSettings: () -> Void
     /// K3 接著錄：錄好的這段整理完要接到哪一篇後面；一般開錄是 nil。
     var appendingTo: UUID?
     /// 接著錄要插在那篇的哪裡（打字時按麥克風記下的游標）；nil 是接在最後面。
@@ -99,7 +98,6 @@ struct RecordingSheetView: View {
                 recordingURL: recordingURL,
                 captureGaps: recorder.lastGaps,
                 onOpenTranscript: onOpenTranscript,
-                onOpenSettings: onOpenSettings,
                 returningTo: isInEditor ? appendingTo : nil,
                 onClose: onClose
             )

@@ -135,14 +135,14 @@ final class RewriteTests: XCTestCase {
         XCTAssertEqual(TranscriptDetailView.rewriteMenuTitle(copies: 0), "改寫成…")
         XCTAssertEqual(TranscriptDetailView.rewriteMenuTitle(copies: 2), "改寫（2 份）")
         let message = TranscriptDetailView.rewriteFailureMessage
-        XCTAssertEqual(
-            message(OpenAIClient.Failure.missingAPIKey),
-            "還沒設定 Claude 金鑰，到設定貼上。"
-        )
-        XCTAssertEqual(
-            message(OpenAIClient.Failure.invalidAPIKey(statusCode: 401)),
-            "金鑰沒有用，到設定換一把。"
-        )
+        let aboutKey: [OpenAIClient.Failure] = [
+            .missingAPIKey,
+            .invalidAPIKey(statusCode: 401),
+            .quotaExhausted,
+        ]
+        for failure in aboutKey {
+            XCTAssertEqual(message(failure), "Claude 沒有收下，再按一次試試。", "不能叫人去設定金鑰")
+        }
         XCTAssertEqual(message(OpenAIClient.Failure.timedOut), "現在沒有網路，連上後再按一次。")
         XCTAssertEqual(message(Polisher.Failure.incomplete), "改寫到一半被截掉了，沒有存。")
         XCTAssertEqual(
@@ -199,6 +199,6 @@ final class RewriteTests: XCTestCase {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
         let client = ClaudeClient(session: URLSession(configuration: configuration))
-        return Polisher(client: client, retryBaseDelaySeconds: 0.01)
+        return Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey })
     }
 }

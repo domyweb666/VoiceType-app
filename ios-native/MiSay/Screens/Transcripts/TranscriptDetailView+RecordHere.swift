@@ -20,7 +20,6 @@ extension TranscriptDetailView {
                     queue: queue,
                     recorder: recorder,
                     onOpenTranscript: { _ in },
-                    onOpenSettings: {},
                     appendingTo: transcript.id,
                     insertingAt: recordInsertion,
                     isInEditor: true

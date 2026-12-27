@@ -10,8 +10,8 @@ import StoreKit
 final class PlusStore {
     static let shared = PlusStore()
 
-    /// AI 請求走哪條路。畫面看這個，不直接看 `AIRoute.stored()`：設定裡換了才會馬上跟著變。
-    private(set) var route = AIRoute.stored()
+    /// AI 請求走哪條路，固定是芋音伺服器（`AIRoute`）。
+    let route = AIRoute.stored()
     private(set) var subscription: PlusSubscription?
     /// 上次讀到的。
     private(set) var status: ServerStatus?
@@ -44,11 +44,7 @@ final class PlusStore {
         startListening()
     }
 
-    /// 走自己金鑰的測試版不問 Apple，跟以前一樣；設定換到芋音伺服器那一刻才開始。
     private func startListening() {
-        guard route == .server, transactionUpdates == nil else {
-            return
-        }
         transactionUpdates = Task { [weak self] in
             for await result in Transaction.updates {
                 await self?.receive(result)
@@ -125,22 +121,6 @@ final class PlusStore {
         offerLoading = loading
         await loading.value
         offerLoading = nil
-    }
-
-    /// 測試版在設定裡換路。先把另一條路上的同意收掉再換，換的瞬間才不會有字照舊的同意送出去。
-    func setRoute(_ newRoute: AIRoute) {
-        guard newRoute != route else {
-            return
-        }
-        AIConsentRoute.dropOutdatedConsent(for: newRoute)
-        newRoute.store()
-        route = newRoute
-        startListening()
-        Task {
-            await refreshAll()
-            // 換到自己的金鑰，上面那行什麼都不做：排好的到期通知在這裡刪。
-            await TrialReminder().reconcile(with: self)
-        }
     }
 }
 

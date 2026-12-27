@@ -144,7 +144,7 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(message(OpenAIClient.Failure.timedOut), "現在沒有網路，連上後再按一次。")
         XCTAssertEqual(
             message(OpenAIClient.Failure.missingAPIKey),
-            "還沒設定 Claude 金鑰，到設定貼上。"
+            "Claude 沒有收下，再按一次試試。"
         )
         XCTAssertEqual(message(Polisher.Failure.incomplete), "意見回到一半被截掉了，再按一次試試。")
         XCTAssertEqual(
@@ -157,7 +157,8 @@ final class ReviewTests: XCTestCase {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeOpenAIServer.self]
         let client = ClaudeClient(session: URLSession(configuration: configuration))
-        return try await Polisher(client: client, retryBaseDelaySeconds: 0.01).review(
+        let polisher = Polisher(client: client, retryBaseDelaySeconds: 0.01, route: { .ownKey })
+        return try await polisher.review(
             text: "我想講一件事",
             kind: kind,
             model: Polisher.writingModel,

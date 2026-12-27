@@ -14,7 +14,7 @@ struct MiSayApp: App {
         UpdateNoticeModel.misay.launch(hasUsedBefore: UpdateNoticeModel.hasUsedMiSayBefore)
         APIKeyStore(.claude).upgradeAccessibility()
         APIKeyStore(.openAI).upgradeAccessibility()
-        // 換了路線，照舊路線按的同意不算數，要趕在任何字送出去之前收掉。
+        // 以前同意的是直接送給 Claude，不算同意經過芋音伺服器，要趕在任何字送出去之前收掉。
         AIConsentRoute.dropOutdatedConsent(for: PlusStore.shared.route)
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
         RecordingActivityPresenter.shared.endLeftovers()

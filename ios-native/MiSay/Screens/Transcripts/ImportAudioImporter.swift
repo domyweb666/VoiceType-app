@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 匯入音檔（K7）：從「檔案」選一個音檔，轉好放進待轉錄，有網路、有金鑰時自己整理。
+/// 匯入音檔（K7）：從「檔案」選一個音檔，轉好放進待轉錄，有網路時自己整理。
 /// 鈕在文字稿頁右上（米 2026-12-16：「維持原樣右上三顆」），選檔畫面與結果掛在清單頁上，這裡不畫鈕。
 struct ImportAudioImporter: ViewModifier {
     @Binding var isPresented: Bool
@@ -41,6 +41,6 @@ struct ImportAudioImporter: ViewModifier {
             return "這個檔讀不出聲音，換一個試試。原本的檔沒有動。"
         }
         queue.startPendingRun()
-        return "收進待轉錄了。\(OwnKeyNote.currentCondition)會自己整理。"
+        return "收進待轉錄了。有網路時會自己整理。"
     }
 }

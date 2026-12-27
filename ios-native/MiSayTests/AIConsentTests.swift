@@ -99,9 +99,9 @@ final class AIConsentTests: XCTestCase {
         XCTAssertEqual(FakeOpenAIServer.requestCount, 2)
     }
 
-    func test沒金鑰先講金鑰() async throws {
+    func test手機裡沒有金鑰也要問_自己的金鑰那條照舊講沒金鑰() async throws {
         try APIKeyStore(.claude).delete()
-        XCTAssertFalse(AIConsentRequest.isNeeded, "沒金鑰不跳同意那張")
+        XCTAssertTrue(AIConsentRequest.isNeeded, "走芋音伺服器用不到金鑰，沒同意就問")
         do {
             _ = try await makePolisher().title(text: "稿", vocabulary: [])
             XCTFail("應該要拋錯")
@@ -110,7 +110,7 @@ final class AIConsentTests: XCTestCase {
         }
     }
 
-    func test有金鑰沒同意才要問() {
+    func test沒同意才要問() {
         XCTAssertTrue(AIConsentRequest.isNeeded)
         settings.declineAIConsent()
         XCTAssertTrue(AIConsentRequest.isNeeded, "說過不要的人自己按了 AI 功能，再問一次")
@@ -239,6 +239,6 @@ private extension AIConsentTests {
     }
 
     func makePolisher() -> Polisher {
-        Polisher(client: makeClient(), retryBaseDelaySeconds: 0.01)
+        Polisher(client: makeClient(), retryBaseDelaySeconds: 0.01, route: { .ownKey })
     }
 }

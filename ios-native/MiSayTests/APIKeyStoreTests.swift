@@ -53,23 +53,31 @@ final class APIKeyStoreTests: XCTestCase {
         XCTAssertNil(try store.read())
     }
 
-    func test舊的OpenAI金鑰真的存著才出現_刪掉就消失_Claude那把不動() throws {
-        let oldStore = APIKeyStore(.openAI)
-        try oldStore.delete()
+    func test以前存的金鑰_任一把存著才出現_刪掉兩把都沒了() throws {
+        let openAIStore = APIKeyStore(.openAI)
+        try openAIStore.delete()
+        defer { try? openAIStore.delete() }
+        var oldKeys = OldAPIKeys()
+        oldKeys.reload()
+        XCTAssertFalse(oldKeys.isStored)
+
+        try openAIStore.save(anotherFakeKey)
+        oldKeys.reload()
+        XCTAssertTrue(oldKeys.isStored, "只有 OpenAI 那把")
+
+        try openAIStore.delete()
         try store.save(fakeKey)
-        var oldKey = OldOpenAIKey()
-        oldKey.reload()
-        XCTAssertFalse(oldKey.isStored)
+        oldKeys.reload()
+        XCTAssertTrue(oldKeys.isStored, "只有 Claude 那把")
 
-        try oldStore.save(anotherFakeKey)
-        oldKey.reload()
-        XCTAssertTrue(oldKey.isStored)
-
-        oldKey.delete()
-        XCTAssertFalse(oldKey.isStored)
-        XCTAssertFalse(oldKey.deleteFailed)
-        XCTAssertNil(try oldStore.read())
-        XCTAssertEqual(try store.read(), fakeKey)
+        try openAIStore.save(anotherFakeKey)
+        oldKeys.delete()
+        XCTAssertFalse(oldKeys.isStored)
+        XCTAssertFalse(oldKeys.deleteFailed)
+        XCTAssertNil(try store.read())
+        XCTAssertNil(try openAIStore.read())
+        oldKeys.reload()
+        XCTAssertFalse(oldKeys.isStored)
     }
 
     func test金鑰存空字串會被拒絕() {

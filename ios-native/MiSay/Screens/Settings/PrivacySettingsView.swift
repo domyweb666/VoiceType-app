@@ -3,6 +3,7 @@ import VeggieKit
 
 /// 設定 →「關於」→「隱私」（2026-12-22 米選放這裡；審核指南 5.1.1(ii)：同意過的要收得回來）。
 /// 看得到現在同不同意把文字送給 Claude、收回同意，還有隱私權政策（有網址才出現）。
+/// 以前存過自己的金鑰的人，在這裡刪（`OldAPIKeysSection`）。
 /// 不放「同意」鈕：想同意就按任何一個 AI 功能，`AIConsentSheet` 把四件事講完才問。
 struct PrivacySettingsView: View {
     static let title = "隱私"
@@ -15,14 +16,14 @@ struct PrivacySettingsView: View {
         + "收回之後，只有口語稿的錄音 7 天後清，想留就到「進階」打開「錄音一直留著」。"
     static let askAgainNote = "之後想用，按任何一個 AI 功能，會再問你一次。"
 
-    /// 同意的人多看一段送了什麼，跟第一次問的那張寫的一樣。走芋音伺服器時再加一句經過誰。
-    static func statusNote(_ consent: AIConsent, route: AIRoute) -> String {
+    @State private var oldKeys = OldAPIKeys()
+
+    /// 同意的人多看一段送了什麼、經過誰，跟第一次問的那張寫的一樣。
+    static func statusNote(_ consent: AIConsent) -> String {
         switch consent {
-        case .granted:
-            let sent = grantedNote + AIConsentSheet.sentNote
-            return route == .server ? sent + AIConsentSheet.serverRecipientNote : sent
-        case .declined: return declinedNote
-        case .notAsked: return notAskedNote
+        case .granted: grantedNote + AIConsentSheet.sentNote + AIConsentSheet.recipientNote
+        case .declined: declinedNote
+        case .notAsked: notAskedNote
         }
     }
 
@@ -34,7 +35,7 @@ struct PrivacySettingsView: View {
         let consent = AppSettings.shared.aiConsent
         Form {
             Section {
-                Text(Self.statusNote(consent, route: PlusStore.shared.route))
+                Text(Self.statusNote(consent))
                     .foregroundStyle(Token.Colors.textPrimary)
                     .accessibilityIdentifier("privacy-consent-status")
                 if consent == .granted {
@@ -53,6 +54,9 @@ struct PrivacySettingsView: View {
             }
             .font(Token.Fonts.body)
             .listRowBackground(Token.Colors.rowBackground)
+            if oldKeys.isStored {
+                OldAPIKeysSection(keys: $oldKeys)
+            }
             policySection
         }
         .veggieStyle(.misay)
@@ -60,6 +64,7 @@ struct PrivacySettingsView: View {
         .background(Token.Colors.groupedBackground)
         .navigationTitle(Self.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { oldKeys.reload() }
     }
 
     @ViewBuilder

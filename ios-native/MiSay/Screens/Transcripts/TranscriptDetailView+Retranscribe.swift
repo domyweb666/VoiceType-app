@@ -5,8 +5,6 @@ import SwiftUI
 extension TranscriptDetailView {
     static let retranscribeNeedsConsentNote = "沒有重新轉錄，文字稿沒動。"
         + "重轉之後要送給 Claude 整理，這件事你還沒同意。"
-    static let retranscribeNeedsKeyNote = "沒有重新轉錄，文字稿沒動。"
-        + "重轉之後要送給 Claude 整理，先到設定貼上金鑰。"
     static let retranscribeCombinedNote = "沒有重新轉錄，這篇沒動。"
         + "剛才補錄的那段已經接進來了，重轉只轉得到第一段錄音，補錄的字會不見。"
     static let retranscribeFailedNote = "沒有換成新的，口語稿和文字稿都沒動。"
@@ -56,19 +54,13 @@ extension TranscriptDetailView {
         }
     }
 
-    /// 成功、被取消回 nil。沒有金鑰時不會先問同意，流水一樣擋下來；轉到一半、整理到一半收回同意的也是。
-    /// 走芋音伺服器用不到 Claude 金鑰：會走到這裡是收回又同意了，叫他再試一次。
-    static func retranscribeFailure(
-        _ outcome: TranscriptionQueue.Outcome?,
-        route: AIRoute = AIRoute.stored()
-    ) -> String? {
+    /// 成功、被取消回 nil。轉到一半、整理到一半收回同意，流水會擋下來；收回又同意了的，叫他再試一次。
+    static func retranscribeFailure(_ outcome: TranscriptionQueue.Outcome?) -> String? {
         switch outcome {
         case nil, .finished:
             nil
-        case .awaitingConsent where AIConsentRequest.isNeeded(on: route):
+        case .awaitingConsent where AIConsentRequest.isNeeded:
             retranscribeNeedsConsentNote
-        case .awaitingConsent where route == .ownKey:
-            retranscribeNeedsKeyNote
         case .alreadyCombined:
             retranscribeCombinedNote
         case let .outOfAllowance(_, shortage):

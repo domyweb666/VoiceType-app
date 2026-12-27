@@ -81,7 +81,6 @@ final class AIConsentFollowUpTests: XCTestCase {
             recordingURL: URL(fileURLWithPath: "/rec.wav"),
             captureGaps: .init(),
             onOpenTranscript: { _ in },
-            onOpenSettings: {},
             returningTo: target.id,
             onClose: { closed += 1 }
         )
@@ -246,7 +245,11 @@ private extension AIConsentFollowUpTests {
                 client: OpenAIClient(session: session),
                 retryBaseDelaySeconds: 0.01
             ),
-            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(
+                client: ClaudeClient(session: session),
+                retryBaseDelaySeconds: 0.01,
+                route: { .ownKey }
+            ),
             settings: settings
         )
     }

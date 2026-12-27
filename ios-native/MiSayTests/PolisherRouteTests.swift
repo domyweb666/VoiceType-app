@@ -20,7 +20,7 @@ final class PolisherRouteTests: XCTestCase {
         try keyStore.delete()
     }
 
-    func test沒選過就是自己的金鑰_只打Claude_點數不會送出去() async throws {
+    func test指定自己的金鑰_只打Claude_點數不會送出去() async throws {
         let polisher = try YuyinFixture.polisher(route: .ownKey)
         let draft = try await YuyinFixture.polish("稿", with: polisher)
         XCTAssertEqual(draft, "稿")
@@ -47,14 +47,6 @@ final class PolisherRouteTests: XCTestCase {
         XCTAssertEqual(draft, "好了")
         XCTAssertEqual(FakeOpenAIServer.requestCount, 0)
         XCTAssertEqual(FakeYuyinServer.received("/v1/tidy").count, 1)
-    }
-
-    func test測試版預設自己的金鑰_正式版一律伺服器() throws {
-        let defaults = try YuyinFixture.defaults()
-        XCTAssertEqual(AIRoute.stored(in: defaults, isTestBuild: true), .ownKey)
-        XCTAssertEqual(AIRoute.stored(in: defaults, isTestBuild: false), .server)
-        AIRoute.server.store(in: defaults)
-        XCTAssertEqual(AIRoute.stored(in: defaults, isTestBuild: true), .server)
     }
 }
 

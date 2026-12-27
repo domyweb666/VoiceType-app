@@ -15,31 +15,20 @@ extension RecordingResultView {
         }
     }
 
-    /// 錯誤第二句講原因（06-首次體驗「錯誤」列）；只有金鑰的問題才給「去設定」。
-    /// 走到這裡的都是轉錄，金鑰是 OpenAI 的；走芋音伺服器時別的金鑰都用不到，要講清楚是哪一把。
-    static func failedStatus(
-        for failure: OpenAIClient.Failure,
-        route: AIRoute = AIRoute.stored()
-    ) -> Status {
+    /// 錯誤第二句講原因（06-首次體驗「錯誤」列）。走到這裡的都是轉錄。
+    /// 金鑰的問題也只叫他再試：App 裡沒有填金鑰的地方。
+    static func failedStatus(for failure: OpenAIClient.Failure) -> Status {
         switch failure {
         case .timedOut, .transport:
-            .transcriptionFailed(reason: "現在沒有網路，連上後會自動整理。", needsNewKey: false)
-        case .missingAPIKey:
-            .transcriptionFailed(reason: "還沒設定 OpenAI 金鑰，到設定貼上。", needsNewKey: true)
-        case .invalidAPIKey:
-            .transcriptionFailed(
-                reason: (route == .server ? "OpenAI " : "") + "金鑰沒有用，到設定換一把。",
-                needsNewKey: true
-            )
-        case .quotaExhausted:
-            .transcriptionFailed(reason: "OpenAI 說額度用完了，到 OpenAI 後台處理。", needsNewKey: false)
+            .transcriptionFailed(reason: "現在沒有網路，連上後會自動整理。")
         case .rateLimited, .serverError:
-            .transcriptionFailed(reason: "OpenAI 現在忙，等一下再按重試。", needsNewKey: false)
-        case .rejected, .malformedResponse, .invalidPath, .consentRequired:
+            .transcriptionFailed(reason: "OpenAI 現在忙，等一下再按重試。")
+        case .missingAPIKey, .invalidAPIKey, .quotaExhausted, .rejected, .malformedResponse,
+             .invalidPath, .consentRequired:
             // 同意只管送文字給 Claude，轉錄走不到 `consentRequired`。
-            .transcriptionFailed(reason: "OpenAI 沒有收下這段錄音，再試一次。", needsNewKey: false)
+            .transcriptionFailed(reason: "OpenAI 沒有收下這段錄音，再試一次。")
         case let .server(refusal):
-            .transcriptionFailed(reason: refusal.message, needsNewKey: false)
+            .transcriptionFailed(reason: refusal.message)
         }
     }
 

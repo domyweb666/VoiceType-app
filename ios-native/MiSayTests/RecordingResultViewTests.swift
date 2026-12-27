@@ -3,22 +3,29 @@ import XCTest
 
 /// 片 D6：錄音面板後半段的文案對應。畫面本身、自動複製、觸覺只有米在真機看得到。
 final class RecordingResultViewTests: XCTestCase {
-    func test整理失敗沒網路說連上後會自動整理而且不給去設定() {
+    func test整理失敗沒網路說連上後會自動整理() {
         XCTAssertEqual(
             RecordingResultView.failedStatus(for: .transport(.notConnectedToInternet)),
-            .transcriptionFailed(reason: "現在沒有網路，連上後會自動整理。", needsNewKey: false)
+            .transcriptionFailed(reason: "現在沒有網路，連上後會自動整理。")
         )
         XCTAssertEqual(
             RecordingResultView.failedStatus(for: .timedOut),
-            .transcriptionFailed(reason: "現在沒有網路，連上後會自動整理。", needsNewKey: false)
+            .transcriptionFailed(reason: "現在沒有網路，連上後會自動整理。")
         )
     }
 
-    func test整理失敗金鑰沒有用給去設定() {
-        XCTAssertEqual(
-            RecordingResultView.failedStatus(for: .invalidAPIKey(statusCode: 401)),
-            .transcriptionFailed(reason: "金鑰沒有用，到設定換一把。", needsNewKey: true)
-        )
+    func test整理失敗是金鑰的問題_只叫他再試_不叫人去設定金鑰() {
+        let aboutKey: [OpenAIClient.Failure] = [
+            .missingAPIKey,
+            .invalidAPIKey(statusCode: 401),
+            .quotaExhausted,
+        ]
+        for failure in aboutKey {
+            XCTAssertEqual(
+                RecordingResultView.failedStatus(for: failure),
+                .transcriptionFailed(reason: "OpenAI 沒有收下這段錄音，再試一次。")
+            )
+        }
     }
 
     func test在編輯頁錄的_講清楚字在哪() {

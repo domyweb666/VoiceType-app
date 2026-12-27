@@ -24,16 +24,3 @@ extension TranscriptDetailView {
         }
     }
 }
-
-extension OpenAIClient.Failure {
-    /// 使用者自己的金鑰出問題。走芋音伺服器用不到金鑰，不能再叫他去設定。
-    var isAboutOwnKey: Bool {
-        switch self {
-        case .missingAPIKey, .invalidAPIKey, .quotaExhausted:
-            true
-        case .consentRequired, .invalidPath, .rateLimited, .serverError, .rejected,
-             .malformedResponse, .timedOut, .transport, .server:
-            false
-        }
-    }
-}

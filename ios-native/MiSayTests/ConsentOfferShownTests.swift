@@ -82,8 +82,7 @@ private extension ConsentOfferShownTests {
             queue: queue,
             recordingURL: recordingURL,
             captureGaps: .init(),
-            onOpenTranscript: { _ in },
-            onOpenSettings: {}
+            onOpenTranscript: { _ in }
         )
     }
 
@@ -114,7 +113,11 @@ private extension ConsentOfferShownTests {
                 client: OpenAIClient(session: session),
                 retryBaseDelaySeconds: 0.01
             ),
-            polisher: Polisher(client: ClaudeClient(session: session), retryBaseDelaySeconds: 0.01),
+            polisher: Polisher(
+                client: ClaudeClient(session: session),
+                retryBaseDelaySeconds: 0.01,
+                route: { .ownKey }
+            ),
             settings: settings
         )
     }

@@ -3,7 +3,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// 方塊 M8：全部文字稿打包成一個 JSON 檔（片 G1），再從這種檔合併回來（片 G2）。
-/// 檔裡只有文字稿，沒有金鑰（安全標準二）；新手機要重貼金鑰。
+/// 檔裡只有文字稿，沒有金鑰（安全標準二）。
 /// 備份檔沒有加密，換到哪支手機都讀得到。畫面要講清楚。
 struct Backup: Codable, Equatable {
     enum Failure: Error, Equatable {

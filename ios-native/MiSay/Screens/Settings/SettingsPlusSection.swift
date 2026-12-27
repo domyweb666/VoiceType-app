@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 設定頁「芋音 Plus」與點數兩列（2026-12-25），站在原本 Claude 金鑰那列的位置，走芋音伺服器時才有。
+/// 設定頁「芋音 Plus」與點數兩列（2026-12-25）。
 /// 免費版按了開付費頁，訂了的人推進訂閱狀態頁。
 struct SettingsPlusSection: View {
     let onOpenPlans: () -> Void

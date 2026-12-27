@@ -1,9 +1,8 @@
 import Foundation
 
-/// 方塊 M6：金鑰最近用起來怎樣（片 U3b，改版第 3 項）。設定第一層那列與金鑰頁頂上讀它。
+/// 方塊 M6：金鑰最近用起來怎樣（片 U3b，改版第 3 項）。2026-12-27 金鑰頁拿掉之後沒有畫面讀它。
 /// 只記回的是哪一種結果、上次整理成功的時間，不記金鑰本身，所以放 UserDefaults，不進 Keychain。
-/// 2026-12-10 起看的是 Claude 金鑰：寫的地方是金鑰頁「儲存並驗證」、潤飾那一步（`TranscriptionQueue.polishChunk`）；
-/// 換新金鑰、刪金鑰時清掉。
+/// 2026-12-10 起看的是 Claude 金鑰：寫的地方是自己的金鑰那條的潤飾（`TranscriptionQueue.polishChunk`），現在只有測試走得到。
 struct APIKeyHealth {
     /// 設定那列右邊的四種寫法。存進 UserDefaults 的只有後三種；有沒有金鑰看 Keychain，不另外存。
     enum Status: String {
