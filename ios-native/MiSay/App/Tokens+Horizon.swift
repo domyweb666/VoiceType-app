@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 首頁「地平線」的顏色與數字（2026-12-27 米：「用 E 地平線」）。
+/// 「地平線」的顏色與數字（2026-12-27 米：「用 E 地平線」；其他頁面也照這套）。
 /// 比例照設計稿（402 × 874 點）換算，畫面不寫死座標；`Tokens.swift` 快到 300 行，所以另開一檔。
 /// 設計代號抄本 `.uiux/05-設計代號/Tokens.swift` 不收這塊。
 extension Token {
@@ -28,6 +28,11 @@ extension Token {
         static let lineWidth: CGFloat = 9
         /// 進度弧線的兩端藏在螢幕外多遠，圓頭才不會露出來
         static let lineOverhang: CGFloat = 14
+        /// 其他頁面捲上去以後，弧頂停在導覽列底下多遠
+        static let pinnedTop: CGFloat = 6
+        /// 其他頁面天空裡的大標與大數字，畫面用 @ScaledMetric 包
+        static let pageTitleSize: CGFloat = 30
+        static let pageNumberSize: CGFloat = 76
         /// 圓頂到錄音鈕上緣
         static let buttonDrop: CGFloat = 76
 
