@@ -42,6 +42,7 @@ struct EraseAllDataSection: View {
             if let footerText {
                 Text(footerText)
                     .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Horizon.groundSecondary)
             }
         }
         .font(Token.Fonts.body)

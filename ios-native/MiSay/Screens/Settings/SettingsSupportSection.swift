@@ -39,10 +39,12 @@ struct SettingsSupportSection: View {
             .accessibilityIdentifier("settings-share")
         } header: {
             Text(VeggieText.support)
+                .foregroundStyle(Token.Horizon.groundSecondary)
         } footer: {
             if let mailProblem {
                 Text(mailProblem)
                     .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Horizon.groundSecondary)
             }
         }
         .listRowBackground(Token.Colors.rowBackground)

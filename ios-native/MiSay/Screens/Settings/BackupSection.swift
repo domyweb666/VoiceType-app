@@ -65,10 +65,12 @@ struct BackupSection: View {
             AutoBackupRows()
         } header: {
             Text(VeggieText.data)
+                .foregroundStyle(Token.Horizon.groundSecondary)
         } footer: {
             if let footerText {
                 Text(footerText)
                     .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Horizon.groundSecondary)
             }
         }
         .font(Token.Fonts.body)

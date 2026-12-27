@@ -3,6 +3,7 @@ import SwiftUI
 /// 錄音頁頂上跳出的「解鎖成就」提示。整理好一篇、回到前景時重算一次；有新解鎖就從上面滑下來，
 /// 停幾秒自己收，點了到成就頁。第一次算（新裝、更新上來）就算一口氣解鎖很多個，也只講一句總數。
 /// 2026-12-15 貼紙改版：左邊的獎章圖示換成拿到的那張貼紙（好幾張一起拿到放第一張）。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：紅膠囊改成白底深字，跟 `StatusStrip` 同一種長相。
 struct AchievementToast: ViewModifier {
     let onOpen: () -> Void
 
@@ -48,7 +49,8 @@ struct AchievementToast: ViewModifier {
     }
 
     private func banner(_ text: String) -> some View {
-        Button {
+        let shape = RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
+        return Button {
             dismiss()
             onOpen()
         } label: {
@@ -57,23 +59,27 @@ struct AchievementToast: ViewModifier {
                     Image(stickerName)
                         .resizable()
                         .scaledToFit()
-                        .frame(
-                            width: Token.Achievements.toastSticker,
-                            height: Token.Achievements.toastSticker
-                        )
+                        .frame(height: Token.Achievements.toastSticker)
                         .accessibilityHidden(true)
                 }
                 Text(text)
-                    .font(Token.Fonts.rowTitle)
-                    .foregroundStyle(Token.Colors.actionInk)
+                    .font(Token.Fonts.secondary)
+                    .foregroundStyle(Token.Colors.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: Token.Space.s)
             }
-            .padding(.leading, Token.Space.xs)
-            .padding(.trailing, Token.Space.l)
-            .padding(.vertical, Token.Space.xs)
-            .frame(minHeight: Token.Shape.minTap)
-            .background(Token.Colors.actionFill, in: Capsule())
+            .padding(.horizontal, Token.Space.l)
+            .padding(.vertical, Token.Space.s)
+            .background(Token.Colors.rowBackground, in: shape)
+            .contentShape(shape)
+            .shadow(
+                color: Token.Colors.shadow.opacity(Token.Elevation.stripShadowOpacity),
+                radius: Token.Elevation.stripShadowRadius,
+                y: Token.Elevation.stripShadowY
+            )
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, Token.Space.screen)
         .padding(.top, Token.Space.s)
         .accessibilityHint("點兩下看全部成就")
     }

@@ -99,7 +99,57 @@ final class AchievementBoardTests: XCTestCase {
         XCTAssertEqual(AchievementBoard(items: [], seen: []).strip, [])
     }
 
-    func test進度環_沒拿到而且目標大於一才有_無條件捨去() {
+    func test設定頁天空挑三張拿到的_沒看過的在前_各自最近拿到的在前() {
+        let items = [
+            progress("seenNew", value: 1, goal: 1, unlockedDaysAgo: 0),
+            progress("freshOld", value: 1, goal: 1, unlockedDaysAgo: 8),
+            progress("freshNew", value: 1, goal: 1, unlockedDaysAgo: 5),
+            progress("seenOld", value: 1, goal: 1, unlockedDaysAgo: 9),
+            progress("near", value: 9, goal: 10),
+        ]
+        let seen: Set = ["seenNew", "seenOld"]
+
+        XCTAssertEqual(
+            AchievementBoard(items: items, seen: seen).skyStickers.map(\.id),
+            ["freshNew", "freshOld", "seenNew"]
+        )
+        XCTAssertEqual(
+            AchievementBoard(items: items, seen: Set(items.map(\.id))).skyStickers.map(\.id),
+            ["seenNew", "freshNew", "freshOld"]
+        )
+    }
+
+    func test設定頁天空_不到三張有幾張放幾張_沒拿到的不放() {
+        let got = progress("got", value: 1, goal: 1, unlockedDaysAgo: 0)
+        let near = progress("near", value: 9, goal: 10)
+
+        XCTAssertEqual(
+            AchievementBoard(items: [near, got], seen: []).skyStickers.map(\.id),
+            ["got"]
+        )
+        XCTAssertEqual(AchievementBoard(items: [near], seen: []).skyStickers, [])
+    }
+
+    func test弧線進度是拿到幾成_沒清單時是零() {
+        let got = progress("got", value: 1, goal: 1, unlockedDaysAgo: 0)
+        let near = progress("near", value: 9, goal: 10)
+
+        XCTAssertEqual(AchievementBoard(items: [got, near], seen: []).fraction, 0.5)
+        XCTAssertEqual(AchievementBoard(items: [], seen: []).fraction, 0)
+    }
+
+    func test貼紙站在弧線上_中間最高_到螢幕邊跟弧線一樣低() {
+        let width: CGFloat = 402
+        XCTAssertEqual(HorizonCurve.drop(at: 0, width: width), 0, accuracy: 0.01)
+        XCTAssertGreaterThan(HorizonCurve.drop(at: 100, width: width), 0)
+        XCTAssertEqual(
+            HorizonCurve.drop(at: -width / 2, width: width),
+            HorizonCurve.sag(width: width),
+            accuracy: 0.01
+        )
+    }
+
+    func test進度百分比_沒拿到而且目標大於一才有_無條件捨去() {
         XCTAssertEqual(AchievementBoard.ringPercent(progress("a", value: 6, goal: 10)), 60)
         XCTAssertEqual(AchievementBoard.ringPercent(progress("b", value: 999, goal: 1000)), 99)
         XCTAssertEqual(AchievementBoard.ringPercent(progress("c", value: 0, goal: 3)), 0)
@@ -124,7 +174,7 @@ final class AchievementBoardTests: XCTestCase {
         XCTAssertEqual(board.items(metric: MiSayAchievements.Metric.recordings).count, 4)
     }
 
-    func test卡片小字_那排寫拿到那天或數到多少_格子寫條件() throws {
+    func test貼紙下面的小字_拿到的寫那天_沒拿到的寫數到多少() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Taipei"))
         let unlocked = try XCTUnwrap(calendar.date(from: DateComponents(
@@ -141,17 +191,15 @@ final class AchievementBoardTests: XCTestCase {
         let near = progress("b", value: 6, goal: 10)
         let once = progress("c", value: 0, goal: 1)
 
-        XCTAssertEqual(AchievementCard.caption(got, size: .strip, calendar: calendar), "12/05 拿到")
-        XCTAssertEqual(AchievementCard.caption(near, size: .strip, calendar: calendar), "6／10")
-        XCTAssertEqual(AchievementCard.caption(got, size: .grid, calendar: calendar), "條件a")
-        XCTAssertEqual(AchievementCard.caption(near, size: .grid, calendar: calendar), "條件b・6／10")
-        XCTAssertEqual(AchievementCard.caption(once, size: .grid, calendar: calendar), "條件c")
+        XCTAssertEqual(AchievementCard.caption(got, calendar: calendar), "12/05")
+        XCTAssertEqual(AchievementCard.caption(near, calendar: calendar), "6／10")
+        XCTAssertEqual(AchievementCard.caption(once, calendar: calendar), "0／1")
         XCTAssertEqual(AchievementCard.day(unlocked, calendar: calendar), "2026/12/05")
         XCTAssertEqual(AchievementCard.count(progress("d", value: 12, goal: 10)), "10／10")
         XCTAssertEqual(AchievementCard.spoken(near), "b，還沒拿到，條件b，進度百分之 60")
     }
 
-    func test設定頁那張卡寫拿到幾張() {
+    func test設定頁那顆字鈕寫拿到幾張() {
         let board = AchievementBoard(
             items: [
                 progress("a", value: 1, goal: 1, unlockedDaysAgo: 0),

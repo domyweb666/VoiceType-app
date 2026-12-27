@@ -82,7 +82,7 @@ extension HomeView {
         Button {
             route = target
         } label: {
-            AccentCapsule(fill: Token.Colors.rowBackground) {
+            AccentCapsule(fill: Token.Colors.rowBackground, ink: Token.Colors.link) {
                 Text(title)
                     .fontWeight(.semibold)
                 Image(systemName: "chevron.right")

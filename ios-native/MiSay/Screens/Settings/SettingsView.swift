@@ -9,6 +9,8 @@ import VeggieKit
 /// 2026-12-15 米：「成就參考豆鍵，要有貼紙然後放在最上方」：最上面一張深紫成就卡，原本中段那一列拿掉。
 /// 2026-12-21 米：口述統計搬到成就下面；「用 AI 整理和改寫」那個開關拿掉（第一次要送之前照樣問一次，`AIConsentSheet`）。
 /// 2026-12-27 米：「要將自己填金鑰的部分拿掉了」：金鑰那列和金鑰頁拿掉，芋音 Plus 那區固定出現。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：深紫成就卡拿掉，拿到的貼紙站在弧線上；
+/// 四個統計數字直接放在淡紫上，其他各區的白卡不動。
 struct SettingsView: View {
     /// 用值推的子頁，`RootView` 直接把它放進 path（目的地也登記在那裡）。
     /// 2026-12-10：錄音頁的解鎖提示點了直接推到成就頁。
@@ -18,57 +20,36 @@ struct SettingsView: View {
         case plus
     }
 
-    /// 成就卡最下面的「所有成就」：推成就頁（路徑在 `RootView`）。
+    /// 天空裡的「拿到 8／13 張」：推成就頁（路徑在 `RootView`）。
     let onOpenAchievements: () -> Void
 
     @Bindable private var settings = AppSettings.shared
     @State private var stats: DictationStats?
     @State private var achievements = AchievementBoard(items: [], seen: [])
-    /// 點了成就卡那排的一張：整頁蓋上來看大貼紙
+    /// 點了天空裡的一張貼紙：整頁蓋上來看大貼紙
     @State private var openedAchievement: AchievementProgress?
     @State private var plusRequest: PlusDeskRequest?
 
     var body: some View {
         Form {
-            Section {
+            // 有貼紙時貼紙自己站在弧線上，不用再留空。
+            HorizonSkySection(
+                gap: achievements.skyStickers.isEmpty ? Token.Horizon.raisedGap : .zero
+            ) {
                 AchievementsEntry(
                     board: achievements,
                     onOpen: { openedAchievement = $0 },
                     onOpenAll: onOpenAchievements
                 )
-                .listRowInsets(EdgeInsets())
             }
-            .listRowBackground(Color.clear)
-            if let stats {
-                // domy：統計卡自己有淡金底，不疊在白卡上，邊緣貼齊下面的白卡。
-                Section {
-                    DictationStatsCard(stats: stats)
-                        .listRowInsets(EdgeInsets())
-                }
-                .listRowBackground(Color.clear)
-            }
-            SettingsPlusSection { plusRequest = .plans }
-            polishSection
-            Section {
-                NavigationLink("進階") {
-                    AdvancedSettingsView()
-                }
-            }
-            .listRowBackground(Token.Colors.rowBackground)
-            SettingsGeneralSection()
-            BackupSection()
-            // 準則 3-3：清除所有資料是「資料」區最後一列。自己一組，按不了時的那句話才不會跟備份的混在一起。
-            EraseAllDataSection()
-            SettingsSupportSection()
-            SettingsAboutSection()
-            UpdateNoticeTestSection(model: .misay, style: .misay)
+            Group { sections }
+                // 米 2026-11-27：卡片離螢幕邊太近，拉到畫面邊距 20。
+                // 只套在天空以外的區：整張表一起縮的話，弧線會跟著變窄。
+                .listSectionMargins(.horizontal, Token.Space.screen)
         }
         .veggieStyle(.misay)
         .font(Token.Fonts.body)
-        .scrollContentBackground(.hidden)
-        // 米 2026-11-27：卡片離螢幕邊太近，拉到畫面邊距 20。
-        .contentMargins(.horizontal, Token.Space.screen, for: .scrollContent)
-        .background(Token.Colors.groupedBackground)
+        .horizonPage()
         .navigationTitle("設定")
         // 2026-12-10 米：「標題文字拿掉」：不出大標，只留導覽列上一行小字。
         .navigationBarTitleDisplayMode(.inline)
@@ -81,9 +62,37 @@ struct SettingsView: View {
         }
     }
 
+    /// 弧線下面的各區。
+    @ViewBuilder
+    private var sections: some View {
+        if let stats {
+            // 四個數字直接放在淡紫上，不要白卡。
+            Section {
+                DictationStatsCard(stats: stats)
+                    .listRowInsets(EdgeInsets())
+            }
+            .listRowBackground(Color.clear)
+        }
+        SettingsPlusSection { plusRequest = .plans }
+        polishSection
+        Section {
+            NavigationLink("進階") {
+                AdvancedSettingsView()
+            }
+        }
+        .listRowBackground(Token.Colors.rowBackground)
+        SettingsGeneralSection()
+        BackupSection()
+        // 準則 3-3：清除所有資料是「資料」區最後一列。自己一組，按不了時的那句話才不會跟備份的混在一起。
+        EraseAllDataSection()
+        SettingsSupportSection()
+        SettingsAboutSection()
+        UpdateNoticeTestSection(model: .misay, style: .misay)
+    }
+
     private var polishSection: some View {
         Section {
-            // 2026-11-08 米：提示詞不給改，改成二選一。2026-11-14 照 domy：右邊是淡金膠囊，點了開選單。
+            // 2026-11-08 米：提示詞不給改，改成二選一。2026-11-14 照 domy：右邊是膠囊，點了開選單。
             LabeledContent("潤飾方式") {
                 Menu {
                     Picker("潤飾方式", selection: $settings.polishStyle) {
@@ -108,7 +117,7 @@ struct SettingsView: View {
                 detailRow("自訂詞彙", value: "\(settings.vocabulary.count) 個")
             }
             Toggle("整理好自動複製", isOn: $settings.autoCopy)
-                .tint(Token.Colors.link)
+                .tint(Token.Horizon.line)
         }
         .listRowBackground(Token.Colors.rowBackground)
     }

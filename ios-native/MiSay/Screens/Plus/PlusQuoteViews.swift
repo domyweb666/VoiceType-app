@@ -7,12 +7,12 @@ struct PlusQuoteBadge: View {
     var body: some View {
         Text(text)
             .font(Token.Fonts.secondary.weight(.semibold))
-            .foregroundStyle(Token.Colors.textPrimary)
+            .foregroundStyle(Token.Horizon.line)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, Token.Space.m)
             .padding(.vertical, Token.Space.xs)
-            .background(Token.Colors.accentSoft, in: Capsule())
+            .background(Token.Horizon.ground, in: Capsule())
             .accessibilityHidden(true)
     }
 }

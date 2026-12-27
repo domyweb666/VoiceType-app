@@ -20,12 +20,13 @@ extension VeggieConfig {
 }
 
 extension VeggieStyle {
-    /// 共用元件照米說的代號畫：可點的字與圖示用深金（跟設定頁其他開關同色）
+    /// 共用元件照米說的代號畫。套件的開關和列前面的小圖示共用 `accent`，
+    /// 2026-12-27 跟著地平線一起改深紫（跟設定頁其他開關同色）
     static let misay = VeggieStyle(
         textPrimary: Token.Colors.textPrimary,
         textSecondary: Token.Colors.textSecondary,
         textTertiary: Token.Colors.textTertiary,
-        accent: Token.Colors.link,
+        accent: Token.Horizon.line,
         destructive: Token.Colors.danger,
         canvas: Token.Colors.groupedBackground,
         surface: Token.Colors.rowBackground,
@@ -35,4 +36,12 @@ extension VeggieStyle {
         footnote: Token.Fonts.footnote,
         rowHeight: Token.Shape.minTap
     )
+
+    /// 直接壓在淡紫上、沒有白卡墊著的那塊（設定頁頁尾）：平常的灰太淡，字和圖示都換深一點的。
+    static let misayOnGround: VeggieStyle = {
+        var style = misay
+        style.textSecondary = Token.Horizon.groundSecondary
+        style.textTertiary = Token.Horizon.groundSecondary
+        return style
+    }()
 }

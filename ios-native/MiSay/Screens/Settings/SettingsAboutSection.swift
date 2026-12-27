@@ -36,17 +36,21 @@ struct SettingsAboutSection: View {
             .accessibilityIdentifier("about-privacy")
         } header: {
             Text(VeggieText.about)
+                .foregroundStyle(Token.Horizon.groundSecondary)
         }
         .listRowBackground(Token.Colors.rowBackground)
         Section {
             VeggieFooter(config: config, logo: Image("AppLogo")) { text in
                 notice = text
             }
+            // 頁尾沒有白卡，字直接壓在淡紫上。
+            .veggieStyle(.misayOnGround)
             .listRowInsets(EdgeInsets())
         } footer: {
             if let notice {
                 Text(notice)
                     .font(Token.Fonts.footnote)
+                    .foregroundStyle(Token.Horizon.groundSecondary)
                     .frame(maxWidth: .infinity)
             }
         }

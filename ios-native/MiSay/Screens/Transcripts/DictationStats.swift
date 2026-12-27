@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 口述統計：口述字數、節省時間、口述速度、總口述時間（2026-11-08 米：像 Typeless 那張）。
-/// 只放設定頁最下面、版本上面；首頁那一行 2026-11-24 拿掉。
+/// 只放設定頁，弧線下面第一塊；首頁那一行 2026-11-24 拿掉。
 /// 全部從已存的文字稿算，不另外記資料。
 struct DictationStats: Equatable {
     /// 手機打字一分鐘幾個字。注音大約 20～40，取 40：寧可「節省時間」算少，不灌水。
@@ -55,36 +55,58 @@ struct DictationStats: Equatable {
 }
 
 /// 兩欄兩列：大數字＋小單位在上，說明在下。
-/// 2026-11-14 照 domy-design 的 StatGrid：淡金底、淡金細框、20 圓角、20 內距，自己畫底，不放進白卡。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：拿掉淡色卡片，數字直接放在淡紫上。
 struct DictationStatsCard: View {
     let stats: DictationStats
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        Group {
+            // 字放很大時半個螢幕寬放不下「13 小時 28 分」，改一欄。
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Token.Space.m) {
+                    charactersCell
+                    savedCell
+                    speedCell
+                    spokenCell
+                }
+            } else {
+                Grid(
+                    alignment: .leading,
+                    horizontalSpacing: Token.Space.l,
+                    verticalSpacing: Token.Space.m
+                ) {
+                    GridRow {
+                        charactersCell
+                        savedCell
+                    }
+                    GridRow {
+                        speedCell
+                        spokenCell
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Token.Space.m)
+    }
+
+    private var charactersCell: some View {
+        cell(stats.spokenCharacters.formatted(), unit: "字", label: "口述字數")
+    }
+
+    private var savedCell: some View {
         let saved = DictationStats.duration(stats.savedSeconds)
+        return cell(saved.value, unit: saved.unit, label: "節省時間")
+    }
+
+    private var speedCell: some View {
+        cell("\(stats.charactersPerMinute)", unit: "字／分", label: "平均口述速度")
+    }
+
+    private var spokenCell: some View {
         let spoken = DictationStats.duration(stats.spokenSeconds)
-        Grid(
-            alignment: .leading,
-            horizontalSpacing: Token.Space.l,
-            verticalSpacing: Token.Space.l
-        ) {
-            GridRow {
-                cell(stats.spokenCharacters.formatted(), unit: "字", label: "口述字數")
-                cell(saved.value, unit: saved.unit, label: "節省時間")
-            }
-            GridRow {
-                cell("\(stats.charactersPerMinute)", unit: "字／分", label: "平均口述速度")
-                cell(spoken.value, unit: spoken.unit, label: "總口述時間")
-            }
-        }
-        .padding(Token.Space.screen)
-        .background(
-            Token.Colors.accentTint,
-            in: RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
-                .strokeBorder(Token.Colors.accentSoft, lineWidth: Token.Shape.hairline)
-        }
+        return cell(spoken.value, unit: spoken.unit, label: "總口述時間")
     }
 
     private func cell(_ value: String, unit: String, label: String) -> some View {
@@ -100,7 +122,7 @@ struct DictationStatsCard: View {
             .minimumScaleFactor(0.7)
             Text(label)
                 .font(Token.Fonts.secondary)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(Token.Horizon.groundSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

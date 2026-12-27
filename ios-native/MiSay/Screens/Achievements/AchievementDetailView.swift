@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 一張貼紙的詳情（2026-12-15 照豆鍵）：日期膠囊、名稱、條件、大貼紙、「關閉」。
+/// 一張貼紙的詳情：日期膠囊、名稱、條件、大貼紙、「關閉」。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：字在弧線上面的米白，貼紙在下面的淡紫。
 /// 大貼紙可以用手指拖著轉（有上限角度，放開彈回），一條斜的反光跟著角度走、只落在貼紙上。
 /// 拿到了還沒看過的，打開時貼紙「啪」貼上來，這次就算看過。減少動態開著：不轉、不貼、不出提示字。
 struct AchievementDetailView: View {
@@ -9,6 +10,7 @@ struct AchievementDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// 已經貼好了。新拿到的一開始是 false，打開時貼上來
     @State private var isStuck: Bool
     @State private var tilt = StickerTilt.rest
@@ -22,37 +24,60 @@ struct AchievementDetailView: View {
     }
 
     var body: some View {
+        page
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .horizonPage()
+            .onAppear(perform: appear)
+    }
+
+    /// 字放到最大時一個螢幕放不下，才讓它捲；平常不捲，上下拖才會轉貼紙。
+    @ViewBuilder
+    private var page: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollView { column }
+        } else {
+            column
+        }
+    }
+
+    private var column: some View {
+        VStack(spacing: .zero) {
+            HorizonSky { heading }
+            VStack(spacing: .zero) {
+                stage
+                if !reduceMotion {
+                    Text(item.isUnlocked ? "拖著轉轉看，光會跟著走" : "還沒拿到，也可以拿起來轉")
+                        .font(Token.Fonts.footnote)
+                        .foregroundStyle(Token.Horizon.groundSecondary)
+                        .padding(.bottom, Token.Space.m)
+                        .accessibilityHidden(true)
+                }
+                closeButton
+            }
+            .padding(.horizontal, Token.Space.xl)
+            .padding(.bottom, Token.Space.l)
+        }
+    }
+
+    /// 弧線上面：日期膠囊、名稱、條件。
+    private var heading: some View {
         VStack(spacing: .zero) {
             datePill
             Text(item.achievement.title)
                 .font(Token.Fonts.largeTitle)
-                .foregroundStyle(Token.Achievements.cream)
-                .multilineTextAlignment(.center)
+                .foregroundStyle(Token.Colors.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Token.Space.xl)
                 .accessibilityAddTraits(.isHeader)
             Text(item.achievement.detail)
                 .font(Token.Fonts.body)
-                .foregroundStyle(Token.Achievements.creamSecondary)
-                .multilineTextAlignment(.center)
+                .foregroundStyle(Token.Colors.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Token.Space.s)
-            stage
-            if !reduceMotion {
-                Text(item.isUnlocked ? "拖著轉轉看，光會跟著走" : "還沒拿到，也可以拿起來轉")
-                    .font(Token.Fonts.footnote)
-                    .foregroundStyle(Token.Achievements.creamTertiary)
-                    .padding(.bottom, Token.Space.m)
-                    .accessibilityHidden(true)
-            }
-            closeButton
         }
+        .multilineTextAlignment(.center)
         .padding(.horizontal, Token.Space.xl)
         .padding(.top, Token.Space.xxl)
-        .padding(.bottom, Token.Space.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { backdrop }
-        .onAppear(perform: appear)
     }
 
     /// 「2026/12/13 拿到」「6／10」「還沒拿到」
@@ -64,7 +89,7 @@ struct AchievementDetailView: View {
         } else {
             "還沒拿到"
         }
-        let color = item.isUnlocked ? Token.Achievements.gold : Token.Achievements.creamSecondary
+        let color = item.isUnlocked ? Token.Horizon.line : Token.Colors.textSecondary
         return Text(text)
             .font(Token.Fonts.footnote.weight(.semibold))
             .foregroundStyle(color)
@@ -89,7 +114,7 @@ struct AchievementDetailView: View {
     }
 
     private func sticker(_ side: CGFloat) -> some View {
-        StickerView(item: item, size: side)
+        StickerView(item: item, height: side)
             .overlay { glare }
             .rotationEffect(.degrees(Token.Achievements.restRotation))
             .rotation3DEffect(
@@ -148,32 +173,15 @@ struct AchievementDetailView: View {
             }
     }
 
-    private var backdrop: some View {
-        ZStack {
-            Token.Achievements.background
-            RadialGradient(
-                colors: [
-                    item.isUnlocked
-                        ? Token.Achievements.stageGlow : Token.Achievements.stageGlowLocked,
-                    .clear,
-                ],
-                center: .center,
-                startRadius: .zero,
-                endRadius: Token.Achievements.detailStickerMax
-            )
-        }
-        .ignoresSafeArea()
-    }
-
     private var closeButton: some View {
         Button {
             dismiss()
         } label: {
             Text("關閉")
                 .font(Token.Fonts.rowTitle)
-                .foregroundStyle(Token.Achievements.onGold)
+                .foregroundStyle(Token.Colors.onAccent)
                 .frame(maxWidth: .infinity, minHeight: Token.Shape.primaryTap)
-                .background(Token.Achievements.gold, in: Capsule())
+                .background(Token.Horizon.line, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

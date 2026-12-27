@@ -24,6 +24,7 @@ struct SettingsGeneralSection: View {
             .accessibilityIdentifier("settings-product-updates")
         } header: {
             Text(VeggieText.general)
+                .foregroundStyle(Token.Horizon.groundSecondary)
         }
         .listRowBackground(Token.Colors.rowBackground)
     }

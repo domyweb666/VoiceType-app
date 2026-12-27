@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// 一格貼紙卡（2026-12-15 照豆鍵）：貼紙、名稱、下面一行小字；拿到了還沒點開看過的右上角掛「新」。
-/// 設定頁那排用小的（小字是拿到那天或數到多少），所有成就頁用大的（小字是條件）。點了打開單張詳情。
+/// 一張可以點的貼紙，點了打開單張詳情；拿到了還沒點開看過的右上角掛一顆小的「新」。
+/// 2026-12-27 米：「其它頁面是否也要依照E的風格重新設計一下」：不要小卡，直接放在底色上。
+/// 設定頁天空裡只有貼紙；所有成就頁下面多名稱和一行小字（拿到那天，或數到多少）。條件在單張詳情看。
 struct AchievementCard: View {
-    enum Size {
-        case strip
+    enum Place {
+        case sky
         case grid
     }
 
@@ -12,41 +13,24 @@ struct AchievementCard: View {
 
     let item: AchievementProgress
     let isFresh: Bool
-    let size: Size
+    let place: Place
     let onOpen: () -> Void
 
-    @ScaledMetric(relativeTo: .body) private var stripSticker = Token.Achievements.stripSticker
-    @ScaledMetric(relativeTo: .body) private var gridSticker = Token.Achievements.gridSticker
-    @ScaledMetric(relativeTo: .body) private var stripWidth = Token.Achievements.stripCardWidth
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Token.Shape.radiusRow)
         Button(action: onOpen) {
             VStack(spacing: Token.Space.xs) {
-                StickerView(item: item, size: size == .strip ? stripSticker : gridSticker)
-                Text(item.achievement.title)
-                    .font(Token.Fonts.rowTitle)
-                    .foregroundStyle(
-                        item.isUnlocked ? Token.Achievements.cream : Token.Achievements
-                            .creamSecondary
-                    )
-                Text(Self.caption(item, size: size))
-                    .font(size == .strip ? Token.Fonts.footnote : Token.Fonts.secondary)
-                    .foregroundStyle(Token.Achievements.creamSecondary)
-            }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Token.Space.s)
-            .padding(.vertical, Token.Space.m)
-            .frame(width: size == .strip ? stripWidth : nil)
-            .frame(maxWidth: size == .grid ? .infinity : nil, maxHeight: .infinity, alignment: .top)
-            .background(Token.Achievements.card, in: shape)
-            .overlay(alignment: .topTrailing) {
-                if isFresh {
-                    newTagView
+                StickerView(item: item, height: stickerHeight)
+                    .overlay(alignment: .topTrailing) {
+                        if isFresh {
+                            newTagView
+                        }
+                    }
+                if place == .grid {
+                    texts
                 }
             }
-            .contentShape(shape)
+            .frame(maxWidth: place == .grid ? .infinity : nil)
+            .contentShape(Rectangle())
         }
         .buttonStyle(StickerPressStyle())
         .accessibilityLabel(Self.spoken(item))
@@ -54,35 +38,47 @@ struct AchievementCard: View {
         .accessibilityHint("點兩下拿起來看")
     }
 
+    private var stickerHeight: CGFloat {
+        place == .sky ? Token.Achievements.skySticker : Token.Achievements.gridSticker
+    }
+
+    @ViewBuilder
+    private var texts: some View {
+        Text(item.achievement.title)
+            .font(Token.Fonts.secondary.weight(.semibold))
+            .foregroundStyle(
+                item.isUnlocked ? Token.Colors.textPrimary : Token.Horizon.groundSecondary
+            )
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        Text(Self.caption(item))
+            .font(Token.Fonts.footnote)
+            .foregroundStyle(Token.Horizon.groundSecondary)
+            // 「48,600／100,000」比一格寬，縮一點，不從數字中間斷行。
+            .lineLimit(1)
+            .minimumScaleFactor(Token.Horizon.labelMinScale)
+    }
+
     private var newTagView: some View {
         Text(Self.newTag)
-            .font(Token.Fonts.footnote.weight(.bold))
-            .foregroundStyle(Token.Achievements.onGold)
+            .font(Token.Achievements.newTag)
+            .foregroundStyle(Token.Colors.onAccent)
             .padding(.horizontal, Token.Space.s)
-            .padding(.vertical, Token.Space.xs)
-            .background(Token.Achievements.gold, in: Capsule())
-            .padding(Token.Space.s)
+            .background(Token.Horizon.line, in: Capsule())
+            // 字放到最大時會蓋掉半張貼紙，讀屏另外會唸「新」，這裡放大到一半就停。
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .accessibilityHidden(true)
     }
 
-    /// 設定頁那排：「12/13 拿到」「6／10」。所有成就頁：條件，沒拿到的累積型後面接數到多少。
+    /// 「12/13」「6／10」：拿到的寫那天，沒拿到的寫數到多少。
     static func caption(
         _ item: AchievementProgress,
-        size: Size,
         calendar: Calendar = Calendar(identifier: .gregorian)
     ) -> String {
-        switch size {
-        case .strip:
-            if let unlockedAt = item.unlockedAt {
-                return shortDay(unlockedAt, calendar: calendar) + " 拿到"
-            }
-            return count(item)
-        case .grid:
-            guard !item.isUnlocked, item.achievement.goal > 1 else {
-                return item.achievement.detail
-            }
-            return item.achievement.detail + "・" + count(item)
+        if let unlockedAt = item.unlockedAt {
+            return shortDay(unlockedAt, calendar: calendar)
         }
+        return count(item)
     }
 
     /// 「6／10」「1,000／1,000」：數到多少，不超過目標。
@@ -97,7 +93,7 @@ struct AchievementCard: View {
         return String(format: "%04d/%02d/%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    /// 「12/13」：設定頁那排的小卡。
+    /// 「12/13」：所有成就頁貼紙下面那行。
     static func shortDay(
         _ date: Date,
         calendar: Calendar = Calendar(identifier: .gregorian)
@@ -123,7 +119,7 @@ struct AchievementCard: View {
     }
 }
 
-/// 貼紙卡按下去縮一點；減少動態時不縮，改變淡。
+/// 貼紙按下去縮一點；減少動態時不縮，改變淡。
 private struct StickerPressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

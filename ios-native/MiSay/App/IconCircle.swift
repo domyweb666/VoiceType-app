@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 面板頂上那個圖示。讀屏不唸它，字已經講了。
-/// 2026-11-14 照 domy-design 的空狀態圖示：64 的淡金圓底，裡面是金棕圖示。失敗用 `failure`（淡紅底紅圖示）。
+/// 64 的淡紫圓底，裡面是深紫圖示（2026-12-27 跟著地平線改，原本是粉紅底紅圖示）。失敗用 `failure`（淡紅底紅圖示）。
 struct IconCircle: View {
     static let failure = IconCircle(
         systemName: "exclamationmark.circle.fill",
@@ -10,8 +10,8 @@ struct IconCircle: View {
     )
 
     let systemName: String
-    var tint = Token.Colors.accent
-    var fill = Token.Colors.accentSoft
+    var tint = Token.Horizon.line
+    var fill = Token.Horizon.ground
 
     var body: some View {
         Image(systemName: systemName)

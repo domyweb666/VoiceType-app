@@ -111,7 +111,7 @@ extension RecordingSheetView {
 
     /// 淡金壓在淡紫上會糊在一起，首頁換白的。
     private var markFill: Color {
-        horizon == nil ? Token.Colors.accentSoft : Token.Colors.rowBackground
+        horizon == nil ? Token.Horizon.ground : Token.Colors.rowBackground
     }
 
     /// 托盤右邊：已經標了幾個重點。讀屏從標記鈕就聽得到，這裡不再唸一次。
@@ -131,10 +131,11 @@ extension RecordingSheetView {
     }
 
     /// 錄音中＝圓點＋計時在跳＋「正在聽」三樣一起（使用規則第 4 條）。
-    /// 2026-11-14 照 domy 的錄音畫面：圓點和字一起放進淡金膠囊，圓點用金棕不用紅。
+    /// 2026-11-14 照 domy 的錄音畫面：圓點和字一起放進同一顆膠囊。
     var listeningLine: some View {
         AccentCapsule(
-            fill: horizon == nil ? Token.Colors.accentSoft : Token.Colors.sunkenBackground
+            fill: horizon == nil ? Token.Horizon.ground : Token.Colors.sunkenBackground,
+            ink: horizon == nil ? Token.Horizon.line : Token.Colors.link
         ) {
             Circle()
                 .fill(Token.Colors.recordingFill)

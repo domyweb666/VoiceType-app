@@ -9,7 +9,7 @@ struct AutoBackupRows: View {
 
     var body: some View {
         Toggle("自動備份到資料夾", isOn: isOn)
-            .tint(Token.Colors.link)
+            .tint(Token.Horizon.line)
             .fileImporter(
                 isPresented: $isPickingFolder,
                 allowedContentTypes: [.folder],
