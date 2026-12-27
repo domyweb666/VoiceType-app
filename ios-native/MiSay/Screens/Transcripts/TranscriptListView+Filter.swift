@@ -128,6 +128,16 @@ extension TranscriptListView {
         return groups
     }
 
+    /// 每組上面那行小字（今天、昨天…），直接放在淡紫底上。
+    func groupHeader(_ title: String) -> some View {
+        Text(title)
+            .font(Token.Fonts.footnote)
+            .fontWeight(.semibold)
+            .foregroundStyle(Token.Horizon.groundSecondary)
+            .textCase(nil)
+            .listRowInsets(Self.headerInsets)
+    }
+
     var pageTitle: String {
         let tagTitle = selectedTag.map { "#" + $0 }
         return tagTitle ?? publishFilter?.title ?? "文字稿"

@@ -161,12 +161,7 @@ struct TranscriptListView: View {
                     .listRowInsets(Self.rowInsets)
                     .listRowSeparatorTint(Token.Horizon.track)
                 } header: {
-                    Text(group.title)
-                        .font(Token.Fonts.footnote)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Token.Horizon.groundSecondary)
-                        .textCase(nil)
-                        .listRowInsets(Self.headerInsets)
+                    groupHeader(group.title)
                 }
             }
             trashRow(hasVisible: !visible.isEmpty)
