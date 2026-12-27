@@ -20,8 +20,14 @@ struct HorizonLowLayout<Sky: View, Ground: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: skyHeight)
+            // 最矮可以是 0：剛開錄、分頁列還沒收完時下面不夠高，多的往下伸，停止鈕才不會先往上跳一下。
             ground
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .frame(
+                    maxWidth: .infinity,
+                    minHeight: .zero,
+                    maxHeight: .infinity,
+                    alignment: .top
+                )
                 .padding(.top, horizon.metrics.gapBelowSky(in: scene))
         }
         .multilineTextAlignment(.center)

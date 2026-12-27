@@ -2,6 +2,7 @@
 import XCTest
 
 /// 首頁地平線的版面算式（2026-12-27 米：「用 E 地平線」）。畫面好不好看只有米在真機看得到。
+@MainActor
 final class HorizonMetricsTests: XCTestCase {
     /// 設計稿那支、iPhone SE、最大那支。
     private let design = HorizonMetrics(
@@ -39,6 +40,17 @@ final class HorizonMetricsTests: XCTestCase {
                 metrics.buttonTop,
                 metrics.lowTop + Token.Horizon.lineWidth + Token.Space.xl
             )
+        }
+    }
+
+    /// 分頁列收起來之後，標記重點那一欄（圓加下面的小字）放得進停止鈕底下剩的地方。
+    func test每種螢幕錄音中下面那排都放得下() {
+        for metrics in all {
+            let homeIndicator: CGFloat = metrics.size.height > 700 ? 34 : 0
+            let room = metrics.size.height - homeIndicator - metrics.buttonTop
+            let marks = Token.Horizon.markDrop + Token.Shape.markCircle
+                + Token.Space.xs + Token.Shape.minTap
+            XCTAssertGreaterThanOrEqual(room, marks)
         }
     }
 

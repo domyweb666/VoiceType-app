@@ -99,6 +99,9 @@ struct RecordingSheetView: View {
     @ViewBuilder
     var phaseContent: some View {
         switch phase {
+        case .starting where start != .record:
+            // 不是來開錄的：下一刻就換成詢問或整理中，別先淡出一個「正在聽」。
+            Color.clear
         case .starting, .recording:
             recordingContent
         case .interrupted:
