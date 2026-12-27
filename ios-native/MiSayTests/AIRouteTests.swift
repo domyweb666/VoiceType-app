@@ -65,10 +65,16 @@ final class AIRouteTests: XCTestCase {
     func test同意頁講清楚先經過誰再給誰() {
         let recipient = AIConsentSheet.recipientNote
         XCTAssertTrue(recipient.contains("先經過芋音伺服器，再送給 Anthropic 公司的 Claude"))
+        // 半頁那段不點開細節也要講到：審核看的是按同意之前看得到的字。
+        for fact in ["芋音伺服器", "Anthropic 公司的 Claude", "錄音留在手機裡"] {
+            XCTAssertTrue(AIConsentSheet.summary.contains(fact), fact)
+        }
+        XCTAssertTrue(AIConsentSheet.agreeTitle.contains("同意"))
     }
 
     func test畫面上的字不提金鑰() {
         let notes = [
+            AIConsentSheet.summary,
             AIConsentSheet.recipientNote,
             AIConsentSheet.audioNote,
             BackupSection.lead(count: 3, unreadable: 0),
