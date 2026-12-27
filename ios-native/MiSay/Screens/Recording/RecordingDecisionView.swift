@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 錄完先停在這裡問「這段要留嗎？」（2026-12-25 米選做法 A）。按「留下」之前什麼都不送出手機。
 /// 可以重播、看手機先轉出來的字；字還在轉、轉不出來，三顆鈕都照樣能按。
-/// 首頁原地版與編輯頁的半頁版同一套，只差大標的字級（跟 `RecordingResultView` 一樣）。
+/// 首頁原地版與編輯頁的半頁版同一套，差別在大標的字級與要不要墊白卡。
 struct RecordingDecisionView: View {
     let queue: TranscriptionQueue
     let recordingURL: URL
@@ -15,6 +15,8 @@ struct RecordingDecisionView: View {
     @State private var peaks: [Double] = []
     @State private var text = ""
     @State private var problem: String?
+    /// 2026-12-27 米：「用 E 地平線」：首頁上標題在天空，播放列和字直接放在淡紫裡，不墊白卡。
+    @Environment(\.horizon) private var horizon
     /// 按過其中一顆就不再收第二下。
     @State private var hasChosen = false
 
@@ -48,6 +50,7 @@ struct RecordingDecisionView: View {
     var body: some View {
         RecordingTrayLayout {
             header
+        } ground: {
             playerCard
             textCard
             if let problem {
@@ -131,11 +134,10 @@ struct RecordingDecisionView: View {
 
 private extension RecordingDecisionView {
     var header: some View {
-        VStack(alignment: .leading, spacing: Token.Space.s) {
-            Text(Self.title)
-                .font(isInline ? Token.Fonts.largeTitle : Token.Fonts.sectionTitle)
-                .foregroundStyle(Token.Colors.textPrimary)
-                .accessibilityAddTraits(.isHeader)
+        RecordingHeader(
+            title: Self.title,
+            font: isInline ? Token.Fonts.largeTitle : Token.Fonts.sectionTitle
+        ) {
             Text(Self.subtitle(seconds: recording.durationSeconds))
                 .font(Token.Fonts.secondary)
                 .foregroundStyle(Token.Colors.textSecondary)
@@ -160,7 +162,7 @@ private extension RecordingDecisionView {
             Text(RecordingSheetView.formatElapsed(recording.durationSeconds))
                 .font(Token.Fonts.secondary)
                 .monospacedDigit()
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(GroundSecondaryStyle())
         }
         .modifier(DecisionCard())
     }
@@ -171,7 +173,7 @@ private extension RecordingDecisionView {
             ForEach(Array(peaks.enumerated()), id: \.offset) { index, peak in
                 let isPlayed = Double(index) < player.progress * Double(peaks.count)
                 Capsule()
-                    .fill(isPlayed ? Token.Colors.textPrimary : Token.Colors.textTertiary)
+                    .fill(isPlayed ? playedColor : unplayedColor)
                     .frame(height: max(Token.Space.xs, Token.Shape.minTap * peak))
             }
         }
@@ -179,11 +181,19 @@ private extension RecordingDecisionView {
         .accessibilityHidden(true)
     }
 
+    private var playedColor: Color {
+        horizon == nil ? Token.Colors.textPrimary : Token.Horizon.line
+    }
+
+    private var unplayedColor: Color {
+        horizon == nil ? Token.Colors.textTertiary : Token.Horizon.track
+    }
+
     var textCard: some View {
         VStack(alignment: .leading, spacing: Token.Space.s) {
             Text("你剛剛講的")
                 .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(GroundSecondaryStyle())
             if !text.isEmpty {
                 Text(text)
                     .font(Token.Fonts.body)
@@ -193,7 +203,7 @@ private extension RecordingDecisionView {
             if let note = Self.textNote(for: previewState, hasText: !text.isEmpty) {
                 Text(note)
                     .font(Token.Fonts.secondary)
-                    .foregroundStyle(Token.Colors.textSecondary)
+                    .foregroundStyle(GroundSecondaryStyle())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,13 +211,15 @@ private extension RecordingDecisionView {
     }
 }
 
-/// 白卡（跟整理中、完成的預覽卡同一套）。
+/// 白卡（跟整理中、完成的預覽卡同一套）。首頁上不墊，直接放在淡紫裡。
 private struct DecisionCard: ViewModifier {
+    @Environment(\.horizon) private var horizon
+
     func body(content: Content) -> some View {
         content
-            .padding(Token.Space.l)
+            .padding(horizon == nil ? Token.Space.l : .zero)
             .background(
-                Token.Colors.rowBackground,
+                horizon == nil ? Token.Colors.rowBackground : .clear,
                 in: RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
             )
     }

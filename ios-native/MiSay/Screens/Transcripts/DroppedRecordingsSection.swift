@@ -8,7 +8,7 @@ struct DroppedRecordingsSection: View {
 
     static let title = "不要的錄音"
     static let note = "放 \(TranscriptStore.trashKeepDays) 天後自動刪掉，轉出來的字也一起刪。"
-        + "放回去的在錄音頁右上的「還沒決定」。"
+        + "放回去的在錄音頁上面的「還沒決定」。"
 
     var body: some View {
         Section {

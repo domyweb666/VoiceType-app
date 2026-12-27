@@ -8,20 +8,31 @@ struct RecordingPlayButton: View {
     var isProminent = false
     let action: () -> Void
 
+    @Environment(\.horizon) private var horizon
+
     var body: some View {
         Button(action: action) {
             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                 .font(Token.Fonts.rowTitle)
-                .foregroundStyle(isProminent ? Token.Colors.onAccent : Token.Colors.textPrimary)
+                .foregroundStyle(isProminent ? prominentInk : Token.Colors.textPrimary)
                 .frame(width: size, height: size)
                 .background(
-                    isProminent ? Token.Colors.textPrimary : Token.Colors.sunkenBackground,
+                    isProminent ? prominentFill : Token.Colors.sunkenBackground,
                     in: Circle()
                 )
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel((isPlaying ? "暫停" : "播放") + subject)
+    }
+
+    /// 首頁地平線上跟圓的粗邊同一個深紫（2026-12-27）。
+    private var prominentFill: Color {
+        horizon == nil ? Token.Colors.textPrimary : Token.Horizon.line
+    }
+
+    private var prominentInk: Color {
+        horizon == nil ? Token.Colors.onAccent : Token.Horizon.ground
     }
 
     private var size: CGFloat {

@@ -61,21 +61,15 @@ extension RecordingResultView {
         )
     }
 
-    func keptRawStage(_ transcript: Transcript) -> some View {
+    var keptRawHeader: some View {
+        RecordingHeader(title: "口語稿存好了", font: titleFont, hasCheck: true) {
+            gapLine
+        }
+    }
+
+    func keptRawContent(_ transcript: Transcript) -> some View {
         Group {
-            VStack(alignment: .leading, spacing: Token.Space.s) {
-                HStack(spacing: Token.Space.s) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(Token.Fonts.icon)
-                        .foregroundStyle(Token.Colors.accent)
-                        .accessibilityHidden(true)
-                    Text("口語稿存好了")
-                        .font(titleFont)
-                        .foregroundStyle(Token.Colors.textPrimary)
-                }
-                gapLine
-            }
-            previewCard(PlainTextExport.opening(of: transcript.displayText))
+            previewCard(transcript)
             message(Self.keptRawMessage(
                 isInEditor: returningTo != nil,
                 isMerged: isBackInDraft(transcript),

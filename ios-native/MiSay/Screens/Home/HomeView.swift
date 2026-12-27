@@ -19,6 +19,8 @@ import SwiftUI
 /// 2026-12-22 米：「介面還是改為ios原生選單」：兩顆鈕換成底部分頁列，頂上只剩待轉錄膠囊；錄音那一套在畫面上時分頁列收起來。
 /// 2026-12-25 米選做法 A：錄完先問要不要留。待機頂上多「還沒決定」膠囊與丟掉後的復原條。待機的內容在 `HomeView+Idle.swift`。
 /// 2026-12-27 米：「要將自己填金鑰的部分拿掉了」：沒金鑰那張卡拿掉，那個位置固定是訂閱狀態條。
+/// 2026-12-27 米：「用 E 地平線」：淡紫大圓畫在最底層（`HorizonBackdrop`），從待機、錄音到整理好都是同一個圓在升降；
+/// 版面從 `HorizonMetrics` 拿位置，錄音那一套透過環境的 `horizon` 知道自己在首頁上。
 struct HomeView: View {
     /// 剛從哪一頁切回來；剛打開、從待轉錄退回來是 nil。看完就清掉。
     @Binding var arrivedFrom: RootPage?
@@ -45,39 +47,18 @@ struct HomeView: View {
     @State private var recordingID = UUID()
     /// 這次打開 App 跑過第一輪沒。點通知冷啟動會先到文字稿，那次切過來也要跑滿。
     @State private var hasStartedPendingRun = false
-    /// 底部被分頁列佔掉多高：現在的、待機時的。
-    @State private var bottomInset: CGFloat = .zero
+    /// 待機時底部被分頁列佔掉多高。
     @State private var idleBottomInset: CGFloat = .zero
+    /// 錄音那一套回報圓要變成什麼樣子；待機時不看它。
+    @State private var recordingScene = HorizonScene.idle
 
     var body: some View {
-        ZStack {
-            if isRecordingShown {
-                RecordingSheetView(
-                    queue: queue,
-                    recorder: recorder,
-                    onOpenTranscript: openFromSheet,
-                    start: recordingStart,
-                    onSetAside: noteSetAside,
-                    onClose: { [shownID = recordingID] in closeRecording(shownID) }
-                )
-                .id(recordingID)
-                // 分頁列收起來後底下多一截，補回去，停止鈕才會在剛剛按開始的位置。
-                .padding(.bottom, max(idleBottomInset - bottomInset, .zero))
-                .transition(.opacity)
-            } else {
-                idleContent
-                    .transition(.opacity)
-            }
+        GeometryReader { proxy in
+            horizonStage(metrics(in: proxy))
         }
-        .animation(
-            reduceMotion ? nil : .easeInOut(duration: Token.Motion.modeSwitch),
-            value: isRecordingShown
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.safeAreaInsets.bottom
         } action: { inset in
-            bottomInset = inset
             if !isRecordingShown {
                 idleBottomInset = inset
             }
@@ -131,6 +112,51 @@ struct HomeView: View {
         }
     }
 
+    /// 分頁列收起來後安全區會變矮，用待機時的那個數，停止鈕才會在剛剛按開始的位置。
+    private func metrics(in proxy: GeometryProxy) -> HorizonMetrics {
+        let insets = proxy.safeAreaInsets
+        return HorizonMetrics(
+            size: CGSize(
+                width: proxy.size.width,
+                height: insets.top + proxy.size.height + insets.bottom
+            ),
+            topInset: insets.top,
+            bottomInset: max(idleBottomInset, insets.bottom)
+        )
+    }
+
+    private func horizonStage(_ metrics: HorizonMetrics) -> some View {
+        let horizon = HorizonContext(metrics: metrics, scene: $recordingScene)
+        return ZStack {
+            if isRecordingShown {
+                RecordingSheetView(
+                    queue: queue,
+                    recorder: recorder,
+                    onOpenTranscript: openFromSheet,
+                    start: recordingStart,
+                    onSetAside: noteSetAside,
+                    onClose: { [shownID = recordingID] in closeRecording(shownID) }
+                )
+                .environment(\.horizon, horizon)
+                .id(recordingID)
+                .transition(.opacity)
+            } else {
+                idleContent(horizon)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Token.Horizon.swap(reduceMotion), value: isRecordingShown)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            HorizonBackdrop(
+                metrics: metrics,
+                scene: isRecordingShown ? recordingScene : .idle,
+                recorder: recorder
+            )
+            .ignoresSafeArea()
+        }
+    }
+
     private func refreshOnAppear() {
         let restartsPendingRun = arrivedFrom?.restartsPendingRunOnReturn ?? true
         arrivedFrom = nil
@@ -161,6 +187,8 @@ struct HomeView: View {
         droppedRecording = nil
         undoFailed = false
         recordingStart = start
+        // 上一段停在升高的樣子，不歸零的話這次會先閃一下。
+        recordingScene = .idle
         recordingID = UUID()
         isRecordingShown = true
     }
@@ -178,7 +206,7 @@ struct HomeView: View {
         showRecording(.process(url))
     }
 
-    /// 先放著的看右上的數字就知道，不另外講；丟掉的要給復原。
+    /// 先放著的看上面的數字就知道，不另外講；丟掉的要給復原。
     private func noteSetAside(_ setAside: RecordingSheetView.SetAside) {
         droppedRecording = setAside.kind == .dropped ? setAside.recording : nil
     }

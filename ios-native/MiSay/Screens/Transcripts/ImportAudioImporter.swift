@@ -31,7 +31,7 @@ struct ImportAudioImporter: ViewModifier {
     }
 
     /// 2026-12-25：匯入的也先不送。分享時可能點錯檔，跟自己錄的一樣按了「整理」才送給 AI。
-    static let importedNote = "收好了，放在錄音頁右上的「還沒決定」。按「整理」才會送給 AI。"
+    static let importedNote = "收好了，放在錄音頁上面的「還沒決定」。按「整理」才會送給 AI。"
 
     /// 從「檔案」選的、從語音備忘錄分享進來的，都走這裡。回要跟使用者講的那句。
     /// 轉檔放背景：一小時的 Podcast 要十幾秒，放在畫面那條線上會卡住，冷啟動時還可能被系統殺掉。

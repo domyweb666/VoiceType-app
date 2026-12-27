@@ -8,7 +8,7 @@ import SwiftUI
 /// 給人唸的字串搬到 `RecordingSheetView+Text.swift`。
 /// 2026-11-26 米：首頁錄音不彈窗。首頁傳 `onClose` 進來就是原地版（`+Inline`），編輯頁「接著錄」照舊是半頁。
 /// 2026-11-27 米選 B 版「上面看、下面按」：每個階段都是上半部給人看、底部白色托盤放鈕（`RecordingTrayLayout`），
-/// 原地版和半頁版同一套，只差底色與聲波高度（`+Inline`）。
+/// 原地版和半頁版同一套。2026-12-27 米：「用 E 地平線」：原地版照地平線排，半頁版維持原樣。
 struct RecordingSheetView: View {
     enum Phase: Equatable {
         case starting
@@ -40,6 +40,8 @@ struct RecordingSheetView: View {
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    /// 在首頁上才有：照地平線排。
+    @Environment(\.horizon) var horizon
     @State var phase = Phase.starting
     @State var isPulsing = false
     /// 按「繼續錄」沒成功時那一句；留在同一個畫面，等一下還能再按。

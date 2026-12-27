@@ -1,27 +1,30 @@
 import SwiftUI
 
-/// 首頁待機（B1）：上半部頂上那行鈕與待轉錄膠囊、訂閱狀態條、灰的計時與聲波；托盤裡是錄音鈕。
+/// 首頁待機（2026-12-27 米：「用 E 地平線」）：天空放頂上那行膠囊、訂閱狀態條、置中大字；錄音鈕在淡紫的圓裡。
+/// 灰的 00:00、平的聲波、鈕下面重複的那句都拿掉了。
 extension HomeView {
-    var idleContent: some View {
-        RecordingTrayLayout {
-            titleRow
-            PlusHomeStrip { plusRequest = .status }
-            VStack(alignment: .leading, spacing: Token.Space.s) {
-                RecordingTimer(recorder: nil, isDimmed: true)
-                Text("按下面的鈕開始，講多久都可以。")
-                    .font(Token.Fonts.secondary)
-                    .foregroundStyle(Token.Colors.textSecondary)
+    func idleContent(_ horizon: HorizonContext) -> some View {
+        HorizonLowLayout(horizon: horizon, scene: .idle) {
+            VStack(spacing: Token.Space.m) {
+                titleRow
+                PlusHomeStrip { plusRequest = .status }
+                    .multilineTextAlignment(.leading)
             }
-            RecordingWaveform(recorder: nil)
-        } tray: {
+            .padding(.top, Token.Space.m)
+            // 上一份、下兩份空：大字偏上，離細弧遠一點。
+            Spacer(minLength: Token.Space.l)
+            HorizonHeadline(
+                title: "按一下開始講",
+                detail: "講多久都可以，講完會整理成文字稿。"
+            )
+            Spacer(minLength: .zero)
+            Spacer(minLength: .zero)
+        } ground: {
             recordButton
-            Text("按一下開始講")
-                .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
         }
     }
 
-    /// 剛丟掉一段時這行換成復原條，不然是兩顆膠囊。沒有東西時也留著這行的高度，計時才不會上下跳。
+    /// 剛丟掉一段時這行換成復原條，不然是兩顆膠囊。沒有東西時也留著這行的高度，大字才不會上下跳。
     @ViewBuilder
     private var titleRow: some View {
         if let droppedRecording {
@@ -32,26 +35,28 @@ extension HomeView {
                 action: { undoDrop(droppedRecording) },
                 isFloating: true
             )
+            .multilineTextAlignment(.leading)
             .frame(minHeight: Token.Shape.primaryTap)
         } else if undoFailed {
             StatusStrip(glyph: .failed, message: RecordingSheetView.undoFailed)
+                .multilineTextAlignment(.leading)
         } else {
             // 字放大、兩顆排不下一行時改成上下排。
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Token.Space.s) { capsules }
-                VStack(alignment: .trailing, spacing: Token.Space.s) { capsules }
+                VStack(spacing: Token.Space.s) { capsules }
             }
-            .frame(maxWidth: .infinity, minHeight: Token.Shape.primaryTap, alignment: .trailing)
+            .frame(maxWidth: .infinity, minHeight: Token.Shape.primaryTap)
         }
     }
 
     @ViewBuilder
     private var capsules: some View {
-        if pendingCount > 0 {
-            capsule("待轉錄 \(pendingCount) 個", route: .pending)
-        }
         if undecidedCount > 0 {
             capsule("還沒決定 \(undecidedCount) 段", route: .undecided)
+        }
+        if pendingCount > 0 {
+            capsule("待轉錄 \(pendingCount) 個", route: .pending)
         }
     }
 
@@ -72,17 +77,21 @@ extension HomeView {
         }
     }
 
-    /// 淡底膠囊（03-線框首頁 D、B1）：0 個時不出現，點了推入那張清單。
+    /// 白底細框的膠囊（2026-12-27 地平線的設計稿）：0 個時不出現，點了推入那張清單。
     private func capsule(_ title: String, route target: HomeRoute) -> some View {
         Button {
             route = target
         } label: {
-            AccentCapsule {
+            AccentCapsule(fill: Token.Colors.rowBackground) {
                 Text(title)
                     .fontWeight(.semibold)
                 Image(systemName: "chevron.right")
                     .font(Token.Fonts.footnote.weight(.semibold))
                     .accessibilityHidden(true)
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(Token.Colors.separator, lineWidth: Token.Shape.hairline)
             }
             .frame(minHeight: Token.Shape.minTap)
             .contentShape(Rectangle())

@@ -22,7 +22,17 @@ extension RecordingResultView {
         Task { await PlusStore.shared.refreshStatus() }
     }
 
-    func shortageStage(_ transcript: Transcript, _ shortage: TidyShortage) -> some View {
+    func shortageHeader(_ shortage: TidyShortage) -> some View {
+        let text = TidyShortageText(shortage, status: PlusStore.shared.status)
+        return RecordingHeader(title: text.title, font: titleFont) {
+            Text(text.lead)
+                .font(Token.Fonts.body)
+                .foregroundStyle(Token.Colors.textPrimary)
+            gapLine
+        }
+    }
+
+    func shortageContent(_ transcript: Transcript, _ shortage: TidyShortage) -> some View {
         let text = TidyShortageText(shortage, status: PlusStore.shared.status)
         let place = Self.shortagePlace(
             isInEditor: returningTo != nil,
@@ -30,16 +40,7 @@ extension RecordingResultView {
             isWaiting: willGoBack(transcript)
         )
         return Group {
-            VStack(alignment: .leading, spacing: Token.Space.s) {
-                Text(text.title)
-                    .font(titleFont)
-                    .foregroundStyle(Token.Colors.textPrimary)
-                Text(text.lead)
-                    .font(Token.Fonts.body)
-                    .foregroundStyle(Token.Colors.textPrimary)
-                gapLine
-            }
-            previewCard(PlainTextExport.opening(of: transcript.displayText))
+            previewCard(transcript)
             if let refill = text.refill {
                 refillCard(refill)
             }

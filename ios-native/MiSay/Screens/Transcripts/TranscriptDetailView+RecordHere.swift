@@ -10,7 +10,7 @@ extension TranscriptDetailView {
     static let takenInNote = "剛才錄的放進來了。"
     static let movedToEndNote = "剛才錄的那段找不到原本的位置（那附近改過了），接在最後面。"
     static let pendingNote = "整理好會放回這篇，可以先繼續寫。"
-    static let undecidedNote = "先放著了。到錄音頁右上的「還沒決定」按整理，就會放回這篇。"
+    static let undecidedNote = "先放著了。到錄音頁上面的「還沒決定」按整理，就會放回這篇。"
     static let pendingRawNote = "轉成文字後會放回這篇，可以先繼續寫。"
 
     /// 面板、登記成「正開著」、鍵盤收起來時接上等著的那段。包在這裡，主檔的 body 不用再長。

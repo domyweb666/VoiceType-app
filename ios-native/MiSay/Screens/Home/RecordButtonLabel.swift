@@ -8,15 +8,28 @@ import SwiftUI
 /// 中間的系統麥克風圖示換成畫出來的錄音室麥克風。
 /// 2026-12-15 米選「2 快門」（畫布 recbtn-r2）：主字色粗外圈套紅圓盤，像相機快門。
 /// 麥克風、光暈、陰影都拿掉，只剩一圈一盤。
+/// 2026-12-27 米：「用 E 地平線」：外圈改深紫，尺寸不變；錄音中同一個外圈，裡面換成圓角紅方塊（`isRecording`）。
 struct RecordButtonLabel: View {
+    var isRecording = false
+
     var body: some View {
         ZStack {
             Circle()
-                .strokeBorder(Token.Colors.actionRing, lineWidth: Token.Shape.recordRing)
-            Circle()
+                .strokeBorder(Token.Horizon.line, lineWidth: Token.Shape.recordRing)
+            if isRecording {
+                RoundedRectangle(
+                    cornerRadius: Token.Horizon.radiusStopGlyph,
+                    style: .continuous
+                )
                 .fill(Token.Colors.actionFill)
-                .frame(width: Token.Shape.recordDisc, height: Token.Shape.recordDisc)
+                .frame(width: Token.Horizon.stopGlyph, height: Token.Horizon.stopGlyph)
+            } else {
+                Circle()
+                    .fill(Token.Colors.actionFill)
+                    .frame(width: Token.Shape.recordDisc, height: Token.Shape.recordDisc)
+            }
         }
         .frame(width: Token.Shape.recordTap, height: Token.Shape.recordTap)
+        .contentShape(Circle())
     }
 }

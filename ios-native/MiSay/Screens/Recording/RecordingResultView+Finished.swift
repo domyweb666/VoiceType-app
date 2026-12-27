@@ -13,21 +13,19 @@ extension RecordingResultView {
             : "放不回原本那篇，另外存成一篇，在文字稿清單裡。"
     }
 
-    func finishedStage(_ transcript: Transcript, isCopied: Bool) -> some View {
+    func finishedHeader(isCopied: Bool) -> some View {
+        RecordingHeader(
+            title: isCopied ? "好了，已經複製" : "好了",
+            font: titleFont,
+            hasCheck: true
+        ) {
+            gapLine
+        }
+    }
+
+    func finishedContent(_ transcript: Transcript) -> some View {
         Group {
-            VStack(alignment: .leading, spacing: Token.Space.s) {
-                HStack(spacing: Token.Space.s) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(Token.Fonts.icon)
-                        .foregroundStyle(Token.Colors.accent)
-                        .accessibilityHidden(true)
-                    Text(isCopied ? "好了，已經複製" : "好了")
-                        .font(titleFont)
-                        .foregroundStyle(Token.Colors.textPrimary)
-                }
-                gapLine
-            }
-            previewCard(PlainTextExport.opening(of: transcript.displayText))
+            previewCard(transcript)
                 .modifier(PolishRecapBelow(transcript: returningTo == nil ? transcript : nil))
             if let returningTo {
                 message(Self.returnedMessage(
@@ -49,17 +47,28 @@ extension RecordingResultView {
             .buttonStyle(TextButtonStyle())
     }
 
-    /// 完成畫面的三行預覽（03-線框）：看得到字，想細看再「打開這篇」。B 版改白卡放在米白底上。
-    func previewCard(_ text: String) -> some View {
-        Text(text)
-            .font(Token.Fonts.body)
-            .foregroundStyle(Token.Colors.textPrimary)
-            .lineLimit(Self.previewLines)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Token.Space.l)
-            .background(
-                Token.Colors.rowBackground,
-                in: RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
-            )
+    /// 完成畫面的預覽（03-線框）：看得到字，想細看再「打開這篇」。半頁面板三行；
+    /// 首頁地平線（2026-12-27）地方大，多放標題、多看幾行，放不下時淡紫那塊自己捲。
+    func previewCard(_ transcript: Transcript) -> some View {
+        let isLong = horizon != nil
+        let limit = isLong ? Token.Horizon.previewCharacters : PlainTextExport.openingLength
+        let title = isLong ? transcript.title ?? "" : ""
+        return VStack(alignment: .leading, spacing: Token.Space.m) {
+            if !title.isEmpty {
+                Text(title)
+                    .font(Token.Fonts.reviewTitle)
+            }
+            Text(PlainTextExport.opening(of: transcript.displayText, limit: limit))
+                .font(Token.Fonts.body)
+                .lineSpacing(isLong ? Token.Space.lineSpacing : .zero)
+                .lineLimit(isLong ? Token.Horizon.previewLines : Self.previewLines)
+        }
+        .foregroundStyle(Token.Colors.textPrimary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(isLong ? Token.Space.screen : Token.Space.l)
+        .background(
+            Token.Colors.rowBackground,
+            in: RoundedRectangle(cornerRadius: Token.Shape.radiusRow, style: .continuous)
+        )
     }
 }

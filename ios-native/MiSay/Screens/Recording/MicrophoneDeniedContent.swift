@@ -14,9 +14,10 @@ struct MicrophoneDeniedContent: View {
             Text("芋音聽不到你的聲音")
                 .font(Token.Fonts.largeTitle)
                 .foregroundStyle(Token.Colors.textPrimary)
+        } ground: {
             Text("麥克風權限是關的。到『設定』打開芋音的麥克風，回來就能錄。")
                 .font(Token.Fonts.secondary)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(GroundSecondaryStyle())
         } tray: {
             Button("打開『設定』") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {

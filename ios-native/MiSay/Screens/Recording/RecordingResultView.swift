@@ -3,6 +3,7 @@ import SwiftUI
 /// 錄音面板的後半段（片 D6）：按了「留下」之後的整理中、完成、失敗、沒金鑰、潤飾失敗。文案照 06-首次體驗「錄音面板」。
 /// 整理跑在不跟畫面綁的 Task 裡：按「收起來」收起面板，流水照樣在背景跑完；錄音檔在口語稿存好前都在待轉錄。
 /// 2026-11-07 統一風格：完成面板多三行文字稿預覽；純判斷搬到 `RecordingResultView+Status.swift`。
+/// 2026-12-27 米：「用 E 地平線」：首頁上整理中圓在低處、弧線當進度，其他結局圓升高；半頁面板維持原樣。
 struct RecordingResultView: View {
     enum Status: Equatable {
         case processing
@@ -34,6 +35,9 @@ struct RecordingResultView: View {
     var onClose: (() -> Void)?
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 在首頁上才有：照地平線排。
+    @Environment(\.horizon) var horizon
     @State var status = Status.processing
     @State private var hasStarted = false
     @State var isShown = true
@@ -43,13 +47,24 @@ struct RecordingResultView: View {
     @State var segmentTotal = 1
     /// 重送整理的是哪一篇：那時流水報的是文稿 id，不是錄音檔名。
     @State var polishingID: UUID?
+    /// 首頁弧線走到哪，只往前走；重試時從頭來。
+    @State var shownProgress: RecordingProgress?
 
     var body: some View {
-        RecordingTrayLayout {
-            stage
-        } tray: {
-            tray
+        ZStack {
+            if let horizon, status == .processing {
+                horizonProcessing(horizon)
+            } else {
+                RecordingTrayLayout(isDone: isDone) {
+                    sky
+                } ground: {
+                    ground
+                } tray: {
+                    tray
+                }
+            }
         }
+        .animation(horizon == nil ? nil : Token.Horizon.swap(reduceMotion), value: status)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sensoryFeedbackIfEnabled(trigger: status) { _, new in
             Self.feedback(for: new)
@@ -87,6 +102,7 @@ struct RecordingResultView: View {
     }
 
     func process() {
+        shownProgress = nil
         status = .processing
         Task { @MainActor in
             let outcome = await queue.process(recordingAt: recordingURL)
@@ -95,6 +111,12 @@ struct RecordingResultView: View {
     }
 
     func retryPolish(_ transcript: Transcript) {
+        // 口語稿已經有了，弧線從轉好的地方接著走。
+        shownProgress = RecordingProgress(
+            cells: Array(repeating: .done, count: segmentTotal),
+            segment: nil,
+            isPolishing: true
+        )
         status = .processing
         polishingID = transcript.id
         Task { @MainActor in
@@ -176,64 +198,8 @@ struct RecordingResultView: View {
     }
 }
 
-/// 各狀態的內容，照 B 版拆成上半部（給人看）和托盤（給人按）。
-/// 主要動作金棕膠囊、其他文字鈕深金（使用規則第 2、11 條）。失敗的原因用狀態條講（使用規則第 13 條）。
+/// 幾個結局共用的字。
 extension RecordingResultView {
-    @ViewBuilder
-    var stage: some View {
-        switch status {
-        case .processing:
-            processingStage
-        case .noAPIKey:
-            noAPIKeyStage
-        case let .transcriptionFailed(reason):
-            failedStage(lead: "錄音還在待轉錄，沒有被扣款。", reason: reason)
-        case .storageFailed:
-            // 這時已經轉好、已經扣款，所以不說「沒有被扣款」。
-            failedStage(lead: "錄音還在待轉錄。", reason: "口語稿存不進去，再試一次。")
-        case .progressUnreadable:
-            failedStage(lead: "轉錄進度一時讀不到，錄音還在。", reason: "等一下再按重試。")
-        case .polishFailed:
-            failedStage(lead: nil, reason: "口語稿已經存好，潤飾沒有成功。")
-        case .draftNotSaved:
-            failedStage(lead: nil, reason: "口語稿已經存好，文字稿存不進去。再試一次會重新潤飾。")
-        case .recordingNotDeleted:
-            failedStage(
-                lead: nil,
-                reason: "口語稿已經存好，但錄音檔刪不掉，還在待轉錄。到待轉錄把它刪掉，不然會再整理一次。"
-            )
-        case let .finished(transcript, isCopied):
-            finishedStage(transcript, isCopied: isCopied)
-        case let .keptRaw(transcript):
-            keptRawStage(transcript)
-        case let .outOfAllowance(transcript, shortage):
-            shortageStage(transcript, shortage)
-        }
-    }
-
-    @ViewBuilder
-    var tray: some View {
-        switch status {
-        case .processing:
-            Button("收起來") { close() }
-                .buttonStyle(TextButtonStyle())
-        case .noAPIKey:
-            noAPIKeyTray
-        case .transcriptionFailed, .storageFailed, .progressUnreadable:
-            retryTray
-        case let .polishFailed(transcript), let .draftNotSaved(transcript):
-            polishFailedTray(transcript)
-        case let .recordingNotDeleted(transcript):
-            recordingNotDeletedTray(transcript)
-        case let .finished(transcript, _):
-            finishedTray(transcript)
-        case let .keptRaw(transcript):
-            keptRawTray(transcript)
-        case let .outOfAllowance(transcript, shortage):
-            shortageTray(transcript, shortage)
-        }
-    }
-
     /// 大標：首頁原地版照 B 版用大標；半頁面板只有半個螢幕高，小一級。
     var titleFont: Font {
         onClose == nil ? Token.Fonts.sectionTitle : Token.Fonts.largeTitle

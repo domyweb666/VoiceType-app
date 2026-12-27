@@ -13,7 +13,11 @@ extension RecordingSheetView {
                 Text("沒在收音")
             }
             RecordingTimer(recorder: recorder, isDimmed: true)
-            RecordingWaveform(recorder: recorder, height: waveHeight, isDimmed: true)
+            // 首頁上圓升高、細弧收掉，本身就看得出沒在收音。
+            if horizon == nil {
+                RecordingWaveform(recorder: recorder, isDimmed: true)
+            }
+        } ground: {
             Text(Self.pausedMessage(for: recorder.pauseReason, elapsed: recorder.elapsedSeconds))
                 .font(Token.Fonts.body)
                 .foregroundStyle(Token.Colors.textPrimary)
@@ -44,6 +48,11 @@ extension RecordingSheetView {
     func failedContent(_ message: String) -> some View {
         // 原因有「開不起來」也有「檔案還在、重開會撿回來」，不另外下大標，整句放在狀態條裡。
         RecordingTrayLayout {
+            // 首頁的弧線上面不能空著；半頁面板照舊只有狀態條。
+            if horizon != nil {
+                IconCircle.failure
+            }
+        } ground: {
             StatusStrip(glyph: .failed, message: message)
         } tray: {
             Button("完成") {

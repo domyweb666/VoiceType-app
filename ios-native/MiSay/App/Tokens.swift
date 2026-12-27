@@ -51,8 +51,6 @@ enum Token {
         /// 錄音大鈕的紅色圓盤（2026-12-10 紅黑色系：玉米黃換成紅）E5322B
         static let actionFill = Color("動作-底紅")
         static let actionInk = Color("動作-字紅") // 壓在紅上的白 FFFFFF
-        /// 錄音大鈕的外圈（2026-12-15 快門鈕：跟主字同色 1C1A17）；裝飾，不入對比表
-        static let actionRing = Color("動作-外環")
         /// 陰影的底色；透明度在 `Elevation`
         static let shadow = DomyTokens.Neutral.shadow
         /// 錄音中（domy：進行中用產品色實心，不用紅）
@@ -136,8 +134,6 @@ enum Token {
         static let actionBarIconHeight: CGFloat = 32
         /// B 版托盤左邊「標記重點」那顆淡金圓
         static let markCircle: CGFloat = 56
-        /// B 版上半部的聲波：三條曲線疊在一起，高度是這塊的高（半頁面板矮，用 `primaryTap`）
-        static let stageWaveHeight: CGFloat = 140
         /// B 版整理中的段數進度條（每段一格）
         static let progressBarHeight: CGFloat = 8
         static let cornWidth: CGFloat = 88 // 空清單那根玉米

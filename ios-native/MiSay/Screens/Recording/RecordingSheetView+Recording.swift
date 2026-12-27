@@ -3,13 +3,51 @@ import SwiftUI
 /// 錄音中的內容（B 版：上面看、下面按）。被打斷、失敗在 `RecordingSheetView+Stopped.swift`。
 /// 上半部：「正在聽」膠囊、放大的計時、一排聲波；托盤：左「標記重點」、中停止鈕、右已標幾個。
 /// 2026-11-26 從主檔搬出來，讓它留在 300 行內；2026-11-27 首頁原地版與半頁版改成同一套。
+/// 2026-12-27 米：「用 E 地平線」：首頁上改成大計時置中、聲波換成圓外的細弧、停止鈕疊在剛剛的錄音鈕上（`horizonRecording`）。
 extension RecordingSheetView {
+    @ViewBuilder
     var recordingContent: some View {
+        if let horizon {
+            horizonRecording(horizon)
+        } else {
+            sheetRecording
+        }
+    }
+
+    private func horizonRecording(_ horizon: HorizonContext) -> some View {
+        HorizonLowLayout(horizon: horizon, scene: .listening) {
+            statusRow
+                .padding(.top, Token.Space.m)
+            Spacer(minLength: Token.Space.s)
+            RecordingTimer(recorder: recorder, size: Token.Horizon.clockSize)
+            Spacer(minLength: Token.Space.s)
+        } ground: {
+            HStack(alignment: .top, spacing: Token.Space.s) {
+                markButton
+                    .padding(.top, Token.Horizon.markDrop)
+                    .frame(maxWidth: .infinity)
+                VStack(spacing: Token.Space.m) {
+                    stopButton
+                    Text("按方塊結束")
+                        .font(Token.Fonts.footnote)
+                        .foregroundStyle(GroundSecondaryStyle())
+                }
+                .frame(width: Token.Shape.recordTap)
+                markCountLabel
+                    .padding(.top, Token.Horizon.markDrop)
+                    .frame(maxWidth: .infinity)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(Token.Horizon.labelMinScale)
+        }
+    }
+
+    private var sheetRecording: some View {
         RecordingTrayLayout {
             statusRow
             RecordingTimer(recorder: recorder)
-            RecordingWaveform(recorder: recorder, height: waveHeight)
-        } tray: {
+            RecordingWaveform(recorder: recorder)
+        } ground: {} tray: {
             HStack(spacing: Token.Space.s) {
                 markButton
                     .frame(maxWidth: .infinity)
@@ -57,7 +95,7 @@ extension RecordingSheetView {
                 Image(systemName: "flag")
                     .font(Token.Fonts.icon)
                     .frame(width: Token.Shape.markCircle, height: Token.Shape.markCircle)
-                    .background(Token.Colors.accentSoft, in: Circle())
+                    .background(markFill, in: Circle())
                 Text("標記重點")
                     .font(Token.Fonts.footnote.weight(.semibold))
             }
@@ -71,15 +109,22 @@ extension RecordingSheetView {
         .sensoryFeedbackIfEnabled(Token.Haptics.copied, trigger: markCount)
     }
 
+    /// 淡金壓在淡紫上會糊在一起，首頁換白的。
+    private var markFill: Color {
+        horizon == nil ? Token.Colors.accentSoft : Token.Colors.rowBackground
+    }
+
     /// 托盤右邊：已經標了幾個重點。讀屏從標記鈕就聽得到，這裡不再唸一次。
     private var markCountLabel: some View {
         VStack(spacing: Token.Space.xs) {
             Text("\(markCount)")
                 .font(Token.Fonts.sectionTitle.weight(.bold))
                 .foregroundStyle(Token.Colors.textPrimary)
+                // 首頁上跟左邊那顆圓一樣高，兩邊的小字才會對齊。
+                .frame(height: horizon == nil ? nil : Token.Shape.markCircle)
             Text("已標重點")
                 .font(Token.Fonts.footnote)
-                .foregroundStyle(Token.Colors.textSecondary)
+                .foregroundStyle(GroundSecondaryStyle())
         }
         .multilineTextAlignment(.center)
         .accessibilityHidden(true)
@@ -88,7 +133,9 @@ extension RecordingSheetView {
     /// 錄音中＝圓點＋計時在跳＋「正在聽」三樣一起（使用規則第 4 條）。
     /// 2026-11-14 照 domy 的錄音畫面：圓點和字一起放進淡金膠囊，圓點用金棕不用紅。
     var listeningLine: some View {
-        AccentCapsule {
+        AccentCapsule(
+            fill: horizon == nil ? Token.Colors.accentSoft : Token.Colors.sunkenBackground
+        ) {
             Circle()
                 .fill(Token.Colors.recordingFill)
                 .frame(width: Token.Space.s, height: Token.Space.s)
@@ -110,40 +157,48 @@ extension RecordingSheetView {
         }
     }
 
-    /// 80pt 金棕鈕（domy：進行中用產品色實心＋方塊）；外圈淡金線 1.4 秒呼吸一次（88 → 104）。
-    /// 減少動態時外圈停在 104 不動，圓點本來就在「正在聽」旁邊。
     var stopButton: some View {
         Button {
             stopRecording()
         } label: {
-            RoundedRectangle(cornerRadius: Token.Shape.radiusStopGlyph, style: .continuous)
-                .fill(Token.Colors.recordingGlyph)
-                .frame(width: Token.Shape.stopGlyph, height: Token.Shape.stopGlyph)
-                .frame(width: Token.Shape.stopTap, height: Token.Shape.stopTap)
-                .background(Token.Colors.recordingFill, in: Circle())
-                .background {
-                    Circle()
-                        .stroke(
-                            Token.Colors.recordingFill.opacity(Token.Halo.stopRingOpacity),
-                            lineWidth: Token.Shape.stopRingLine
-                        )
-                        .padding(isPulsing || reduceMotion ? -Token.Space.m : -Token.Space.xs)
-                }
-                .contentShape(Circle())
+            if horizon == nil {
+                pulsingStopLabel
+            } else {
+                RecordButtonLabel(isRecording: true)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("停止錄音")
         .disabled(phase != .recording || isStopping)
-        .onAppear {
-            guard !reduceMotion else {
-                return
+    }
+
+    /// 半頁面板的停止鈕。80pt 金棕鈕（domy：進行中用產品色實心＋方塊）；外圈淡金線 1.4 秒呼吸一次（88 → 104）。
+    /// 減少動態時外圈停在 104 不動，圓點本來就在「正在聽」旁邊。
+    private var pulsingStopLabel: some View {
+        RoundedRectangle(cornerRadius: Token.Shape.radiusStopGlyph, style: .continuous)
+            .fill(Token.Colors.recordingGlyph)
+            .frame(width: Token.Shape.stopGlyph, height: Token.Shape.stopGlyph)
+            .frame(width: Token.Shape.stopTap, height: Token.Shape.stopTap)
+            .background(Token.Colors.recordingFill, in: Circle())
+            .background {
+                Circle()
+                    .stroke(
+                        Token.Colors.recordingFill.opacity(Token.Halo.stopRingOpacity),
+                        lineWidth: Token.Shape.stopRingLine
+                    )
+                    .padding(isPulsing || reduceMotion ? -Token.Space.m : -Token.Space.xs)
             }
-            let breathing = Animation.easeInOut(duration: Token.Motion.recordingPulse)
-            withAnimation(breathing.repeatForever(autoreverses: true)) {
-                isPulsing = true
+            .contentShape(Circle())
+            .onAppear {
+                guard !reduceMotion else {
+                    return
+                }
+                let breathing = Animation.easeInOut(duration: Token.Motion.recordingPulse)
+                withAnimation(breathing.repeatForever(autoreverses: true)) {
+                    isPulsing = true
+                }
             }
-        }
-        // 被打斷再接回時這顆鈕會重新出現；不歸零的話值沒變，外圈就不再呼吸。
-        .onDisappear { isPulsing = false }
+            // 被打斷再接回時這顆鈕會重新出現；不歸零的話值沒變，外圈就不再呼吸。
+            .onDisappear { isPulsing = false }
     }
 }
