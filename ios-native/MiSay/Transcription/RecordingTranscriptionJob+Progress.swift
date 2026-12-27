@@ -30,8 +30,6 @@ extension RecordingTranscriptionJob {
         /// 走芋音伺服器時：這一輪的批號、送出去還沒收到結果的那塊。停止後接著用同一份（2026-12-25）。
         var tidyBatchID: UUID?
         var tidySending: TidyRequest?
-        /// 錄音中被伺服器拒絕的時間：停到這次錄音結束。
-        var tidyStoppedAt: Date?
 
         init() {}
 
@@ -65,10 +63,9 @@ extension RecordingTranscriptionJob {
                 forKey: .liveSkippedSegments
             ) ?? []
             transcribedWith = try container.decodeIfPresent(String.self, forKey: .transcribedWith)
-            // 這三欄解不開就當沒有：整份作廢的話，轉好的字要全部重送。
+            // 這兩欄解不開就當沒有：整份作廢的話，轉好的字要全部重送。
             tidyBatchID = try? container.decodeIfPresent(UUID.self, forKey: .tidyBatchID)
             tidySending = try? container.decodeIfPresent(TidyRequest.self, forKey: .tidySending)
-            tidyStoppedAt = try? container.decodeIfPresent(Date.self, forKey: .tidyStoppedAt)
         }
 
         /// 從第 1 段起連續轉好的那幾段接起來（中間缺一段就停在那裡）。

@@ -94,6 +94,16 @@ final class PolisherTests: XCTestCase {
         XCTAssertEqual(Polisher.systemContent(prompt: "P", vocabulary: []), "P")
     }
 
+    func test潤飾兩版都照手機閱讀分段而且長短交錯() {
+        let rules = ["一段一到三句", "最多一百字", "自己成一段", "長段短段交錯", "段落之間空一行", "「隻要」改「只要」"]
+        for style in PolishStyle.allCases {
+            for rule in rules {
+                XCTAssertTrue(style.prompt.contains(rule), "\(style.title)：\(rule)")
+            }
+            XCTAssertFalse(style.prompt.contains("三到五句"), style.title)
+        }
+    }
+
     func test潤飾保留原聲那版有米的刀法而且口語稿包在標籤裡送() async throws {
         let prompt = PolishStyle.keepVoice.prompt
         let rules = ["只留最後一次", "句首接話用的「那」「然後」拿掉", "句首用來解釋的留著", "只輸出整理後的正文"]

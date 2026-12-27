@@ -15,7 +15,7 @@ struct Polisher {
         case refused
     }
 
-    /// 整理（錄完整理、錄音中邊錄邊整理、再整理）用的模型。設定裡的 `polishModel` 就是這個。
+    /// 整理（錄完整理、再整理）用的模型。設定裡的 `polishModel` 就是這個。
     /// 2026-12-20 米兩篇盲測都選 Sonnet（原本 12-16 定 Haiku，會多寫沒講的話、改到意思）。
     /// 同一天米：「不要綁具體模型，而是綁類別」：這三個都只定哪一系，版本由 `ModelCatalog` 挑最新的。
     static var tidyModel: String {

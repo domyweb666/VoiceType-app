@@ -46,6 +46,7 @@ struct TranscriptListView: View {
     @State var publishFailed = false
     /// 2026-11-24：垃圾桶裡有幾篇、垃圾桶那頁開著沒。
     @State var trashCount = 0
+    @State var droppedRecordingCount = 0
     @State var showsTrash = false
     /// W6：只看這個標籤的篇；nil 是全部。
     @State var selectedTag: String?
@@ -281,8 +282,8 @@ private extension TranscriptListView {
                     onOpenHome()
                 }
                 .buttonStyle(PrimaryButtonStyle(isCompact: true))
-                if trashCount > 0 {
-                    Button(Self.trashTitle(count: trashCount), action: openTrash)
+                if hasTrash {
+                    Button(trashTitle, action: openTrash)
                         .buttonStyle(TextButtonStyle())
                 }
             }

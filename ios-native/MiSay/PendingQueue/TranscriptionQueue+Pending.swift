@@ -1,6 +1,7 @@
 import Foundation
 
-/// 自動續轉（片 D5、S2-4）：首頁出現、回到前景時叫。先把待轉錄的錄音一筆一筆做完，
+/// 自動續轉（片 D5、S2-4）：首頁出現、回到前景時叫。先把留下的錄音一筆一筆做完
+/// （還沒決定的、丟掉的不碰），
 /// 再補潤飾沒做完的篇（停止後鎖屏、斷網、App 被殺都可能停在潤飾中間）。
 extension TranscriptionQueue {
     /// 只補這麼近的篇：更早的沒有文字稿，多半是潤飾一直失敗、使用者自己決定放著，
@@ -11,7 +12,26 @@ extension TranscriptionQueue {
     static let stuckAfterBackgroundSeconds: TimeInterval = 30
 
     /// 首頁出現時叫。不用畫面自己的 .task：推頁時首頁會消失、.task 被取消，整理到一半的那筆會被當成失敗。
-    func startPendingRun() {
+    /// 錄音面板開著（或正要打開）就先記著，收起來再跑：面板剛留下的那段要由面板自己整理，
+    /// 被續轉搶走的話看不到進度、不會複製，也問不到同意。
+    func startPendingRun(isPanelOpening: Bool = false) {
+        guard !isPanelOpening, openPanels.isEmpty else {
+            runsWhenPanelsClose = true
+            return
+        }
+        launchPendingRun(after: nil)
+    }
+
+    func panelOpened(_ id: UUID) {
+        openPanels.insert(id)
+    }
+
+    func panelClosed(_ id: UUID) {
+        openPanels.remove(id)
+        guard openPanels.isEmpty, runsWhenPanelsClose else {
+            return
+        }
+        runsWhenPanelsClose = false
         launchPendingRun(after: nil)
     }
 
@@ -25,7 +45,7 @@ extension TranscriptionQueue {
               let backgroundedAt = lastBackgroundedAt,
               Date().timeIntervalSince(backgroundedAt) >= Self.stuckAfterBackgroundSeconds
         else {
-            launchPendingRun(after: nil)
+            startPendingRun()
             return
         }
         DiagnosticLog.shared.record("回到前景，取消卡住的整理重送")
@@ -42,15 +62,24 @@ extension TranscriptionQueue {
         }
         pendingRun = Task { [weak self] in
             await previous?.value
-            await self?.processPending()
+            await self?.runUnlessPanelOpen()
         }
+    }
+
+    /// 等上一輪收完的時候面板可能剛打開，真的要跑之前再看一次。
+    private func runUnlessPanelOpen() async {
+        guard openPanels.isEmpty else {
+            runsWhenPanelsClose = true
+            return
+        }
+        await processPending()
     }
 
     /// 自動續轉：從最舊的開始，一筆一筆；哪一筆失敗就停，等下次條件齊了再來。
     /// 進度一時讀不到的只跳過那一筆：不擋後面的，下一輪再試。
     func processPending() async {
         // 首頁出現、回到前景都會叫；同一時間只跑一輪，不然兩輪會交錯、「失敗就停」就不準了。
-        guard !isProcessingPending, let recordings = try? pending.list() else {
+        guard !isProcessingPending, let recordings = try? pending.shelves().kept else {
             return
         }
         isProcessingPending = true
@@ -63,6 +92,9 @@ extension TranscriptionQueue {
         // 這輪真的整理了錄音，存檔裡就多了新的篇，補潤飾要重讀；沒有的話用開頭讀到的就好（性能檢查 H2）。
         var processedAny = false
         for recording in recordings.reversed() {
+            guard !Task.isCancelled else {
+                return
+            }
             // 清單是開跑時拍的照：這段時間面板可能已經整理完那一筆、錄音檔已刪。
             let exists = FileManager.default.fileExists(atPath: recording.url.path)
             guard exists, !refusedRecordings.contains(recording.id) else {
@@ -75,7 +107,7 @@ extension TranscriptionQueue {
                 // 自動續轉沒有畫面可以問：補錄的那段先用口語稿接回原篇。
                 _ = mergeIntoAppendTarget(kept)
             case .finished, .polishFailed, .outOfAllowance, .draftNotSaved, .progressUnreadable,
-                 .alreadyCombined, nil:
+                 .alreadyCombined, .notKept, nil:
                 continue
             case .transcriptionFailed(.rejected), .recordingUnreadable:
                 refusedRecordings.insert(recording.id)

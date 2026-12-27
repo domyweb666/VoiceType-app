@@ -44,14 +44,12 @@ final class TidyRoundTests: XCTestCase {
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         json["tidyBatchID"] = "壞的"
         json["tidySending"] = [1]
-        json["tidyStoppedAt"] = "昨天"
         let broken = try JSONSerialization.data(withJSONObject: json)
         let back = try JSONDecoder().decode(RecordingTranscriptionJob.Progress.self, from: broken)
         XCTAssertEqual(back.segmentTexts[0], "轉好的")
         XCTAssertEqual(back.transcriptID, progress.transcriptID)
         XCTAssertNil(back.tidyBatchID)
         XCTAssertNil(back.tidySending)
-        XCTAssertNil(back.tidyStoppedAt)
     }
 
     // MARK: - 編號

@@ -2,69 +2,10 @@ import Foundation
 
 /// 走芋音伺服器時的另外三條流水，都用 `+Tidy` 送（2026-12-25）。有文字稿的重轉在 `+Retranscribed`。
 extension TranscriptionQueue {
-    // MARK: - 錄音中先整理
+    // MARK: - 剛轉好的那段
 
-    /// 一時沒成功，隔這麼久再送。一次最多送 `ServerRetry.maxAttempts` 個，每 15 秒來一次的話，
-    /// 一個多小時就把一天 600 次用光；隔五分鐘，錄一整天也用不完。
-    static let liveTidyPauseSeconds: TimeInterval = 5 * 60
-
-    /// 跟自己的金鑰那條一樣最後一塊不送。再送也沒用的停到這次錄音結束，其他的隔一陣子再送。
-    func tidyFinishedChunks(job: RecordingTranscriptionJob, progressAt finalURL: URL) async {
-        guard Date() >= liveTidyResumesAt,
-              !isAddingToRaw(appendTargets[finalURL.lastPathComponent]),
-              var progress = try? job.loadProgress(for: finalURL), progress.tidyStoppedAt == nil
-        else {
-            return
-        }
-        let style = settings.polishStyle
-        var round = progress.tidyRound(style: style, polishedWith: polishSettingsKey)
-            ?? TidyRound(style: style)
-        let chunks = Array(PolishChunks.split(progress.contiguousText).dropLast())
-        round.keepPrefix(matching: chunks.joined())
-        for chunk in chunks.dropFirst(round.sources.count) {
-            guard !Task.isCancelled else {
-                return
-            }
-            guard !Transcript.isBlank(chunk) else {
-                round.sources.append(chunk)
-                round.drafts.append("")
-                continue
-            }
-            let request = round.prepare(chunk, vocabulary: settings.vocabulary)
-            progress.keep(round, polishedWith: polishSettingsKey)
-            guard (try? job.saveProgress(progress, for: finalURL)) != nil else {
-                return
-            }
-            let result = await tidyChunk(request, label: "錄音中先整理")
-            switch result {
-            case let .success(reply):
-                round.finish(chunk, draft: reply.text)
-            case let .failure(failure):
-                round.note(failure)
-                noteLiveFailure(failure, in: &progress)
-            }
-            progress.keep(round, polishedWith: polishSettingsKey)
-            guard (try? job.saveProgress(progress, for: finalURL)) != nil,
-                  case .success = result
-            else {
-                return
-            }
-        }
-    }
-
-    /// 沒同意的沒有送出去，同意了下一輪就送，不用等。
-    private func noteLiveFailure(
-        _ failure: OpenAIClient.Failure,
-        in progress: inout RecordingTranscriptionJob.Progress
-    ) {
-        if failure.stopsLiveTidy {
-            progress.tidyStoppedAt = Date()
-        } else if failure != .consentRequired {
-            liveTidyResumesAt = Date().addingTimeInterval(Self.liveTidyPauseSeconds)
-        }
-    }
-
-    /// 停止後：錄音中做好的塊、同一個批號、按停止那刻正在送的那塊，一起接進這一篇。
+    /// 0.3.9 錄音中就先整理、升級時還沒存成一篇的錄音：做好的塊、批號、送到一半的那塊接進這一篇，
+    /// 留下之後才不會重扣。現在錄音中什麼都不送，新錄的進度檔裡沒有這些。
     func adoptLiveTidy(
         into transcript: inout Transcript,
         job: RecordingTranscriptionJob,

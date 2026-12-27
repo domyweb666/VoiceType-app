@@ -65,4 +65,16 @@ enum RecordingAudioSession {
     static func deactivate() {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
+
+    /// 重播停了才叫。錄音開始時會把類別換成 `.record`（`activate`），所以類別還是播放才關，
+    /// 重播到一半開錄、播放的那頁晚一步才收掉，也不會關到錄音的。
+    static func deactivateAfterPlayback() {
+        if canDeactivateAfterPlayback(AVAudioSession.sharedInstance().category) {
+            deactivate()
+        }
+    }
+
+    static func canDeactivateAfterPlayback(_ category: AVAudioSession.Category) -> Bool {
+        category == .playback
+    }
 }

@@ -220,9 +220,10 @@ extension TranscriptionQueue {
             if polisher.currentRoute == .ownKey {
                 APIKeyHealth().recordTranscribed()
             }
-            return .success(draft)
+            // 提示詞要求一段最多一百字，模型守不住：太長的段在手機上補切。
+            return .success(ParagraphRecut.recut(draft))
         } catch OpenAIClient.Failure.consentRequired {
-            // 沒同意不是出錯，錄音中每 15 秒會走到一次，不記。
+            // 沒同意不是出錯，不記。
             return .failure(.consentRequired)
         } catch let failure as OpenAIClient.Failure {
             logPolishFailure(failure, label: label, startedAt: startedAt)

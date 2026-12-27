@@ -52,10 +52,23 @@ final class PendingRecordingsTests: XCTestCase {
         let emptyName = "empty-\(UUID().uuidString).wav"
         let empty = try Recorder.inProgressDirectoryURL().appending(path: emptyName)
         _ = try WAVFileWriter(creatingAt: empty)
+        // 一開錄就先寫在待轉錄資料夾的：接回哪裡、標的重點。
+        let destination = try pending.directoryURL().appending(path: emptyName)
+        try RecordingAppendTargets().save(
+            .init(transcriptID: UUID(), insertion: nil),
+            forRecordingNamed: emptyName
+        )
+        try RecordingMarks().add(1, forRecordingNamed: emptyName)
 
         let recovered = try pending.recoverAbandonedRecordings()
         XCTAssertFalse(recovered.map(\.lastPathComponent).contains(empty.lastPathComponent))
         XCTAssertFalse(FileManager.default.fileExists(atPath: empty.path))
+        for file in [
+            RecordingAppendTargets.fileURL(next: destination),
+            RecordingMarks.fileURL(next: destination),
+        ] {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        }
     }
 
     func test錄音待轉錄清單有長度而且刪掉這一個後少一個() throws {

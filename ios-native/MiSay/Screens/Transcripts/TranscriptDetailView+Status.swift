@@ -5,7 +5,16 @@ import SwiftUI
 extension TranscriptDetailView {
     @ViewBuilder
     var statusStrip: some View {
-        if statusKind != .hidden {
+        if let droppedRecording {
+            StatusStrip(
+                glyph: .done,
+                message: RecordingSheetView.droppedText(seconds: droppedRecording.durationSeconds),
+                actionTitle: "復原",
+                action: { undoDrop(droppedRecording) }
+            )
+            .padding(.horizontal, Token.Space.screen)
+            .padding(.bottom, Token.Space.s)
+        } else if statusKind != .hidden {
             TranscriptStatusStrip(
                 kind: statusKind,
                 onCancel: cancelPolish,

@@ -4,7 +4,7 @@ import Foundation
 /// 1. 每塊的編號、批號、當時的詞彙先存好才送，存不進去就不送；收到結果才清。
 /// 2. 額度不夠：一塊都沒做就留口語稿，做到一半的把做好的當文字稿、後面接口語稿。
 /// 3. 伺服器說不行就記下來（`TidyRound.stoppedAt`），之後不自動再送，等使用者按。
-/// 錄音中先整理、再整理一次、重轉、接著整理後半段在 `+TidyFlows`，共用這裡的 `tidy`。
+/// 再整理一次、重轉、接著整理後半段在 `+TidyFlows`，共用這裡的 `tidy`。
 extension TranscriptionQueue {
     /// 一塊一塊送到做完或停下。`store` 存進度，回 false 就停。
     func tidy(
@@ -105,7 +105,9 @@ extension TranscriptionQueue {
             DiagnosticLog.shared.record(
                 "\(label)，等了 \(waited) 秒，\(request.text.count) 字變 \(reply.text.count) 字"
             )
-            return .success(reply)
+            // 跟自己的金鑰那條一樣，太長的段在手機上補切（`polishChunk`）。
+            let text = ParagraphRecut.recut(reply.text)
+            return .success(TidyReply(text: text, charge: reply.charge))
         } catch OpenAIClient.Failure.consentRequired {
             return .failure(.consentRequired)
         } catch let failure as OpenAIClient.Failure {

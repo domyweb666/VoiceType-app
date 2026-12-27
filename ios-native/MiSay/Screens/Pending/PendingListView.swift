@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 待轉錄清單（片 C6）：時間、長度，「刪掉這一個」要先過系統動作表確認（⚠️ 刪檔）。
+/// 待轉錄清單（片 C6）：按了「留下」但還沒整理好的；還沒決定的在 `UndecidedListView`。時間、長度，「刪掉這一個」要先過系統動作表確認（⚠️ 刪檔）。
 /// 「整理這一個」只整理那一筆（S2-8，流程檔「可單獨重試」）。從首頁待轉錄列推入。
 /// 2026-12-21：左右滑拿掉，兩件事都收進右邊的「⋯」，跟垃圾桶一樣。
 /// 2026-11-07 統一風格：正在整理的那筆標「整理中」、被拒那行圖示＋紅字、刪不掉用狀態條講。
@@ -185,7 +185,7 @@ struct PendingListView: View {
 
     private func reload() {
         do {
-            recordings = try PendingRecordings().list()
+            recordings = try PendingRecordings().shelves().kept
             loadFailed = false
         } catch {
             recordings = []
@@ -194,14 +194,16 @@ struct PendingListView: View {
     }
 
     private func delete(_ recording: PendingRecordings.Recording) {
-        do {
-            try PendingRecordings().delete(recording)
-            recordings.removeAll { $0.id == recording.id }
-            deleteFailed = false
-            deleteCount += 1
-            onChange()
-        } catch {
-            deleteFailed = true
+        Task {
+            do {
+                try await queue.deletePending(recording)
+                recordings.removeAll { $0.id == recording.id }
+                deleteFailed = false
+                deleteCount += 1
+                onChange()
+            } catch {
+                deleteFailed = true
+            }
         }
     }
 }

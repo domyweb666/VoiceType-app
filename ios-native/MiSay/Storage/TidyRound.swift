@@ -111,16 +111,4 @@ extension OpenAIClient.Failure {
             false
         }
     }
-
-    /// 錄音中先整理要不要停到這次錄完。其他的隔一陣子再送（`liveTidyPauseSeconds`）。
-    var stopsLiveTidy: Bool {
-        switch self {
-        case let .server(refusal):
-            refusal.stopsLivePolishing
-        case .rejected, .malformedResponse:
-            true
-        default:
-            false
-        }
-    }
 }

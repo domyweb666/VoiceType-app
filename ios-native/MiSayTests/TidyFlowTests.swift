@@ -37,40 +37,6 @@ final class TidyFlowTests: XCTestCase {
 
     // MARK: - 一時的錯
 
-    func test錄音中伺服器一時忙_隔一陣子才再送_編號照舊() async throws {
-        let job = RecordingTranscriptionJob()
-        let recording = try liveRecording(job)
-        defer { job.cleanUp(recordingAt: recording) }
-        FakeYuyinServer.reply("/v1/tidy", refused("ai_down"))
-        let queue = try makeQueue()
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        XCTAssertEqual(tidied.count, ServerRetry.maxAttempts, "不是每 15 秒都再送")
-        XCTAssertNil(try job.loadProgress(for: recording).tidyStoppedAt)
-
-        queue.liveTidyResumesAt = .distantPast
-        FakeYuyinServer.reply("/v1/tidy", done("一"))
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        XCTAssertEqual(try job.loadProgress(for: recording).polishedDrafts, ["一"])
-        XCTAssertEqual(Set(tidied.compactMap { $0["request_id"] as? String }).count, 1)
-    }
-
-    func test錄音中答案不能用_停到錄完() async throws {
-        for code in ["cut_off", "bad_output", "refused", "too_many", "budget"] {
-            let job = RecordingTranscriptionJob()
-            let recording = try liveRecording(job)
-            defer { job.cleanUp(recordingAt: recording) }
-            FakeYuyinServer.reply("/v1/tidy", refused(code))
-            let before = tidied.count
-            let queue = try makeQueue()
-            await queue.polishFinishedChunks(job: job, progressAt: recording)
-            queue.liveTidyResumesAt = .distantPast
-            await queue.polishFinishedChunks(job: job, progressAt: recording)
-            XCTAssertEqual(tidied.count, before + 1, code)
-            XCTAssertNotNil(try job.loadProgress(for: recording).tidyStoppedAt, code)
-        }
-    }
-
     func test停止後伺服器一時忙_可以自動接著做_點數只先問一次() async throws {
         let transcript = try saved(Transcript(durationSeconds: 60, rawText: "一小段。"))
         FakeYuyinServer.reply("/v1/status", .failure(.networkConnectionLost))
@@ -252,16 +218,6 @@ private extension TidyFlowTests {
         var writer = try WAVFileWriter(creatingAt: url)
         try writer.append(pcm: Data(repeating: 0, count: 60 * 32000))
         try writer.finish()
-    }
-
-    /// 錄到一半、口語稿都轉好了的進度檔。
-    func liveRecording(_ job: RecordingTranscriptionJob) throws -> URL {
-        let name = "live-\(UUID().uuidString).wav"
-        let recording = FileManager.default.temporaryDirectory.appending(path: name)
-        var progress = RecordingTranscriptionJob.Progress()
-        progress.segmentTexts[0] = raw
-        try job.saveProgress(progress, for: recording)
-        return recording
     }
 
     /// 同一個測試裡叫兩次，設定沿用同一份，等於重新開 App。

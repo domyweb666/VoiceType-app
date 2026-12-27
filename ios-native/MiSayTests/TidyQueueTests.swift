@@ -195,68 +195,47 @@ final class TidyQueueTests: XCTestCase {
     }
 }
 
-// MARK: - 錄音中先整理
+// MARK: - 舊版錄音中先整理過的
 
 extension TidyQueueTests {
-    func test錄音中額度用完就停_停止後同一個批號接著做() async throws {
+    /// 0.3.9 錄音中就先整理。升級後才留下的錄音，扣過點的塊不重送，送到一半的用同一個編號。
+    func test舊版錄音中整理到一半的_留下後同一個批號同一個編號接著做() async throws {
         let job = RecordingTranscriptionJob()
-        let recording = try liveRecording(job)
+        let name = "live-\(UUID().uuidString).wav"
+        let recording = FileManager.default.temporaryDirectory.appending(path: name)
         defer { job.cleanUp(recordingAt: recording) }
-        FakeYuyinServer.reply("/v1/tidy", done("一"), quota(left: 0))
         let queue = try makeQueue()
-
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        XCTAssertEqual(tidied.count, 2, "停到這次錄音結束，不每輪再送")
+        let chunks = PolishChunks.split(raw)
+        var round = TidyRound(style: .keepVoice)
+        round.finish(chunks[0], draft: "一")
+        let sent = round.prepare(chunks[1], vocabulary: [])
+        var progress = RecordingTranscriptionJob.Progress()
+        progress.segmentTexts[0] = raw
+        progress.keep(round, polishedWith: queue.polishSettingsKey)
+        try job.saveProgress(progress, for: recording)
 
         var transcript = Transcript(durationSeconds: 60, rawText: raw)
         try queue.adoptLiveTidy(into: &transcript, job: job, recordingAt: recording)
         XCTAssertEqual(transcript.polishedChunks, ["一"])
-        XCTAssertNil(transcript.tidyRound?.stoppedAt, "按停止之後可以再送一次")
         _ = try saved(transcript)
         FakeYuyinServer.reply("/v1/tidy", done("二"), done("三"))
         guard case let .finished(finished) = await queue.retryPolish(transcript) else {
             return XCTFail("應該整理完")
         }
         XCTAssertEqual(finished.draftText, "一\n\n二\n\n三")
-        XCTAssertEqual(Set(tidied.compactMap { $0["batch_id"] as? String }).count, 1)
+        XCTAssertEqual(tidied.count, 2, "做好的第一塊不重送")
+        XCTAssertEqual(uuid(tidied[0]["request_id"]), sent.requestID)
+        XCTAssertEqual(tidied.map { uuid($0["batch_id"]) }, [round.batchID, round.batchID])
     }
 
-    func test按停止那刻正在送的那塊_停止後用同一個編號() async throws {
-        let job = RecordingTranscriptionJob()
-        let recording = try liveRecording(job)
-        defer { job.cleanUp(recordingAt: recording) }
-        FakeYuyinServer.reply("/v1/tidy", .failure(.notConnectedToInternet))
-        let queue = try makeQueue()
-        await queue.polishFinishedChunks(job: job, progressAt: recording)
-        let sent = try XCTUnwrap(tidied.last)
-        let before = tidied.count
-
-        var transcript = Transcript(durationSeconds: 60, rawText: raw)
-        try queue.adoptLiveTidy(into: &transcript, job: job, recordingAt: recording)
-        _ = try saved(transcript)
-        FakeYuyinServer.reply("/v1/tidy", done("好"))
-        guard case .finished = await queue.retryPolish(transcript) else {
-            return XCTFail("應該整理完")
-        }
-        XCTAssertEqual(tidied[before]["request_id"] as? String, sent["request_id"] as? String)
-        XCTAssertEqual(tidied[before]["batch_id"] as? String, sent["batch_id"] as? String)
+    private func uuid(_ value: Any?) -> UUID? {
+        (value as? String).flatMap { UUID(uuidString: $0) }
     }
 }
 
 extension TidyQueueTests {
     private var tidied: [[String: Any]] {
         FakeYuyinServer.received("/v1/tidy").map(\.json)
-    }
-
-    /// 錄到一半、整篇口語稿都轉好了的進度檔。
-    private func liveRecording(_ job: RecordingTranscriptionJob) throws -> URL {
-        let name = "live-\(UUID().uuidString).wav"
-        let recording = FileManager.default.temporaryDirectory.appending(path: name)
-        var progress = RecordingTranscriptionJob.Progress()
-        progress.segmentTexts[0] = raw
-        try job.saveProgress(progress, for: recording)
-        return recording
     }
 
     private func makeQueue() throws -> TranscriptionQueue {

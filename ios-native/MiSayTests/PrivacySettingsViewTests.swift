@@ -20,6 +20,7 @@ final class PrivacySettingsViewTests: XCTestCase {
         XCTAssertTrue(granted.hasPrefix(PrivacySettingsView.grantedNote))
         XCTAssertTrue(granted.contains(AIConsentSheet.sentNote))
         XCTAssertTrue(granted.hasSuffix(AIConsentSheet.recipientNote), "也看得到經過誰")
+        XCTAssertFalse(granted.contains("錄音時"), "錄音中什麼都不送")
         XCTAssertEqual(
             PrivacySettingsView.statusNote(.declined),
             PrivacySettingsView.declinedNote

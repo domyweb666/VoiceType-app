@@ -18,7 +18,7 @@ struct AIConsentSheet: View {
     static let agreeTitle = "同意，開始整理"
     static let detailsTitle = "看會送哪些內容"
     static let sentNote = "整理、取標題、改寫、看整篇、拆成幾篇、潤飾這段，都會送。"
-        + "送的是口語稿、文字稿、自訂詞彙和你打的要求。錄音時也會一邊錄，一邊送轉好的字。"
+        + "送的是口語稿、文字稿、自訂詞彙和你打的要求。"
     static let recipientNote = "先經過芋音伺服器，再送給 Anthropic 公司的 Claude。芋音伺服器不存這些文字。"
     static let audioNote = "錄音在手機上轉成文字，檔案不會送給芋音伺服器，也不會送給 Claude。"
     static let checkNote = "AI 會寫錯。稿子裡的事實、數字和人名，用之前自己查一次。"

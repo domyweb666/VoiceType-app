@@ -4,8 +4,9 @@ import Foundation
 ///
 /// 補錄不掉字靠的是這個存檔順序。全部在主執行緒、中間沒有 await，兩邊的寫入不會交錯：
 /// 1. 開錄前，編輯頁先把手上的字存好，存不進去就不開錄；游標位置照存好的那份記。
-/// 2. 一開始錄就用錄音檔名記下要接到哪一篇（`appendTargets`）。面板不管怎麼關掉、最後由誰按停止，
-///    檔名不變，搬進待轉錄之後照樣認得。
+/// 2. 一開始錄就用錄音檔名記下要接到哪一篇（`rememberAppendTarget`，記憶體與磁碟各一份）。
+///    面板不管怎麼關掉、最後由誰按停止、先放著幾天、App 重開，檔名不變，照樣認得。
+///    2026-12-25 起按了「留下」才會走到第 3 步。
 /// 3. 轉錄、潤飾照一般錄音走，口語稿與文字稿先存成獨立的一篇。走到這裡 App 被殺，字都在那一篇裡。
 /// 4. 接回去（這個檔）：原篇連同接上去的字寫成功，才刪獨立那一篇。寫不成功、原篇不見了，
 ///    獨立那一篇就留著。原篇正在整理就先等，整理完再接（`finishInFlight`）。
@@ -59,13 +60,6 @@ extension TranscriptionQueue {
 
     func isEditorOpen(token: UUID, for transcriptID: UUID) -> Bool {
         openEditors[transcriptID]?.token == token
-    }
-
-    /// 還有要接到這篇的錄音（錄音中、待轉錄、整理中、等著接）。
-    func hasUnfinishedAppend(to transcriptID: UUID) -> Bool {
-        let targets = Array(appendTargets.values) + Array(appendTargetsByTranscript.values)
-            + waitingAppends.map(\.target)
-        return targets.contains { $0.transcriptID == transcriptID }
     }
 
     func isWaitingToAppend(_ addedID: UUID) -> Bool {

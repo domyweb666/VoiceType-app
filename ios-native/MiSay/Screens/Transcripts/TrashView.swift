@@ -14,6 +14,10 @@ struct TrashView: View {
     @State private var doomed: Transcript?
     @State private var isConfirmingDelete = false
     @State private var deleteCount = 0
+    /// 2026-12-25：按了「不要這段」的錄音也在這裡放 30 天。
+    @State private var droppedRecordings: [PendingRecordings.Dropped] = []
+    @State private var doomedRecording: PendingRecordings.Dropped?
+    @State private var isConfirmingRecordingDelete = false
 
     static let note = "放 \(TranscriptStore.trashKeepDays) 天後自動刪掉，留著的錄音也一起刪。"
         + "垃圾桶裡的篇不會進備份，也不算在統計裡。"
@@ -40,6 +44,13 @@ struct TrashView: View {
                 }
                 .listRowBackground(Token.Colors.rowBackground)
             }
+            if !droppedRecordings.isEmpty {
+                DroppedRecordingsSection(
+                    items: droppedRecordings,
+                    onRestore: restoreRecording,
+                    onDelete: confirmDeleteRecording
+                )
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Token.Colors.groupedBackground)
@@ -64,6 +75,17 @@ struct TrashView: View {
             Button("取消", role: .cancel) {}
         } message: { _ in
             Text("刪了救不回來，留著的錄音也會一起刪。")
+        }
+        .confirmationDialog(
+            "真的刪掉這段錄音？",
+            isPresented: $isConfirmingRecordingDelete,
+            titleVisibility: .visible,
+            presenting: doomedRecording
+        ) { item in
+            Button("刪除這段錄音", role: .destructive) { deleteRecordingNow(item) }
+            Button("取消", role: .cancel) {}
+        } message: { _ in
+            Text("刪了救不回來，轉出來的字也會一起刪。")
         }
         .task { reload() }
     }
@@ -120,7 +142,10 @@ struct TrashView: View {
 
     @ViewBuilder
     private var emptyNote: some View {
-        if loadFailed {
+        if !droppedRecordings.isEmpty {
+            // 下面有錄音可看，不蓋住它；文字稿讀不到由底下那條講。
+            EmptyView()
+        } else if loadFailed {
             ContentUnavailableView {
                 Label("垃圾桶一時讀不到", systemImage: "exclamationmark.triangle")
             } description: {
@@ -130,12 +155,13 @@ struct TrashView: View {
             ContentUnavailableView {
                 Label("垃圾桶是空的", systemImage: "trash")
             } description: {
-                Text("刪掉的文字稿會在這裡放 \(TranscriptStore.trashKeepDays) 天。")
+                Text("刪掉的文字稿、不要的錄音會在這裡放 \(TranscriptStore.trashKeepDays) 天。")
             }
         }
     }
 
     private func reload() {
+        droppedRecordings = (try? PendingRecordings().shelves().dropped) ?? []
         do {
             let store = TranscriptStore()
             let loaded = try store.loadTrash()
@@ -146,6 +172,9 @@ struct TrashView: View {
             transcripts = []
             unlistedCount = 0
             loadFailed = true
+            if !droppedRecordings.isEmpty {
+                problem = "垃圾桶裡的文字稿一時讀不到，檔案都還在。"
+            }
         }
     }
 
@@ -177,5 +206,39 @@ struct TrashView: View {
         }
         reload()
         onChange()
+    }
+}
+
+/// 不要的錄音：放回去、立刻刪。
+private extension TrashView {
+    func restoreRecording(_ item: PendingRecordings.Dropped) {
+        do {
+            try queue.restoreDropped(recordingAt: item.recording.url)
+            problem = nil
+        } catch {
+            problem = "沒放回去，這段還在垃圾桶。再試一次。"
+        }
+        reload()
+        onChange()
+    }
+
+    func confirmDeleteRecording(_ item: PendingRecordings.Dropped) {
+        doomedRecording = item
+        isConfirmingRecordingDelete = true
+    }
+
+    /// 還在手機上轉字的要先等它停，所以不是馬上就刪完。
+    func deleteRecordingNow(_ item: PendingRecordings.Dropped) {
+        Task {
+            do {
+                try await queue.deleteDropped(recordingAt: item.recording.url)
+                problem = nil
+                deleteCount += 1
+            } catch {
+                problem = "沒刪掉，這段還在垃圾桶。再試一次。"
+            }
+            reload()
+            onChange()
+        }
     }
 }

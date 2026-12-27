@@ -16,8 +16,6 @@ struct ServerRefusal: Error, Equatable {
     private static let temporaryErrors: Set = [
         "ai_down", "ai_busy", "unavailable", "too_fast", "busy",
     ]
-    /// AI 做了但不能用：再送一次就再花一次錢，讓他自己按。
-    private static let unusableAnswers: Set = ["cut_off", "bad_output"]
 
     let statusCode: Int
     let error: String
@@ -37,16 +35,6 @@ struct ServerRefusal: Error, Equatable {
 
     var isTemporary: Bool {
         Self.temporaryErrors.contains(error)
-    }
-
-    /// 錄音中先整理碰到這幾種就停到錄完：再送還是一樣，或會再花一次錢。
-    var stopsLivePolishing: Bool {
-        switch code {
-        case .needsPurchase, .quota, .tooMany, .budget, .refused:
-            true
-        case .priceChanged, nil:
-            Self.unusableAnswers.contains(error)
-        }
     }
 
     /// 點數或免費字數用完：錄音轉的字都在，留口語稿，不算出錯。
