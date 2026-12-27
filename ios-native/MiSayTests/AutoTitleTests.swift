@@ -231,11 +231,7 @@ final class AutoTitleTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         return TranscriptionQueue(
             transcriber: Transcriber(client: OpenAIClient(session: session)),
-            polisher: Polisher(
-                client: ClaudeClient(session: session),
-                retryBaseDelaySeconds: 0.01,
-                route: { .ownKey }
-            ),
+            polisher: makePolisher(),
             settings: AppSettings(defaults: defaults)
         )
     }
