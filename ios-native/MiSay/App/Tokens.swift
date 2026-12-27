@@ -136,8 +136,6 @@ enum Token {
         static let markCircle: CGFloat = 56
         /// B 版整理中的段數進度條（每段一格）
         static let progressBarHeight: CGFloat = 8
-        static let cornWidth: CGFloat = 88 // 空清單那根玉米
-        static let cornHeight: CGFloat = 112
         /// 請 AI 看整篇 R-C：托盤「要 AI 看哪一樣？」三列左邊的淡金小圓（設計稿 36）
         static let reviewKindCircle = DomyTokens.Size.buttonCompact // 36
         /// R-C 三種切換膠囊上「這種有結果了」那個小點
@@ -257,12 +255,4 @@ enum Token {
             )
         }
     }
-}
-
-/// 角色色（不進介面語意層：不當文字色、不當按鈕色）。玉米插圖只在文字稿空清單
-enum CharacterPalette {
-    static let cornKernel = Color(red: 0.95, green: 0.76, blue: 0.31) // 玉米粒
-    static let cornKernelShade = Color(red: 0.85, green: 0.65, blue: 0.18) // 玉米粒的暗面
-    static let cornHusk = Color(red: 0.43, green: 0.61, blue: 0.24) // 玉米葉
-    static let popcorn = Color(red: 1.00, green: 0.97, blue: 0.88) // 爆米花
 }

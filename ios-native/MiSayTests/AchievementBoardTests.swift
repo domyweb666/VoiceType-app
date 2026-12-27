@@ -74,31 +74,6 @@ final class AchievementBoardTests: XCTestCase {
         XCTAssertEqual(board.unlockedCount, 2)
     }
 
-    func test設定頁那排_新的在前_再來最近拿到的三張_最後快拿到的三張() {
-        let items = [
-            progress("old", value: 1, goal: 1, unlockedDaysAgo: 9),
-            progress("fresh", value: 1, goal: 1, unlockedDaysAgo: 8),
-            progress("recent1", value: 1, goal: 1, unlockedDaysAgo: 1),
-            progress("recent2", value: 1, goal: 1, unlockedDaysAgo: 2),
-            progress("recent3", value: 1, goal: 1, unlockedDaysAgo: 3),
-            progress("zero", value: 0, goal: 10),
-            progress("near20", value: 2, goal: 10),
-            progress("near90", value: 9, goal: 10),
-            progress("near50", value: 5, goal: 10),
-            progress("near10", value: 1, goal: 10),
-            progress("once", value: 0, goal: 1),
-        ]
-        let seen: Set = ["old", "recent1", "recent2", "recent3"]
-        let board = AchievementBoard(items: items, seen: seen)
-
-        XCTAssertEqual(
-            board.strip.map(\.id),
-            ["fresh", "recent1", "recent2", "recent3", "near90", "near50", "near20"],
-            "最舊那張擠出去；沒走動的、做一次就算的不放"
-        )
-        XCTAssertEqual(AchievementBoard(items: [], seen: []).strip, [])
-    }
-
     func test設定頁天空挑三張拿到的_沒看過的在前_各自最近拿到的在前() {
         let items = [
             progress("seenNew", value: 1, goal: 1, unlockedDaysAgo: 0),

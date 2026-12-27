@@ -84,6 +84,8 @@ private struct HorizonGround: View {
                     .fill(Token.Horizon.ground)
                 HorizonLine(top: top, width: proxy.size.width, progress: progress)
             }
+            // 大圓比螢幕寬很多，不裁的話換頁時會染到前一頁。
+            .clipped()
             .ignoresSafeArea()
         }
         .onGeometryChange(for: CGFloat.self) { proxy in

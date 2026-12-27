@@ -13,7 +13,7 @@ struct AIConsentSheet: View {
     @ScaledMetric(relativeTo: .headline) private var circle = Token.Shape.reviewKindCircle
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = Token.Horizon.pageTitleSize
     @State private var showsDetails = false
-    @State private var detent = PresentationDetent.medium
+    @State private var detent = PresentationDetent.custom(ConsentDetent.self)
 
     static let title = "要讓 AI 幫你整理嗎？"
     static let summary = "文字會經過芋音伺服器，送給 Anthropic 公司的 Claude，整理成文字稿。"
@@ -49,7 +49,7 @@ struct AIConsentSheet: View {
         .horizonPage()
         // 這張沒有導覽列：往上捲時弧線停在拉把下面，不跟拉把疊在一起。
         .safeAreaPadding(.top, Token.Space.l)
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents([.custom(ConsentDetent.self), .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Token.Shape.radiusSheet)
     }
@@ -149,5 +149,16 @@ struct AIConsentSheet: View {
         .padding(.vertical, Token.Space.m)
         // 展開細節時字會捲到兩顆鈕底下，要蓋住；跟淡紫同色才看不出接縫。
         .background(Token.Horizon.ground)
+    }
+}
+
+/// 小台 iPhone 的半頁只有 333 點，「看會送哪些內容」會被兩顆鈕蓋住，所以不用系統的半頁，自己定高度。
+/// 字調大就直接整頁：要同意的事不能藏在看不到的地方。
+private struct ConsentDetent: CustomPresentationDetent {
+    static func height(in context: Context) -> CGFloat? {
+        guard context.dynamicTypeSize <= .xLarge else {
+            return context.maxDetentValue
+        }
+        return min(Token.Horizon.consentHeight, context.maxDetentValue)
     }
 }

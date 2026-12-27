@@ -33,6 +33,8 @@ extension Token {
         /// 其他頁面天空裡的大標與大數字，畫面用 @ScaledMetric 包
         static let pageTitleSize: CGFloat = 30
         static let pageNumberSize: CGFloat = 76
+        /// 同意頁剛打開時多高：標題、說明、兩顆鈕都放得下
+        static let consentHeight: CGFloat = 460
         /// 空清單「去錄音」那顆多寬
         static let emptyActionWidth: CGFloat = 200
         /// 付費頁選中的方案那圈深紫粗框
