@@ -31,7 +31,7 @@ struct HorizonSky<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, gap)
                 .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.frame(in: .named(HorizonCrest.space)).maxY
+                    proxy.frame(in: .global).maxY
                 } action: { bottom in
                     crest?.skyMoved(to: bottom)
                 }
@@ -57,7 +57,6 @@ private struct HorizonPage: ViewModifier {
         content
             .scrollContentBackground(.hidden)
             .environment(crest)
-            .coordinateSpace(.named(HorizonCrest.space))
             .background { HorizonGround(crest: crest, progress: progress) }
             .overlay { HorizonCap(crest: crest, progress: progress) }
             .toolbar {
@@ -87,6 +86,9 @@ private struct HorizonGround: View {
             }
             .ignoresSafeArea()
         }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.frame(in: .global).minY
+        } action: { crest.barMoved(to: $0) }
         .accessibilityHidden(true)
     }
 }

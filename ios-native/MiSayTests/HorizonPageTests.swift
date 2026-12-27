@@ -37,6 +37,17 @@ final class HorizonPageTests: XCTestCase {
         XCTAssertFalse(crest.isPinned)
     }
 
+    func testCrestIsMeasuredFromTheBottomOfTheBar() {
+        let crest = HorizonCrest()
+        crest.skyMoved(to: 196)
+        crest.barMoved(to: 174)
+        XCTAssertEqual(crest.top, 22)
+        XCTAssertFalse(crest.isPinned)
+
+        crest.skyMoved(to: 178)
+        XCTAssertTrue(crest.isPinned)
+    }
+
     func testProgressCountsOnlyTheVisiblePart() {
         let width = Token.Horizon.designWidth
         XCTAssertEqual(HorizonCurve.arcShare(of: 0.5, width: width), 0.5, accuracy: 0.0001)

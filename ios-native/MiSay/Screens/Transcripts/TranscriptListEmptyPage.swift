@@ -9,6 +9,7 @@ struct TranscriptListEmptyPage: View {
     let onOpenTrash: () -> Void
 
     @Environment(Recorder.self) private var recorder
+    @ScaledMetric(relativeTo: .headline) private var actionWidth = Token.Horizon.emptyActionWidth
 
     var body: some View {
         GeometryReader { proxy in
@@ -41,7 +42,8 @@ struct TranscriptListEmptyPage: View {
         ScrollView {
             VStack(spacing: Token.Space.s) {
                 Button("去錄音", action: onOpenHome)
-                    .buttonStyle(PrimaryButtonStyle(isCompact: true))
+                    .buttonStyle(PrimaryButtonStyle())
+                    .frame(maxWidth: actionWidth)
                 if let trashTitle {
                     Button(trashTitle, action: onOpenTrash)
                         .buttonStyle(TextButtonStyle())
